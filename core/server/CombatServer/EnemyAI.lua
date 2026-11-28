@@ -98,6 +98,10 @@ local function aliveTarget(character: Model?): boolean
 	if not Players:GetPlayerFromCharacter(character) then
 		return false
 	end
+	-- a captive (attribute Captive, set by game code: a prisoner in a cell) isn't a threat yet
+	if character:GetAttribute("Captive") then
+		return false
+	end
 	return not CharacterInfo.IsIncapacitated(character)
 end
 

@@ -17,6 +17,9 @@ local Config = {}
 -- what this game is and which core systems it uses (set per game in GameConfig.Game)
 Config.Game = {
 	Name = "Untitled",
+	-- the main menu's title and the line above it (default: Name in capitals, "PRE-ALPHA BUILD")
+	Title = nil,
+	Subtitle = nil,
 	Features = {
 		Menu = true, -- main menu + DEPLOY; off: players spawn straight away
 		AI = true, -- enemies from GuardSpawn markers (CombatServer/Encounters)
@@ -401,6 +404,9 @@ Config.World = {
 	DoorResetTime = 90, -- a door left alone this long closes and re-locks (a kicked-down door is rehung)
 	KicksToBreakLockedDoor = 2, -- a locked door survives the first kick; an unlocked one goes down in one
 	LockHitRadius = 1.1, -- a bullet landing this close to a lock (on the door) breaks it: 1-2 shots with any gun
+	-- seconds to pick a locked door's lock (hold the door key: quiet, but your hands are busy).
+	-- 0 = locks can't be picked (shoot or kick them)
+	LockpickTime = 0,
 }
 
 ---------------------------------------------------------------------
@@ -528,6 +534,7 @@ Config.Objective = {
 	Enabled = false, -- turned on by Config.Game.Features.Extraction
 	PickupDistance = 8, -- studs: how close you click the briefcase
 	ExtractTime = 3, -- seconds standing in the exfil zone with it
+	ShowHud = true, -- false: the game draws its own objective readout (listen to the Hooks)
 	-- the objective readout; %s / %d are filled in (games set their own)
 	Text = {
 		Prompt = "click to take it",
@@ -685,6 +692,8 @@ Config.Loadout = {
 	Melee = { "Knife", "Bat" },
 	Utility = { "Grenade", "Rock", "Bottle", "Molotov" },
 	UtilitySlots = 2,
+	-- false: players spawn without their kit; game code hands it over (Loadout.GiveKit)
+	KitOnSpawn = true,
 	-- DEV MODE (switch on the LOADOUT page): carry every weapon, and attachment changes are fitted
 	-- to your guns straight away. Set false for the real game (the switch disappears).
 	DevModeAllowed = false, -- games that want it turn it on in GameConfig

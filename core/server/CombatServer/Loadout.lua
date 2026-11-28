@@ -13,6 +13,9 @@
 	    removed, the kept guns get their attachments (tool attributes Optic / Muzzle /
 	    Underbarrel; a fitted suppressor starts screwed on) and the hotbar is ordered
 	    primary, secondary, melee, utility.
+	  * Config.Loadout.KitOnSpawn = false: you spawn with none of it (a prisoner, say), and game
+	    code hands it over with Loadout.GiveKit(player) (once per life). Guns picked up in the
+	    field are kept either way.
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -172,6 +175,9 @@ local function fit(tool: Tool, att: { [string]: string }, rebuild: boolean)
 	end
 end
 
+-- KitOnSpawn = false: the character that has been handed its kit (Loadout.GiveKit)
+local kitIssued: { [Player]: Model } = {}
+
 -- Called for every tool that lands in the player's Backpack (before its model is built).
 -- Returns false if the tool isn't part of the loadout (it is then removed).
 function Loadout.PrepareTool(player: Player, tool: Tool): boolean
@@ -182,7 +188,8 @@ function Loadout.PrepareTool(player: Player, tool: Tool): boolean
 		return true
 	end
 	local data = Loadout.Get(player)
-	if not table.find(wanted(data), tool.Name) then
+	local withheld = L.KitOnSpawn == false and (kitIssued[player] == nil or kitIssued[player] ~= player.Character)
+	if withheld or not table.find(wanted(data), tool.Name) then
 		tool:SetAttribute("FromLoadout", false)
 		task.defer(function()
 			tool:Destroy()
@@ -226,6 +233,29 @@ function Loadout.ApplyLive(player: Player)
 	if gave then
 		task.delay(0.2, Loadout.Order, player)
 	end
+end
+
+-- Hand over the whole loadout now (Config.Loadout.KitOnSpawn = false: e.g. from a gear locker).
+-- Returns false if this life already got it.
+function Loadout.GiveKit(player: Player): boolean
+	local character = player.Character
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not character or not backpack or kitIssued[player] == character then
+		return false
+	end
+	kitIssued[player] = character
+	for _, name in wanted(Loadout.Get(player)) do
+		local template = StarterPack:FindFirstChild(name)
+		if template and not backpack:FindFirstChild(name) and not character:FindFirstChild(name) then
+			template:Clone().Parent = backpack -- prepared + built by the Backpack's ChildAdded
+		end
+	end
+	task.delay(0.2, Loadout.Order, player)
+	return true
+end
+
+function Loadout.HasKit(player: Player): boolean
+	return L.KitOnSpawn ~= false or (kitIssued[player] ~= nil and kitIssued[player] == player.Character)
 end
 
 -- hotbar order follows the order tools join the Backpack: primary, secondary, melee, utility
@@ -301,6 +331,7 @@ function Loadout.Init()
 		end
 		lastChange[player] = nil
 		loadouts[player] = nil
+		kitIssued[player] = nil
 	end)
 end
 

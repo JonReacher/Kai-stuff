@@ -52,7 +52,7 @@ function ClientMelee.new(tool: Tool)
 		UserInputService.MouseIconEnabled = true
 	end)
 	tool.Activated:Connect(function()
-		if require(script.Parent.Pickup).Target() then
+		if require(script.Parent.Pickup).Blocks() then
 			return -- clicking a dropped gun picks it up instead
 		end
 		self:Swing()

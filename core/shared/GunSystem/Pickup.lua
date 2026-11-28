@@ -6,7 +6,9 @@
 	    Remotes.Pickup) and the weapon scripts don't shoot / swing / throw on that click.
 	  * Interactable(center?)  a part the server registered with CombatServer/Interact (loot, the
 	    objective item): attribute Interactable, within its InteractDistance.
-	center = true looks along the middle of the screen (gamepad); otherwise under the mouse.
+		  * Blocks()               the mouse is on either of those: the held weapon ignores this click
+	    (CombatClient sends the pick-up instead).
+center = true looks along the middle of the screen (gamepad); otherwise under the mouse.
 ]]
 
 local Players = game:GetService("Players")
@@ -51,6 +53,10 @@ function Pickup.Interactable(center: boolean?): BasePart?
 		end
 	end
 	return nil
+end
+
+function Pickup.Blocks(): boolean
+	return Pickup.Target() ~= nil or Pickup.Interactable() ~= nil
 end
 
 return Pickup

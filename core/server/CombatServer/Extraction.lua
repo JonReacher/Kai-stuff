@@ -12,7 +12,8 @@
 	  * Stand in the zone for ExtractTime seconds: mission complete, with the run's time, enemies
 	    killed and QUIET (no enemy ever went into combat) or LOUD.
 	  * Every "WorldReset" starts a fresh run. The readout (top left) hides while the menu is open.
-	  * Texts come from Config.Objective.Text (set them per game).
+	  * Texts come from Config.Objective.Text (set them per game). Objective.ShowHud = false hides
+	    the readout (the game shows its own). The exfil zone may move (a boat): it's read live.
 	Hooks: "ObjectiveTaken" (player), "ObjectiveDropped" (position), "Extracted" (player, stats).
 	Studio only: ServerStorage.ObjectiveTestTake(player) takes it the way a click does.
 ]]
@@ -379,8 +380,8 @@ local function run()
 				end
 			end
 		end
-		-- readouts (a few times a second is plenty, but this is cheap)
-		for _, player in Players:GetPlayers() do
+		-- readouts (a few times a second is plenty, but this is cheap); a game can draw its own
+		for _, player in (if O.ShowHud == false then {} else Players:GetPlayers()) do
 			local body = hudFor(player)
 			if body then
 				body.Text = textFor(player)

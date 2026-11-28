@@ -34,8 +34,9 @@ function MainMenu.Start()
 	local player = Players.LocalPlayer
 	local camera = workspace.CurrentCamera
 
-	local GAME_TITLE = "TACTICAL TEST RANGE"
-	local SUBTITLE = "PRE-ALPHA BUILD"
+	-- the menu's title is the game's (Config.Game.Title, else its Name in capitals)
+	local GAME_TITLE = Config.Game.Title or string.upper(Config.Game.Name or "")
+	local SUBTITLE = Config.Game.Subtitle or "PRE-ALPHA BUILD"
 
 	local WHITE = Color3.fromRGB(235, 235, 230)
 	local DIM = Color3.fromRGB(150, 150, 145)

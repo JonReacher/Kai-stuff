@@ -172,7 +172,7 @@ function ClientGun:OnEquipped()
 	local Input = require(GunSystem:WaitForChild("Input"))
 	table.insert(self.Connections, Input.Began("Fire", function(input)
 		-- clicking a dropped gun picks it up (CombatClient) instead of shooting
-		if input and input.UserInputType == Enum.UserInputType.MouseButton1 and require(GunSystem.Pickup).Target() then
+		if input and input.UserInputType == Enum.UserInputType.MouseButton1 and require(GunSystem.Pickup).Blocks() then
 			return
 		end
 		self.TriggerHeld = true

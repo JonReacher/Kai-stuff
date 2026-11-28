@@ -220,7 +220,7 @@ RunService.Heartbeat:Connect(function()
 	end
 end)
 
--- clicking a dropped gun picks it up (Roblox ignores ClickDetectors while you hold a tool)
+-- clicking a dropped gun picks it up, and with a tool in hand loot too (Roblox ignores ClickDetectors while you hold a tool)
 local Pickup = require(GunSystem:WaitForChild("Pickup"))
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
@@ -229,6 +229,16 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	local tool = Pickup.Target()
 	if tool then
 		Remotes.Pickup:FireServer(tool)
+		return
+	end
+	-- loot / the objective / anything registered with Interact: its ClickDetector works with
+	-- empty hands, but not while a tool is held, so the click goes to the server here instead
+	local character = player.Character
+	if character and character:FindFirstChildOfClass("Tool") then
+		local part = Pickup.Interactable()
+		if part then
+			Remotes:WaitForChild("Interact"):FireServer(part)
+		end
 	end
 end)
 -- gamepad (Y): whatever is in the middle of the screen: a dropped gun, loot, the objective

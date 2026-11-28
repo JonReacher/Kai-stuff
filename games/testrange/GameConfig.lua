@@ -8,6 +8,7 @@
 return {
 	Game = {
 		Name = "Test Range",
+		Title = "TACTICAL TEST RANGE",
 		Features = {
 			Menu = true,
 			AI = true,

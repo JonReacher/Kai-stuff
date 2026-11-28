@@ -11,7 +11,8 @@
 	      Panel (anchored, the part that swings), Lock (attribute DoorLock = true), optional Knob parts,
 	      and the model attribute HingeCFrame (where it pivots).
 	    Locked doors can't be opened. Shoot the Lock with a gun to break it; the door pops ajar.
-	    Press G at the door to open / close it.
+	    Press G at the door to open / close it. With Config.World.LockpickTime > 0, holding G at a
+	    locked door that long picks the lock (quiet). WorldInteract.Unlock(model) does it from code.
 	    Tag the model "Door" (CollectionService) and it registers itself (WorldInteract.Init), and
 	    is put back as it started (hung, closed, locked if it began locked) on every "WorldReset".
 	    RegisterDoor(model) still works for doors that shouldn't reset with the world.
@@ -261,8 +262,10 @@ local function updatePrompt(state: DoorState)
 	if modifier then
 		modifier.PassThrough = not model:GetAttribute("Locked")
 	end
+	local pick = W.LockpickTime or 0
+	state.Prompt.HoldDuration = if model:GetAttribute("Locked") and pick > 0 then pick else 0
 	if model:GetAttribute("Locked") then
-		state.Prompt.ActionText = "Locked"
+		state.Prompt.ActionText = if pick > 0 then "Pick lock" else "Locked"
 	elseif model:GetAttribute("Open") then
 		state.Prompt.ActionText = "Close"
 	else
@@ -409,6 +412,12 @@ function WorldInteract.RegisterDoor(model: Model)
 	updatePrompt(state)
 
 	prompt.Triggered:Connect(function(player: Player)
+		if model:GetAttribute("Locked") and (W.LockpickTime or 0) > 0 and not state.Broken then
+			-- held the key for LockpickTime: picked, quietly. It stays closed; G again opens it
+			WorldInteract.Unlock(model)
+			Sounds.Play("DoorLocked", panel)
+			return
+		end
 		if model:GetAttribute("Locked") then
 			Sounds.Play("DoorLocked", panel)
 			-- rattle
@@ -440,6 +449,19 @@ function WorldInteract.RegisterDoor(model: Model)
 		updatePrompt(state)
 		scheduleReset(state)
 	end)
+end
+
+-- Unlock a door without breaking it (a picked lock, a key, a game event). The lock part stays;
+-- the door locks again with the world reset (or after DoorResetTime once it's been opened).
+function WorldInteract.Unlock(model: Model): boolean
+	local state = doors[model]
+	if not state or not model:GetAttribute("Locked") then
+		return false
+	end
+	model:SetAttribute("Locked", false)
+	model:SetAttribute("Open", false)
+	updatePrompt(state)
+	return true
 end
 
 --[[

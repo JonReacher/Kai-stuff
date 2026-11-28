@@ -1,0 +1,3 @@
+-- Replaces Roblox's default "Health" script, which slowly regenerates health.
+-- Leaving this empty disables passive regen so wounds and bleeding matter.
+-- Add medkits/bandages later as the way to heal.

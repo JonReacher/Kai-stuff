@@ -1,0 +1,27 @@
+{
+  "name": "TestRange",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$ignoreUnknownInstances": true,
+      "GunSystem": { "$path": "core/shared/GunSystem" },
+      "GameConfig": { "$path": "games/testrange/GameConfig.lua" }
+    },
+    "ServerScriptService": {
+      "$ignoreUnknownInstances": true,
+      "CombatServer": { "$path": "core/server/CombatServer" },
+      "TestRange": { "$path": "games/testrange/server" }
+    },
+    "StarterPlayer": {
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$ignoreUnknownInstances": true,
+        "CombatClient": { "$path": "core/client/CombatClient.client.lua" }
+      },
+      "StarterCharacterScripts": {
+        "$ignoreUnknownInstances": true,
+        "Health": { "$path": "core/character/Health.server.lua" }
+      }
+    }
+  }
+}

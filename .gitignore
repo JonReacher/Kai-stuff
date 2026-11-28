@@ -1,0 +1,8 @@
+# places hold the model pack and map edits: kept out of git (save them yourself)
+*.rbxl
+*.rbxlx
+*.lock
+# leftovers, old test scripts, backups
+_to_delete/
+.DS_Store
+sourcemap.json

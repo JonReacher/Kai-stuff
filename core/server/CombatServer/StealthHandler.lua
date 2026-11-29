@@ -99,7 +99,8 @@ local function findVictim(attacker: Model): Model?
 	for _, c in npcs() do
 		local h = c:FindFirstChildOfClass("Humanoid")
 		local r = rootOf(c)
-		if h and r and h.Health > 0 and not CharacterInfo.IsIncapacitated(c) and not c:GetAttribute("TakedownLock")
+		-- attribute Friendly (an escort, a hostage): never a takedown target
+		if h and r and h.Health > 0 and not CharacterInfo.IsIncapacitated(c) and not c:GetAttribute("TakedownLock") and not c:GetAttribute("Friendly")
 			and not c:GetAttribute("Surrendered") then
 			local offset = Vector3.new(root.Position.X - r.Position.X, 0, root.Position.Z - r.Position.Z)
 			local dist = offset.Magnitude

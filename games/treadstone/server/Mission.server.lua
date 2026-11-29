@@ -32,7 +32,8 @@ local Layout = require(Map:WaitForChild("Layout"))
 local Garrison = require(Map:WaitForChild("Garrison"))
 
 local LEADER_MODEL = "Enemy - " .. Garrison.LeaderName
-local HOSTAGE_CELL = Vector3.new(-230.5, 8, 15.5)
+local HOSTAGE_CELL = Vector3.new(-227.6, 8, 15.6) -- in his cell (prison camp, Sites), clear of the door's swing
+local HOSTAGE_DOOR = Vector3.new(-230.5, 11.7, 20) -- the middle of his cell door
 local GEAR_BANDAGES = 3
 
 Boat.Build()
@@ -65,7 +66,7 @@ local function hostageDoor(): Model?
 	for _, model in CollectionService:GetTagged("Door") do
 		local panel = model:IsA("Model") and model:FindFirstChild("Panel") :: BasePart?
 		if panel then
-			local d = (panel.Position - (HOSTAGE_CELL + Vector3.new(0, 3.7, 4.5))).Magnitude
+			local d = (panel.Position - HOSTAGE_DOOR).Magnitude
 			if d < bestDist then
 				best, bestDist = model, d
 			end
@@ -128,6 +129,19 @@ do
 		else
 			notice(player, "You already have your gear")
 		end
+	end
+	if RunService:IsStudio() then
+		-- Studio tests: take the gear the way a click does; read the run's state
+		local f = Instance.new("BindableFunction")
+		f.Name = "TreadstoneTest"
+		f.OnInvoke = function(action: string, player: Player?)
+			if action == "locker" and player then
+				take(player)
+				return true
+			end
+			return { Phase = phase, Case = caseState, Leader = leaderDead, Hostage = Hostage.State(), Kills = kills, Loud = loud, Result = result }
+		end
+		f.Parent = game:GetService("ServerStorage")
 	end
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 8

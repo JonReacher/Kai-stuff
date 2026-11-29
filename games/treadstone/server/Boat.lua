@@ -21,7 +21,7 @@
 
 	Sailing: the boat is anchored geometry moved by the server from the helm seat's throttle and
 	steer (W/S, A/D or the left stick). Everything loose on board (you, bodies, dropped guns, the
-	freed prisoner) is carried along each step. It stops at anything solid ahead (the pier, rocks)
+	freed prisoner) is carried along: the deck reports the boat's velocity (see carryLoose). It stops at anything solid ahead (the pier, rocks)
 	and in water too shallow for its 3-stud draught.
 ]]
 
@@ -52,7 +52,7 @@ local MAX_SPEED = 40 -- studs/s ahead
 local MAX_REVERSE = 10
 local ACCEL = 9
 local BRAKE = 16
-local TURN_RATE = math.rad(22) -- per second at speed
+local TURN_RATE = math.rad(32) -- per second at speed (about a 70-stud turning circle at full speed)
 
 Boat.CrewNames = { "Brig Guard", "Deckhand", "Cook", "Captain" }
 
@@ -61,6 +61,9 @@ local origin: Part
 local seat: VehicleSeat
 local speed = 0
 local helmOn = false
+local boatParts: { BasePart } = {} -- every solid part of the boat (given the boat's velocity while it moves)
+local moving = false
+local testDrive: { number }? = nil -- Studio tests: { throttle, steer } in place of the seat's
 
 -- cell (local)
 local CELL_MIN, CELL_MAX = V(-9, DECK - 1, 26), V(-1, DECK + 9, 38)
@@ -323,6 +326,11 @@ function Boat.Build()
 	CollectionService:AddTag(zone, "ExfilZone")
 
 	model.Parent = workspace
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d ~= origin and d.CanCollide then
+			table.insert(boatParts, d)
+		end
+	end
 
 	-- the crew: core GuardSpawn markers at the start pose (they don't sail: on a reset the boat
 	-- is back here before anyone respawns)
@@ -453,16 +461,38 @@ local function blocked(cf: CFrame, dir: number, step: number): boolean
 	return false
 end
 
-local function carryPassengers(old: CFrame, new: CFrame)
+--[[
+	Carrying what's on board. The boat is anchored and moved by CFrame, so its parts are given
+	the velocity they're moving at: Roblox then carries anyone standing on the deck like on any
+	moving platform (players' own clients simulate their characters, so the server can't push
+	them itself). Loose physics objects on board (bodies, dropped guns, the case) get the same
+	velocity directly, so they don't slide off.
+]]
+local function setDeckVelocity(v: Vector3, omega: number, centre: Vector3)
+	local w = Vector3.new(0, omega, 0)
+	for _, part in boatParts do
+		part.AssemblyLinearVelocity = v + w:Cross(part.Position - centre)
+		part.AssemblyAngularVelocity = w
+	end
+end
+
+local function carryLoose(cf: CFrame, v: Vector3, omega: number)
 	overlap.FilterDescendantsInstances = { model }
-	local parts = workspace:GetPartBoundsInBox(old * CFrame.new(BOAT_CENTRE), BOAT_HALF * 2, overlap)
-	local delta = new * old:Inverse()
-	local moved: { [BasePart]: boolean } = {}
+	local parts = workspace:GetPartBoundsInBox(cf * CFrame.new(BOAT_CENTRE), BOAT_HALF * 2, overlap)
+	local w = Vector3.new(0, omega, 0)
+	local done: { [BasePart]: boolean } = {}
 	for _, part in parts do
 		local root = part.AssemblyRootPart
-		if root and not root.Anchored and not moved[root] and root ~= workspace.Terrain then
-			moved[root] = true
-			root.CFrame = delta * root.CFrame
+		if root and not root.Anchored and not done[root] and root ~= workspace.Terrain then
+			done[root] = true
+			-- a living character stands on the deck and is carried by it; anything limp is pushed
+			local model = root:FindFirstAncestorOfClass("Model")
+			local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+			local limp = humanoid == nil or humanoid.Health <= 0 or model:GetAttribute("Ragdolled")
+			if limp then
+				local carried = v + w:Cross(root.Position - cf.Position)
+				root.AssemblyLinearVelocity = Vector3.new(carried.X, root.AssemblyLinearVelocity.Y, carried.Z)
+			end
 		end
 	end
 end
@@ -477,6 +507,9 @@ function Boat.Step(dt: number)
 		throttle = seat.ThrottleFloat
 		steer = seat.SteerFloat
 	end
+	if testDrive then
+		throttle, steer = testDrive[1], testDrive[2]
+	end
 	local target = if throttle > 0 then throttle * MAX_SPEED else throttle * MAX_REVERSE
 	local rate = if math.abs(target) > math.abs(speed) and math.sign(target) == math.sign(speed) or speed == 0 then ACCEL else BRAKE
 	if speed < target then
@@ -484,32 +517,55 @@ function Boat.Step(dt: number)
 	elseif speed > target then
 		speed = math.max(target, speed - rate * dt)
 	end
-	if math.abs(speed) < 0.05 then
+	local function stop()
 		speed = 0
-		return -- a boat dead in the water doesn't turn
+		if moving then
+			moving = false
+			setDeckVelocity(Vector3.zero, 0, origin.Position)
+		end
+	end
+	-- the rudder needs water moving past it: full turn rate from 14 studs/s. With the engine
+	-- pushing (throttle) she comes round slowly even nosed up against something, and steering
+	-- alone turns her on the spot at a crawl (bow thrusters: about 7 degrees a second)
+	local push = math.max(math.abs(speed), math.abs(throttle) * 5, math.abs(steer) * 3)
+	if push < 0.05 then
+		stop()
+		return -- dead in the water: no turning
 	end
 	local old = origin.CFrame
-	local turn = -steer * TURN_RATE * math.clamp(math.abs(speed) / 14, 0, 1) * math.sign(speed) * dt
+	local dir = if speed ~= 0 then math.sign(speed) elseif throttle ~= 0 then math.sign(throttle) else 1
+	local turn = -steer * TURN_RATE * math.clamp(push / 14, 0, 1) * dir * dt
 	local step = speed * dt
-	if blocked(old, math.sign(speed), math.abs(step)) then
+	if speed ~= 0 and blocked(old, math.sign(speed), math.abs(step)) then
+		-- aground or against something: stop, but the bow can still be swung away
 		speed = 0
+		step = 0
+	end
+	if step == 0 and turn == 0 then
+		stop()
 		return
 	end
 	local new = old * CFrame.Angles(0, turn, 0) * CFrame.new(0, 0, -step)
 	-- keep inside the sea
 	local p = new.Position
 	if math.abs(p.X) > 1050 or p.Z < -950 or p.Z > 1150 then
-		speed = 0
+		stop()
 		return
 	end
 	model:PivotTo(new)
 	placeGate() -- the gate keeps its swing relative to the boat
-	carryPassengers(old, new)
+	local v = (new.Position - old.Position) / dt
+	local omega = turn / dt
+	moving = true
+	setDeckVelocity(v, omega, new.Position)
+	carryLoose(new, v, omega)
 end
 
 ---------------------------------------------------------------------
 function Boat.Reset()
 	speed = 0
+	moving = false
+	setDeckVelocity(Vector3.zero, 0, START.Position)
 	local occupant = seat.Occupant
 	if occupant then
 		occupant.Sit = false
@@ -521,6 +577,11 @@ function Boat.Reset()
 	gate.Angle.Value = 0
 	placeGate()
 	updateGatePrompt()
+end
+
+-- Studio tests only: drive without the seat (nil gives control back to the helm)
+function Boat.TestDrive(throttle: number?, steer: number?)
+	testDrive = if throttle then { throttle, steer or 0 } else nil
 end
 
 function Boat.GateLocked(): boolean

@@ -16,7 +16,8 @@ which map it's in: a game supplies a **GameConfig** and a **tagged level**, then
      ```
    - anything else the game needs (its own objectives, scoring, a map build script).
 2. Make `<name>.project.json` (copy `default.project.json`) pointing `GameConfig` and the
-   `TestRange` entry (rename it) at your folder. `core/` stays mapped as it is.
+   `TestRange` entry (rename it) at your folder. `core/` stays mapped as it is. It shows up in the
+   VS Code Rojo menu next to `default.project.json` (Treadstone: `treadstone.project.json`).
 3. Open a new place, build the level in Studio and **tag** it (below), start Rojo with your
    project file, connect, press Play.
 
@@ -62,6 +63,16 @@ Core defaults are "real game" safe: **dev mode off, on-screen tags off** (`Loado
 `Tags.Allowed`); the Test Range turns both on. Loadout lists are filtered to `Game.Weapons`.
 GameConfig must not require GunSystem (Config requires it).
 
+Optional switches a game can use (all off / default in the core):
+
+| Setting | Effect |
+|---|---|
+| `Game.Title`, `Game.Subtitle` | The main menu's title (default: `Name` in capitals) and the line above it |
+| `Loadout.KitOnSpawn = false` | Players spawn without their loadout; hand it over with `Combat.Loadout.GiveKit(player)` (once per life; `Loadout.HasKit(player)`) |
+| `Bandage.Start` | Bandages at spawn (the attribute `Bandages` on the player can be set by game code) |
+| `World.LockpickTime` | Seconds of holding the door key to pick a locked door (0 = can't be picked) |
+| `Objective.ShowHud = false` | The carry objective's readout is hidden: the game draws its own from the Hooks |
+
 ## Map markers (CollectionService tags)
 
 Build the level in Studio and tag it (the Tag Editor in the Properties window). Make marker
@@ -76,7 +87,17 @@ parts invisible with CanCollide, CanQuery and CanTouch off.
 | `ObjectiveSpot` | Part | | Extraction: the item lies on it |
 | `ExfilZone` | Part (a box) | | Extraction: stand in it with the item |
 
-Attributes on any part: `Breakable = true` (glass), `Flammable = true` (burns).
+Attributes on any part: `Breakable = true` (glass), `Flammable = true` (burns), `PenetrationResistance`
+(number; low for foliage: it hides you but bullets pass), `BulletPassThrough = true`.
+The `ExfilZone` part may move (Treadstone's is on a boat): it's read every frame.
+
+Attributes on characters, set by game code:
+
+| Attribute | On | Effect |
+|---|---|---|
+| `Captive` | a player's character | Enemies ignore them (a prisoner in a cell); clear it to make them a target |
+| `Friendly` | an NPC (in `workspace.Dummies`) | Never a takedown target (an escort, a hostage) |
+| `Patrols` | an NPC | NpcMotion doesn't walk it back to its spot after a stumble |
 Enemies go in `workspace.Enemies`, dummies in `workspace.Dummies` (folders the core creates / reads).
 
 ## The server API
@@ -88,7 +109,10 @@ Combat.Hooks.On(name, fn)     -- events, below
 Combat.WorldState.Reset()     -- put the world back now (with ResetPolicy = "Manual")
 Combat.Encounters.ResetAll()  -- just the enemies
 Combat.Damage.Apply(info)     -- deal damage through the full model
-Combat.Interact.Register(part, fn(player), distance)  -- something to take by pointing (mouse click is yours; gamepad Y comes here)
+Combat.Interact.Register(part, fn(player), distance)  -- something to take by pointing: gamepad Y, and a mouse click while a tool is held, come here (with empty hands, add your own ClickDetector)
+Combat.Loadout.GiveKit(player) -- with Loadout.KitOnSpawn = false
+Combat.WorldInteract.Unlock(doorModel)        -- unlock without breaking it
+Combat.WorldInteract.NpcOpenDoor(pos, radius) -- an NPC opens the closed (or ajar) unlocked door it's at
 ```
 
 ### Hooks events

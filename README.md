@@ -1,9 +1,10 @@
 # GunSystem: Phase 1.2 (combat sandbox)
 
-A Deadline-style combat framework for Roblox, built as a **reusable core** that several games can share, plus the **Test Range** game that exercises everything. Repository: `JonReacher/Kai-stuff`.
+A Deadline-style combat framework for Roblox, built as a **reusable core** that several games can share, plus the games built on it: the **Test Range**, which exercises everything, and **Treadstone**, the first real game. Repository: `JonReacher/Kai-stuff`.
 
 - **`core/`**: the framework (guns, damage, AI, stealth, loot, extraction, input, controller support). It never mentions a map. See **`core/README.md`** for the API: `Combat.Start`, GameConfig, Hooks events, map tags and input actions.
 - **`games/testrange/`**: this test range: its GameConfig and the scripts that build and tag the compound, Old Town, the brick house and the dummies.
+- **`games/treadstone/`**: **Treadstone**, a solo infiltration on a cartel island: escape a prisoner boat, take it over, sail back, then free a prisoner, recover stolen CIA assets and kill the cartel leader (all optional), and sail away. Its own place (`Treadstone.rbxl`) and Rojo project (`treadstone.project.json`). See **`games/treadstone/README.md`**.
 - **A new game** = a new `games/<name>/` folder (its `GameConfig.lua` and a server folder whose Script calls `Combat.Start()`), plus a project file mapping `core/` and that folder. Levels are built in Studio and tagged (`Door`, `LootSpot`, `GuardSpawn`, `EnemyArea`, `ObjectiveSpot`, `ExfilZone`).
 - Plays with **keyboard + mouse or an Xbox controller** (see Controls).
 
@@ -36,7 +37,9 @@ This folder is a **Rojo project**. Rojo syncs the scripts from this folder into 
 4. **Start the server.** Open this folder in VS Code and click *Start server* in the Rojo panel (or run `rojo serve` in this folder).
 5. **Connect.** In Studio, go to **Plugins → Rojo → Connect**.
 
-**Every update after that:** with Rojo connected, changes to `core/` and `games/testrange/` sync into Studio instantly. No new window, and your map edits stay.
+**Every update after that:** with Rojo connected, changes to `core/` and the game's folder sync into Studio instantly. No new window, and your map edits stay.
+
+**Switching game:** each game has its own place and its own project file. In VS Code click **Rojo** in the status bar and pick **`default.project.json`** (Test Range, place `GunSystem.rbxlx`) or **`treadstone.project.json`** (Treadstone, place `Treadstone.rbxl`), then Connect from the Studio window that has that place open. Never connect the other game's place: Rojo would sync the wrong game's scripts into it.
 
 `default.project.json` is the Test Range's project: it maps `core/shared/GunSystem` → `ReplicatedStorage.GunSystem`, `games/testrange/GameConfig.lua` → `ReplicatedStorage.GameConfig`, `core/server/CombatServer` → `ServerScriptService.CombatServer` (a ModuleScript), `games/testrange/server` → `ServerScriptService.TestRange`, and the client / character scripts. Rojo only manages what's listed there. It never touches Workspace, so anything you build in Studio is safe. If you connect this folder in the Claude desktop app, I can write updates straight into it and you only need to press Play.
 
@@ -403,6 +406,7 @@ Every character holding a gun (players and enemies) holds it with both hands in 
 
 ```
 default.project.json                 ← Rojo mapping for the Test Range (core + games/testrange)
+treadstone.project.json              ← Rojo mapping for Treadstone (core + games/treadstone)
 core/                                ← the reusable framework (core/README.md)
   shared/GunSystem/                  → ReplicatedStorage.GunSystem: Config (core defaults), Input,
                                        RadialWheel, ToolClient, client modules, Remotes
@@ -418,13 +422,33 @@ games/testrange/
       Main.server.lua                  Combat.Start()
       MapBuilder.server.lua            compound, Old Town, cover, exfil; tags doors / loot / guards / objective
       TestHouse.server.lua, DummySpawner.server.lua
-GunSystem.rbxlx                      ← the place (not in git: it holds the model pack and your map edits)
+games/treadstone/                    ← Treadstone (games/treadstone/README.md)
+  GameConfig.lua                     → ReplicatedStorage.GameConfig
+  server/                            → ServerScriptService.Treadstone: Main, World, Mission, Boat, Hostage, Map/*
+GunSystem.rbxlx                      ← the Test Range place (not in git: it holds the model pack and your map edits)
+Treadstone.rbxl                      ← the Treadstone place (not in git; a copy of the above with the test range taken out)
 _to_delete/                          ← leftovers and old test scripts (not in git)
 ```
 
 Tools are no longer folders in StarterPack: `CombatServer/WeaponRegistry` builds them at start from `Config.Tools` for the weapons in `Config.Game.Weapons`.
 
 **Verified in Studio (core split, 2026-11-28):** with a server probe: 21 of 21 enemies spawned from 21 `GuardSpawn` markers, 27 tagged doors, 30 loot spots (25 items rolled), 11 tools built, the default kit in the hotbar; the briefcase taken and extracted ("time 13.2 kills 1 QUIET"), with the new Hooks events firing (`Killed`, `ObjectiveTaken`, `Extracted`, `PlayerSpawned`, `WorldReset`); after dying, the world reset put all 21 enemies back and the briefcase on the desk. No errors or warnings in Output. **Controller round:** keyboard through the new Input module: C crouched, Q leaned, H showed the list (with the new L row), the Glock fired (17 → 16) and R reloaded; L opened the 9-action wheel and C was ignored while it was open; the gamepad pick-up remote took a rock from a loot spot and the briefcase. **Not verified:** a real Xbox controller (no controller here: the gamepad bindings, the wheel's stick selection, LB/RB weapon switching and menu navigation are untested on a pad), the wheel's Revive (holding another player's prompt needs a 2-player test), choosing a wheel entry with the mouse, and any co-op / PvP play.
+
+## Treadstone (2026-11-28)
+
+The first game on the core. Everything about it is in **`games/treadstone/README.md`**: the run (escape the brig, take the boat, sail back, three optional objectives, extract by sailing out), the island (docks, checkpoint, prison camp, airfield, mansion compound, jungle; 37 enemies), and its files.
+
+**New in the core for it** (all off by default, so the Test Range is unchanged; see `core/README.md`):
+- `Loadout.KitOnSpawn = false` + `Loadout.GiveKit(player)`: spawn without your kit, get it later (the evidence locker).
+- Character attribute **`Captive`**: enemies ignore that player (a prisoner in a cell).
+- **Lockpicking** (`World.LockpickTime`): hold the door key at a locked door to pick it quietly; `WorldInteract.Unlock(model)` from code.
+- `Objective.ShowHud = false`: a game draws its own objective readout. The exfil zone may move (it's on the boat).
+- NPC attribute **`Friendly`**: never a takedown target (an escort).
+- Main menu title from `Game.Title` / `Game.Subtitle` (the Test Range sets "TACTICAL TEST RANGE").
+- Fixes that help every game: **clicking loot, the objective or anything registered with Interact now works with a weapon in hand** (Roblox ignores ClickDetectors while a tool is held, so the click goes to the server instead and the weapon doesn't fire); enemies (and escorts) swing a door the rest of the way open when it was only knocked ajar by a shot-off lock.
+
+**Verified in Studio (Treadstone):** the island builds with no errors (5,031 parts, 410 jungle trees, 300 bush clusters; 37 of 37 enemies spawned, none in the water; 21 doors, 27 loot spots, the case and the boat's exfil zone found). DEPLOY puts you in the brig with no weapons and 0 bandages, the readout says ESCAPE, the guards ignore you; holding G 5 s picked the cell lock and G swung the door open. A scripted run with a server test (it removes the guards and moves the player by script rather than fighting) went: leaving the cell cleared the captive flag; with the crew down the helm switched on; the locker gave M4, Glock, knife, grenade, rock and 3 bandages; the boat made a U-turn and sailed to the island's shore, where it stopped by itself; a player **standing** on the deck stayed put through all of it (2 studs of drift); the case was taken in the hangar and counted once carried aboard; killing Ortega counted; Webb could not be freed while his door was locked, was freed once the lock was shot off, walked your trail out of his cell, down the corridor and out of the cell block, boarded the boat when it sailed, and stayed aboard; sailing out gave **MISSION COMPLETE (3 of 3) · 1:07 · QUIET**. At the helm with real keys: W drove her ~200 studs out to sea, D swung her 41° on the spot, W then drove her off on the new heading. Fixed along the way: the passengers weren't carried (now the deck carries them), the boat couldn't turn away from a shore, Webb snagged on his cell door and his cot, Webb walked off the moving boat, and Webb could be choked out (now `Friendly`).
+**Not verified:** a full run played by hand against live guards (escaping unseen, taking the boat, the firefights), freeing Webb and taking the case with a real mouse click (background clicks don't reach click targets; the test used the same server code), Webb following you over a long distance across the island in real play, docking at the pier and stepping off the bow by hand, the gamepad at the helm, how the island plays (sight lines, cover, guard placement), and performance with 37 enemies on a slower machine. The gun model pack is a copy in the new place, not a shared Roblox Package yet.
 
 ## Placeholders (next phase)
 

@@ -470,7 +470,9 @@ end
 ]]
 function WorldInteract.NpcOpenDoor(position: Vector3, radius: number): boolean
 	for model, state in doors do
-		if model.Parent and not state.Broken and not model:GetAttribute("Locked") and not model:GetAttribute("Open")
+		-- closed, or only knocked ajar (a shot-off lock): swing it the rest of the way
+		local ajar = model:GetAttribute("Open") and math.abs(state.Angle.Value) < 45
+		if model.Parent and not state.Broken and not model:GetAttribute("Locked") and (not model:GetAttribute("Open") or ajar)
 			and (state.Panel.Position - position).Magnitude < radius then
 			local side = 1
 			if math.abs(state.Angle.Value) > 5 then

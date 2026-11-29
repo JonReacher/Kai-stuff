@@ -277,7 +277,7 @@ local function prison(root: Instance)
 	Wall(f, "RoomWall", V(-230, 0, 28), V(-230, 0, 38), H, {}, L.PLASTER)
 	Roof(f, bx0, bz0, bx1, bz1, LAND + H, L.ROOF, 0.6)
 	for _, x in { -239.5, -230.5, -221 } do
-		Box(f, "Cot", V(2.4, 1.4, 6), x + 2.5, 15.5, L.FABRIC)
+		Box(f, "Cot", V(6, 1.4, 2.4), x, 13.4, L.FABRIC) -- along the back wall, clear of the door
 	end
 	Box(f, "OfficeDesk", V(5, 2.6, 2.6), -238, 34, L.DARK_WOOD)
 	Box(f, "FileCabinet", V(1.8, 4.5, 1.6), -243, 29.5, L.METAL)
@@ -285,7 +285,7 @@ local function prison(root: Instance)
 	Box(f, "Chair", V(1.6, 3, 1.6), -222, 36, L.METAL)
 	Build.Loot(f, V(-238, LAND + 2.7, 34), "Armory")
 	Build.Loot(f, V(-243, LAND + 4.6, 29.5), "Medical")
-	Build.Loot(f, V(-221, LAND + 1.5, 15.5), "General")
+	Build.Loot(f, V(-221, LAND + 1.5, 13.4), "General")
 	Lamp(f, V(-230, LAND + H - 0.4, 24), 22, 0.7)
 	Lamp(f, V(-237, LAND + H - 0.4, 33), 14, 0.6)
 	Lamp(f, V(-223, LAND + H - 0.4, 33), 14, 0.6)
@@ -331,7 +331,7 @@ local function prison(root: Instance)
 	Box(f, "Flagpole", V(0.4, 18, 0.4), -215, 52, L.WHITE_METAL)
 
 	return {
-		HostageCell = V(-230.5, LAND, 15.5),
+		HostageCell = V(-227.6, LAND, 15.6),
 	}
 end
 

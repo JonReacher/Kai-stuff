@@ -115,7 +115,8 @@ local function takedownTarget(character: Model): Model?
 		for _, c in (if f then f:GetChildren() else {}) do
 			local h = c:FindFirstChildOfClass("Humanoid")
 			local r = c:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if h and r and h.Health > 0 and not CharacterInfo.IsIncapacitated(c) and not c:GetAttribute("Surrendered") then
+			if h and r and h.Health > 0 and not CharacterInfo.IsIncapacitated(c) and not c:GetAttribute("Surrendered")
+				and not c:GetAttribute("Friendly") then
 				local offset = Vector3.new(root.Position.X - r.Position.X, 0, root.Position.Z - r.Position.Z)
 				local look = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
 				if offset.Magnitude < S.TakedownRange and offset.Magnitude > 0.1 and look.Magnitude > 0.1

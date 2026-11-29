@@ -32,17 +32,21 @@ local Layout = require(Map:WaitForChild("Layout"))
 local Garrison = require(Map:WaitForChild("Garrison"))
 
 local LEADER_MODEL = "Enemy - " .. Garrison.LeaderName
-local HOSTAGE_CELL = Vector3.new(-227.6, 8, 15.6) -- in his cell (prison camp, Sites), clear of the door's swing
-local HOSTAGE_DOOR = Vector3.new(-230.5, 11.7, 20) -- the middle of his cell door
 local GEAR_BANDAGES = 3
 
-Boat.Build()
+Boat.Init()
 
--- wait for the island (World builds it)
+-- wait for the island (World builds it, or finds it saved in the place)
 local island = workspace:WaitForChild("Treadstone", 120)
 while island and not island:GetAttribute("Built") do
 	task.wait(0.2)
 end
+require(Map:WaitForChild("Build")).HideMarkers() -- the boat crew's markers too
+
+-- where Webb is held: the HostageSpawn marker (Sites; movable in Studio), feet at its bottom
+local hostageMarker = CollectionService:GetTagged("HostageSpawn")[1] :: BasePart?
+local HOSTAGE_CELL = if hostageMarker then hostageMarker.Position - Vector3.new(0, hostageMarker.Size.Y / 2, 0)
+	else Vector3.new(-227.6, 8, 15.6)
 
 ---------------------------------------------------------------------
 -- run state
@@ -61,12 +65,13 @@ local function notice(player: Player, text: string, seconds: number?)
 	notices[player] = { Text = text, Until = os.clock() + (seconds or 4) }
 end
 
+-- his cell door: the door nearest to where he's held
 local function hostageDoor(): Model?
 	local best, bestDist = nil, 7
 	for _, model in CollectionService:GetTagged("Door") do
 		local panel = model:IsA("Model") and model:FindFirstChild("Panel") :: BasePart?
 		if panel then
-			local d = (panel.Position - HOSTAGE_DOOR).Magnitude
+			local d = ((panel.Position - HOSTAGE_CELL) * Vector3.new(1, 0, 1)).Magnitude
 			if d < bestDist then
 				best, bestDist = model, d
 			end
@@ -327,9 +332,9 @@ local function textFor(player: Player): string
 	local hasKit = Combat.Loadout.HasKit(player)
 	if phase == "Boat" then
 		return "TAKE THE BOAT\n"
-			.. box(seen and left == 0) .. " Neutralize the crew" .. (if seen and left > 0 then string.format(" (%d left)", left) else "") .. "\n"
+			.. box(seen and left == 0) .. " Deal with the crew" .. (if seen and left > 0 then string.format(" (%d left)", left) else "") .. "\n"
 			.. box(hasKit) .. " Your gear: the evidence locker, captain's cabin (fore)\n"
-			.. "Then take the helm in the wheelhouse (top deck, stairs aft)."
+			.. "Take the helm in the wheelhouse (top deck, stairs aft) whenever you're ready."
 	end
 	local driver = Boat.Driver()
 	local helmLine = if driver == player then "AT THE HELM: W/S throttle, A/D steer, Space to stand up\n" else ""
@@ -391,12 +396,10 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 
-	-- the helm works once the crew can't stop you
-	if phase ~= "Cell" and phase ~= "Done" then
+	-- the boat is yours once the crew is dealt with, or the moment you take the helm (it always works)
+	if phase == "Boat" then
 		local left, seen = crewRemaining()
-		local clear = seen and left == 0
-		Boat.SetHelm(clear)
-		if clear and phase == "Boat" then
+		if (seen and left == 0) or Boat.Driver() then
 			phase = "Sail"
 			for _, p in players do
 				notice(p, "THE BOAT IS YOURS: take the helm (wheelhouse) and turn back to the island", 6)
@@ -427,9 +430,13 @@ RunService.Heartbeat:Connect(function(dt)
 		local leaderRoot = leader and rootOf(leader)
 		local leaderAboard = leaderRoot ~= nil and Boat.Contains(leaderRoot.Position)
 		if hs == "Following" then
+			local h = hostage:FindFirstChildOfClass("Humanoid")
+			local swimming = h ~= nil and (h:GetState() == Enum.HumanoidStateType.Swimming or pos.Y < 3)
+			local near = (pos - Boat.CF().Position).Magnitude
 			if Boat.Contains(pos) then
 				Hostage.SetAboard(true)
-			elseif leaderAboard and math.abs(Boat.Speed()) > 0.5 and (pos - Boat.CF().Position).Magnitude < 60 then
+			elseif (leaderAboard and near < 50) or (swimming and near < 70) then
+				-- he climbs aboard: when you're on board and he's close, or he's in the water by the boat
 				Hostage.Board(Boat.DeckPoint())
 			end
 		elseif hs == "Aboard" and leaderRoot and not leaderAboard and math.abs(Boat.Speed()) < 0.5 then

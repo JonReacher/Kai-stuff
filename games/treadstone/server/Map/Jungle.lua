@@ -38,7 +38,7 @@ function Jungle.Build(root: Instance, rng: Random)
 			local x = gx + (rng:NextNumber() - 0.5) * STEP * 0.8
 			local z = gz + (rng:NextNumber() - 0.5) * STEP * 0.8
 			local roll = rng:NextNumber()
-			local y = Build.TerrainY(x, z)
+			local y = Build.TerrainY(x, z) or Layout.GroundY(x, z)
 			if not y then
 				continue
 			end

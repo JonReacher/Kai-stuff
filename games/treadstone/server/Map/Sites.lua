@@ -330,6 +330,8 @@ local function prison(root: Instance)
 	Build.Sandbags(f, V(-178, 0, 52), V(-178, 0, 59))
 	Box(f, "Flagpole", V(0.4, 18, 0.4), -215, 52, L.WHITE_METAL)
 
+	-- where Webb is held (move it in Studio; the nearest door within 7 studs is his cell door)
+	Build.EditMarker(f, "HostageSpawn", V(-227.6, LAND + 3, 15.6), V(2, 5, 1.2), Build.MarkerColors.Objective, "WEBB (prisoner)", "HostageSpawn")
 	return {
 		HostageCell = V(-227.6, LAND, 15.6),
 	}
@@ -419,6 +421,7 @@ local function airfield(root: Instance)
 
 	-- the objective marker: the case lies on the desk (core Extraction)
 	local spot = Build.Marker(f, "CaseSpot", V(200, LAND + 2.6 + 0.1, -54), V(1, 0.2, 1))
+	Build.ShowMarker(spot, Build.MarkerColors.Objective, "CIA case")
 	CollectionService:AddTag(spot, "ObjectiveSpot")
 end
 

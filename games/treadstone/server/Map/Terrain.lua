@@ -53,7 +53,7 @@ function Terrain.Build()
 			end
 		end
 		-- a few hills in the jungle (low, so sight lines break up)
-		for _, h in { { -150, -110, 34, 14 }, { 140, -150, 30, 13 }, { -300, 70, 26, 12 }, { 120, 140, 22, 11 }, { -120, 160, 24, 11 } } do
+		for _, h in Layout.Hills do
 			t:FillBall(Vector3.new(h[1], h[4] - h[3], h[2]), h[3], Enum.Material.Grass) -- top at h[4]
 		end
 		-- the mud tracks of the jungle paths: prison -> the mansion's west wall breach, airfield -> its east door

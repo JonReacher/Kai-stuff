@@ -401,8 +401,87 @@ local function marker(parent: Instance, name: string, position: Vector3, size: V
 end
 Build.Marker = marker
 
+--[[
+	Markers you can see and move in Studio while the game isn't running (Build.HideMarkers makes
+	them invisible when it starts): a coloured, see-through part with a name label.
+]]
+Build.MarkerColors = {
+	Guard = Color3.fromRGB(220, 50, 40),
+	Patrol = Color3.fromRGB(240, 200, 40),
+	Watch = Color3.fromRGB(60, 130, 240),
+	Loot = Color3.fromRGB(60, 200, 80),
+	Objective = Color3.fromRGB(255, 140, 30),
+}
+
+local function editLabel(part: BasePart, text: string, color: Color3)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "EditLabel"
+	gui.Size = UDim2.fromOffset(160, 20)
+	gui.StudsOffset = Vector3.new(0, part.Size.Y / 2 + 0.8, 0)
+	gui.MaxDistance = 150
+	gui.AlwaysOnTop = true -- edit mode only: removed when the game starts
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Font = Enum.Font.GothamBold
+	t.TextSize = 12
+	t.TextColor3 = color
+	t.TextStrokeTransparency = 0.3
+	t.Text = text
+	t.Parent = gui
+	gui.Parent = part
+end
+
+local function showMarker(p: BasePart, color: Color3, label: string?, shape: Enum.PartType?)
+	p.Transparency = 0.45
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.CanQuery = true -- clickable in Studio; HideMarkers turns it off for the game
+	if shape then
+		p.Shape = shape
+	end
+	if label then
+		editLabel(p, label, color)
+	end
+end
+Build.ShowMarker = showMarker
+
+-- a visible marker part (e.g. where Webb is held): tag it and the game finds it
+function Build.EditMarker(parent: Instance, name: string, position: Vector3, size: Vector3, color: Color3, label: string?, tag: string?)
+	local p = marker(parent, name, position, size)
+	showMarker(p, color, label)
+	if tag then
+		CollectionService:AddTag(p, tag)
+	end
+	return p
+end
+
+-- at game start: every marker invisible and out of the way (and their labels gone)
+Build.MarkerTags = { "GuardSpawn", "LootSpot", "ObjectiveSpot", "HostageSpawn" }
+function Build.HideMarkers()
+	local function hide(p: Instance)
+		if p:IsA("BasePart") then
+			p.Transparency = 1
+			p.CanQuery = false
+			p.CanCollide = false
+			p.CanTouch = false
+		elseif p.Name == "EditLabel" then
+			p:Destroy()
+		end
+	end
+	for _, tag in Build.MarkerTags do
+		for _, m in CollectionService:GetTagged(tag) do
+			hide(m)
+			for _, d in m:GetDescendants() do
+				hide(d)
+			end
+		end
+	end
+end
+
 function Build.Loot(parent: Instance, position: Vector3, tableName: string)
-	local p = marker(parent, "LootSpot", position, Vector3.new(0.5, 0.1, 0.5))
+	local p = marker(parent, "LootSpot", position, Vector3.new(0.8, 0.3, 0.8))
+	showMarker(p, Build.MarkerColors.Loot)
 	p:SetAttribute("Table", tableName)
 	CollectionService:AddTag(p, "LootSpot")
 	return p
@@ -421,7 +500,11 @@ end
 	        Position (Vector3, feet + 3), Patrol = { Vector3 }, Watch = Vector3? }
 ]]
 function Build.Guard(parent: Instance, def)
-	local m = marker(parent, def.Name, def.Position, Vector3.new(1, 1, 1))
+	-- a man-sized box where he stands (its centre is where his body spawns), named, with his kit
+	local m = marker(parent, def.Name, def.Position, Vector3.new(2, 5, 1.2))
+	m.CFrame = CFrame.new(m.Position) -- (rotate it in Studio if you like: they face their Watch point)
+	showMarker(m, Build.MarkerColors.Guard, string.format("%s  [%s%s%s]", def.Name, def.Weapon or "?",
+		if def.Vest then " vest" else "", if def.Helmet then " helmet" else ""))
 	m:SetAttribute("GuardName", def.Name)
 	m:SetAttribute("Weapon", def.Weapon)
 	m:SetAttribute("Role", def.Role or "Rifleman")
@@ -432,10 +515,12 @@ function Build.Guard(parent: Instance, def)
 	m:SetAttribute("Squad", def.Squad)
 	m:SetAttribute("Area", def.Area)
 	for i, point in def.Patrol or { def.Position } do
-		marker(m, "Patrol" .. i, point, Vector3.new(0.5, 0.5, 0.5))
+		local pt = marker(m, "Patrol" .. i, point, Vector3.new(1.2, 1.2, 1.2))
+		showMarker(pt, Build.MarkerColors.Patrol, if def.Patrol and #def.Patrol > 1 then def.Name .. " " .. i else nil, Enum.PartType.Ball)
 	end
 	if def.Watch then
-		marker(m, "Watch", def.Watch, Vector3.new(0.5, 0.5, 0.5))
+		local w = marker(m, "Watch", def.Watch, Vector3.new(1.2, 1.2, 1.2))
+		showMarker(w, Build.MarkerColors.Watch, def.Name .. " watches", Enum.PartType.Ball)
 	end
 	CollectionService:AddTag(m, "GuardSpawn")
 	return m

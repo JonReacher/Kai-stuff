@@ -28,6 +28,27 @@ Layout.Blobs = {
 	{ X = 0, Z = 170, R = 75 },
 }
 
+-- low hills in the jungle: { x, z, radius, top }
+Layout.Hills = { { -150, -110, 34, 14 }, { 140, -150, 30, 13 }, { -300, 70, 26, 12 }, { 120, 140, 22, 11 }, { -120, 160, 24, 11 } }
+
+-- the ground's height worked out from the shapes above (for building before the terrain can be
+-- raycast, e.g. in Studio's edit mode); nil over water
+function Layout.GroundY(x: number, z: number): number?
+	local best = -100
+	for _, b in Layout.Blobs do
+		local d = math.sqrt((x - b.X) ^ 2 + (z - b.Z) ^ 2) - b.R
+		local top = if d <= 0 then 8 elseif d <= 18 then 4 elseif d <= 34 then 0 else -100
+		best = math.max(best, top)
+	end
+	for _, h in Layout.Hills do
+		local d2 = (x - h[1]) ^ 2 + (z - h[2]) ^ 2
+		if d2 < h[3] ^ 2 then
+			best = math.max(best, h[4] - h[3] + math.sqrt(h[3] ^ 2 - d2))
+		end
+	end
+	return if best > 1.5 then best else nil
+end
+
 -- roads: { x0, z0, x1, z1 } axis-aligned strips (asphalt)
 Layout.Roads = {
 	{ -7, -182, 7, 246 }, -- main road: mansion gate -> docks

@@ -85,12 +85,25 @@ function Hostage.SetAboard(aboard: boolean)
 	end
 end
 
+-- his cell door(s): every door within 7 studs of him must be unlocked and open (or ajar, or
+-- broken) before he can walk out. Checked when you try to free him, so moving his marker or the
+-- door in Studio needs no other change.
 local function doorOpen(): boolean
-	if not door or not door.Parent then
-		return true
+	local me = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not me then
+		return false
 	end
-	return door:GetAttribute("Locked") ~= true and (door:GetAttribute("Open") == true or door:GetAttribute("Broken") == true
-		or math.abs((door:FindFirstChild("SwingAngle") and (door:FindFirstChild("SwingAngle") :: NumberValue).Value) or 0) > 10)
+	for _, d in CollectionService:GetTagged("Door") do
+		local panel = d:FindFirstChild("Panel") :: BasePart?
+		if panel and ((panel.Position - me.Position) * Vector3.new(1, 0, 1)).Magnitude < 7 then
+			local angle = d:FindFirstChild("SwingAngle") :: NumberValue?
+			local open = d:GetAttribute("Open") == true or d:GetAttribute("Broken") == true or (angle ~= nil and math.abs(angle.Value) > 10)
+			if d:GetAttribute("Locked") == true or not open then
+				return false
+			end
+		end
+	end
+	return true
 end
 
 local function build(at: Vector3): Model
@@ -306,12 +319,15 @@ end
 
 local function tryFree(player: Player)
 	if state ~= "Held" or not alive() or not doorOpen() then
+		if RunService:IsStudio() then
+			print("[Hostage] can't free him yet:", state, alive(), doorOpen())
+		end
 		return
 	end
 	local c = player.Character
 	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local myRoot = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not root or not myRoot or (root.Position - myRoot.Position).Magnitude > 9 or CharacterInfo.IsIncapacitated(c) then
+	if not root or not myRoot or (root.Position - myRoot.Position).Magnitude > 10 or CharacterInfo.IsIncapacitated(c) then
 		return
 	end
 	leader = player
@@ -353,13 +369,13 @@ function Hostage.Spawn(cell: Vector3, cellDoor: Model?)
 	-- point at him and click (or gamepad Y) to free him, once his door is open
 	local click = Instance.new("ClickDetector")
 	click.Name = "FreeClick"
-	click.MaxActivationDistance = 9
+	click.MaxActivationDistance = 10
 	click.Parent = m -- any part of him
 	click.MouseClick:Connect(tryFree)
 	for _, name in { "UpperTorso", "LowerTorso", "Head" } do
 		local p = m:FindFirstChild(name)
 		if p and p:IsA("BasePart") then
-			Combat.Interact.Register(p, tryFree, 9)
+			Combat.Interact.Register(p, tryFree, 10)
 		end
 	end
 	local gen = generation

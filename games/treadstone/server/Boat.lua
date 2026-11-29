@@ -11,9 +11,10 @@
 	  BRIG       z 26..38     two cells; yours is the port one (its door: hold G to pick the lock)
 	Crew (core GuardSpawn markers, squad "Boat"): Brig Guard, Deckhand, Cook, Captain.
 
-	  Boat.Build()             once, at server start
-	  Boat.Reset()             back to the start, cell locked, helm off
-	  Boat.SetHelm(on)         the helm seat works only once the crew is dealt with (the mission decides)
+	  Boat.Build()             builds it (Map/Bake runs this in edit mode, so it's saved in the place)
+	  Boat.Init()              at server start: takes the saved boat (or builds one) and wires it up
+	  Boat.Reset()             back to the start, cell locked
+	  Boat.SetHelm(on)         the helm seat on / off (on all the time in Treadstone)
 	  Boat.Contains(pos)       on board?   Boat.InCell(pos)   inside your cell?
 	  Boat.CellSpawn()         where a prisoner stands, right now
 	  Boat.Locker              the evidence locker part (the mission hooks the click)
@@ -145,7 +146,6 @@ local function buildGate()
 		if invisible then
 			p.Transparency = 1
 		end
-		table.insert(gate.Parts, { Part = p, Offset = offset })
 		return p
 	end
 	-- the collider (invisible: sight and bullets go between the bars)
@@ -157,7 +157,23 @@ local function buildGate()
 	for _, y in { 0.3, 3.75, 7.2 } do
 		add("GateRail", V(3.9, 0.2, 0.2), at(2, y, 0), L.METAL).CanQuery = false
 	end
-	local lock = add("GateLock", V(0.6, 0.8, 0.6), at(3.5, 3.9, 0), L.STEEL)
+	add("GateLock", V(0.6, 0.8, 0.6), at(3.5, 3.9, 0), L.STEEL)
+end
+
+-- runtime: the cell door's prompt (hold G to pick, G to open / close) and its swing
+local function wireGate()
+	local folder = model:FindFirstChild("CellGate")
+	if not folder then
+		warn("[Boat] no CellGate in the boat")
+		return
+	end
+	local hingeWorld = origin.CFrame * gate.Hinge -- the door is closed in the saved boat
+	for _, p in folder:GetDescendants() do
+		if p:IsA("BasePart") then
+			table.insert(gate.Parts, { Part = p, Offset = hingeWorld:Inverse() * p.CFrame })
+		end
+	end
+	local lock = folder:FindFirstChild("GateLock") :: BasePart
 	gate.Lock = lock
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CellPrompt"
@@ -190,7 +206,11 @@ local function railing(name: string, a: Vector3, b: Vector3, height: number, bas
 	P(name, V(dir.Magnitude, height, 0.5), CFrame.new(mid.X, base + height / 2, mid.Z) * CFrame.Angles(0, math.atan2(-dir.Z, dir.X), 0), look)
 end
 
+-- Builds the boat (and its crew markers and the brig spawn) at Layout.BoatStart. Run once by
+-- Map/Bake in Studio's edit mode, so the boat is saved in the place and can be edited by hand;
+-- Boat.Init builds it at runtime only if the place has none.
 function Boat.Build()
+	START = Layout.BoatStart
 	model = Instance.new("Model")
 	model.Name = "Boat"
 	origin = Instance.new("Part")
@@ -260,14 +280,11 @@ function Boat.Build()
 	seat.Color = Color3.fromRGB(40, 40, 42)
 	seat.Material = Enum.Material.Fabric
 	seat.HeadsUpDisplay = false
-	seat.Disabled = true
 	seat.Parent = model
-	Boat.Seat = seat
 
 	-- captain's cabin: the evidence locker, a desk, a bunk
 	local locker = P("EvidenceLocker", V(3, 6.5, 1.6), at(-5.4, DECK + 3.25, -10.8), { Color3.fromRGB(120, 126, 120), Enum.Material.Metal })
 	P("LockerDoorLine", V(0.08, 6.3, 0.05), at(-5.4, DECK + 3.25, -9.98), L.BLACK).CanQuery = false
-	Boat.Locker = locker
 	P("Desk", V(4, 2.6, 2), at(4, DECK + 1.3, -10.6), L.DARK_WOOD)
 	P("Bunk", V(2.6, 1.6, 6), at(6, DECK + 0.8, -5), L.FABRIC)
 	-- mess: a table and benches
@@ -326,15 +343,10 @@ function Boat.Build()
 	CollectionService:AddTag(zone, "ExfilZone")
 
 	model.Parent = workspace
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") and d ~= origin and d.CanCollide then
-			table.insert(boatParts, d)
-		end
-	end
 
 	-- the crew: core GuardSpawn markers at the start pose (they don't sail: on a reset the boat
 	-- is back here before anyone respawns)
-	local crew = Build.Folder("BoatCrew", workspace:FindFirstChild("Treadstone") or workspace)
+	local crew = Build.Folder("BoatCrew", workspace)
 	local box0, box1 = W(V(-14, 0, -44)), W(V(14, 0, 42))
 	Build.Area(crew, "Boat", math.min(box0.X, box1.X), math.min(box0.Z, box1.Z), math.max(box0.X, box1.X), math.max(box0.Z, box1.Z))
 	local function c(x: number, y: number, z: number): Vector3
@@ -369,7 +381,32 @@ function Boat.Build()
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Parent = workspace
+	return model
+end
 
+-- Runtime: take the boat saved in the place (or build one), wire up the cell door, the helm and
+-- sailing. The boat's start is wherever its Origin part is in the saved place.
+function Boat.Init()
+	local saved = workspace:FindFirstChild("Boat")
+	if saved and saved:IsA("Model") and saved:FindFirstChild("Origin") then
+		model = saved
+	else
+		Boat.Build()
+	end
+	origin = model:FindFirstChild("Origin") :: Part
+	model.PrimaryPart = origin
+	START = origin.CFrame
+	seat = model:FindFirstChild("Helm") :: VehicleSeat
+	seat.HeadsUpDisplay = false
+	Boat.Seat = seat
+	Boat.Locker = model:FindFirstChild("EvidenceLocker") :: BasePart
+	wireGate()
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d ~= origin and d.CanCollide then
+			table.insert(boatParts, d)
+		end
+	end
+	Boat.SetHelm(true) -- the helm always works: take her whenever you get there
 	RunService.Heartbeat:Connect(Boat.Step)
 end
 
@@ -570,7 +607,7 @@ function Boat.Reset()
 	if occupant then
 		occupant.Sit = false
 	end
-	Boat.SetHelm(false)
+	Boat.SetHelm(true)
 	model:PivotTo(START)
 	gate.Locked = true
 	gate.Open = false

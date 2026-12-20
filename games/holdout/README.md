@@ -1,5 +1,7 @@
 # Holdout
 
+[All games](../../README.md) · [Play](#play) · [Controls](#controls) · [Build and test](#build-and-test)
+
 A single-player Three.js home defense demo for desktop browsers. It lives alongside the Roblox games in this repository and builds independently.
 
 ## Play

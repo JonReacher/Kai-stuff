@@ -1,5 +1,7 @@
 # Signal Forge
 
+[All games](../../README.md) · [Start playing](#start-playing) · [Controls](#controls) · [Source](docs/MODDING.md#where-to-edit)
+
 A Game Boy Advance business sim set in Port Ember. Start with a desk, a few GPUs and a cafe willing to show your demo. Decide which markets to serve, what to automate and how much trust to risk for a bigger payday.
 
 **[Download SignalForge.gba](SignalForge.gba?raw=1)** · [Modding and build guide](docs/MODDING.md)

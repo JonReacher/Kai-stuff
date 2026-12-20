@@ -1,5 +1,7 @@
 # Bayline
 
+[All games](../../README.md) · [Play](#play) · [Build](#build) · [Tests](#verify) · [Source](#source)
+
 Run a railway through Port Azure, Cedar Bend or North Sound. Connect new neighborhoods, ease the morning and evening rush and keep stations below their crowd limit. The browser and Windows versions run the same simulation and store progress locally on each device.
 
 ![Port Azure with three working routes, two interchanges and a river harbor](Bayline.png)

@@ -1,9 +1,52 @@
 # GunSystem core
 
-The reusable part: Deadline-style guns, damage and injuries, enemy AI, stealth, loot, an
-extraction objective, the loadout menu, and keyboard + Xbox controller input. It never knows
-which map it's in: a game supplies a **GameConfig** and a **tagged level**, then calls
-`Combat.Start()`.
+[All games](../README.md) · [Studio setup](docs/setup.md) · [Test Range](../games/testrange/) · [Treadstone](../games/treadstone/)
+
+GunSystem is the shared Roblox framework. Each game supplies a `GameConfig` and a tagged level, then calls `Combat.Start()`.
+
+## Player guides
+
+- [Keyboard and mouse](docs/controls.md) and [Xbox controller](docs/controls.md#xbox-controller)
+- [Loadouts, attachments, weapon models and sights](docs/weapons.md)
+- [Damage, injuries, revives, bandages and loot](docs/health.md)
+- [Enemy AI, near misses and stealth](docs/enemies.md)
+
+<details>
+<summary>GunSystem Phase 1.2 features in Test Range</summary>
+
+- Projectile guns: bullet drop, drag, wall penetration and scope sway with hold-breath.
+- Organ, artery and bone injuries.
+- Bleeding, a downed state with revives, knockouts and ragdolls.
+- Crouch and prone.
+- Melee weapons (blunt and sharp).
+- Throwables: rock, bottle, frag grenade and molotov, with fire that respects walls and burns wood.
+- A pump shotgun with buckshot, slug and beanbag shells, and an X26-style taser.
+- Hostile enemy NPCs that see, hear, take cover, flank and fight with the same guns and damage model.
+- Everyone holds guns two-handed in third person, pitched where they're aiming.
+- Stealth: suppressors, takedowns from behind, dragging bodies, stance-based detection with an on-screen meter, and noise distractions.
+- A walled training compound with three buildings and an 11-man garrison, plus **Old Town** behind it (streets, alleys, eight buildings, 10 more enemies) and a **briefcase mission**: steal it from the HQ and extract, quietly or loudly.
+- A Deadline-style loadout: pick your primary, secondary, melee and throwables and fit attachments (sights, muzzle devices, grips). Nothing is free.
+- Real mesh gun models from an imported model pack (the Glock so far), with a working slide and a magazine that drops out on reloads.
+- Bandages (K) and loot in the buildings: ammo, bandages, bottles, rocks, molotovs, grenades.
+
+</details>
+
+## Where to edit
+
+[Shared modules](shared/GunSystem/) · [Server modules](server/CombatServer/) · [Remote events](shared/GunSystem/Remotes/) · [Rojo mappings](#where-things-go-in-roblox)
+
+| Task | Start here |
+| --- | --- |
+| Change defaults or override them for one game | [Config](shared/GunSystem/Config.lua), [Test Range](../games/testrange/GameConfig.lua), [Treadstone](../games/treadstone/GameConfig.lua) |
+| Change camera, stances or bindings | [CombatClient](client/CombatClient.client.lua), [Input](shared/GunSystem/Input.lua), [gamepad](shared/GunSystem/ControlsGamepad.lua) |
+| Edit menus, HUD or first-person models | [MainMenu](shared/GunSystem/MainMenu.lua), [Hud](shared/GunSystem/Hud.lua), [Viewmodel](shared/GunSystem/Viewmodel.lua) |
+| Trace a shot or change damage | [Ballistics](shared/GunSystem/Ballistics.lua), [GunHandler](server/CombatServer/GunHandler.lua), [Damage](server/CombatServer/Damage.lua) |
+| Set up guards or change their behavior | [Encounters](server/CombatServer/Encounters.lua), [EnemyAI](server/CombatServer/EnemyAI.lua), [map tags](#map-markers-collectionservice-tags) |
+| Connect mission events | [CombatServer](server/CombatServer/init.lua), [server API](#the-server-api), [hooks](#hooks-events) |
+
+Tools are no longer folders in StarterPack: `CombatServer/WeaponRegistry` builds them at start from `Config.Tools` for the weapons in `Config.Game.Weapons`.
+
+See the [project layout](#project-layout) for the full tree, [Studio test history](docs/studio-notes.md) for earlier results and [known placeholders](docs/studio-notes.md#placeholders-next-phase) for unfinished work.
 
 ## Starting a new game
 
@@ -139,7 +182,7 @@ Clients never read raw keys: `GunSystem/Input` turns them into named actions fro
 button is bound twice. Client code uses `Input.Began(action, fn)`, `Input.Ended`, `Input.IsDown`.
 Actions without their own gamepad button are on the **action wheel** (`Config.Input.Wheel`;
 gamepad View, keyboard L). Doors and revives are ProximityPrompts; `Config.Input.Prompts` sets
-the door's gamepad button. The keyboard and Xbox layouts are in the main README.
+the door's gamepad button. See the [keyboard and Xbox layouts](docs/controls.md).
 
 ## Multiplayer (co-op and PvP)
 
@@ -151,3 +194,31 @@ the door's gamepad button. The keyboard and Xbox layouts are in the main README.
   ballistically). Takedowns only target NPCs. The loadout remote is rate-limited and its
   DataStore save waits for a pause.
 - Not built yet: a PvP mode, player-vs-player takedowns, and a 2-player test of co-op.
+
+## Project layout
+
+```
+default.project.json                 ← Rojo mapping for the Test Range (core + games/testrange)
+treadstone.project.json              ← Rojo mapping for Treadstone (core + games/treadstone)
+core/                                ← the reusable framework (core/README.md)
+  shared/GunSystem/                  → ReplicatedStorage.GunSystem: Config (core defaults), Input,
+                                       RadialWheel, ToolClient, client modules, Remotes
+  server/CombatServer/               → ServerScriptService.CombatServer (ModuleScript; Combat.Start)
+      init.lua, Damage, CharacterState, Ragdoll, GunHandler, MeleeHandler, ThrowableHandler,
+      FireService, KickHandler, WorldInteract, Util, TaserHandler, EnemyAI, StealthHandler, Whiz,
+      Loadout, NpcMotion, Hooks, WeaponRegistry, WorldState, Encounters, Supplies, Extraction, Interact
+  client/CombatClient.client.lua     → StarterPlayerScripts: stances, camera, ragdoll, actions
+  character/Health.server.lua        → StarterCharacterScripts: no passive regen
+games/testrange/
+  GameConfig.lua                     → ReplicatedStorage.GameConfig (this game's overrides)
+  server/                            → ServerScriptService.TestRange
+      Main.server.lua                  Combat.Start()
+      MapBuilder.server.lua            compound, Old Town, cover, exfil; tags doors / loot / guards / objective
+      TestHouse.server.lua, DummySpawner.server.lua
+games/treadstone/                    ← Treadstone (games/treadstone/README.md)
+  GameConfig.lua                     → ReplicatedStorage.GameConfig
+  server/                            → ServerScriptService.Treadstone: Main, World, Mission, Boat, Hostage, Map/*
+GunSystem.rbxlx                      ← the Test Range place (not in git: it holds the model pack and your map edits)
+Treadstone.rbxl                      ← the Treadstone place (not in git; a copy of the above with the test range taken out)
+_to_delete/                          ← leftovers and old test scripts (not in git)
+```

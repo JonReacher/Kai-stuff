@@ -1,5 +1,7 @@
 # BREACH — Metro Tactical Unit
 
+[All games](../../README.md) · [Download ROM](Breach.gba?raw=true) · [Controls](#controls) · [Mission editor](#mission-editor) · [Build](#build-and-verify)
+
 A single-player Game Boy Advance game set in 1998. Lead a four-officer team through 20 incidents, from a family home to a compromised police headquarters. Bring everyone out alive and find the evidence before the last arrest.
 
 **Open [Breach.gba](Breach.gba) in [mGBA](https://mgba.io/).** For a first run, choose **Academy → Guided Drill**. Move right, rescue the civilian, collect the case, inspect the door, then get the suspect to surrender. The drill disables incoming damage.

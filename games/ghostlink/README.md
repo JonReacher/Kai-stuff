@@ -1,5 +1,7 @@
 # Ghostlink
 
+[All games](../../README.md) · [First link](#first-link) · [Programming](#programming) · [Build](#build-and-verify) · [Source](#project-files)
+
 A Game Boy Advance homebrew game about rescuing 24 lost saves. The Midnight Arcade has gone dark. With Byte on the line, hack consoles across six districts, program them to earn credits and bring the arcade back online.
 
 **[Download the GBA ROM](release/Ghostlink.gba?raw=true)** and open it in [mGBA](https://mgba.io/) or copy it to a compatible GBA flash cartridge. Ghostlink runs entirely on the handheld. The fictional network uses no external connections.

@@ -1,5 +1,7 @@
 # Pulsebound
 
+[All games](../../README.md) · [Offline HTML](Pulsebound.html?raw=true) · [Download ROM](Pulsebound.gba?raw=true) · [First run](#first-run) · [Build](#rebuild)
+
 An original arcade game for Game Boy Advance and modern browsers. Break drifting nodes, chain hits and outmaneuver the core in five sectors. Every completed attempt earns bits for permanent upgrades.
 
 <img src="screenshots/title.png" alt="Pulsebound title screen" width="48%"> <img src="screenshots/nova.png" alt="A pulse hitting nodes in Nova Peak" width="48%">

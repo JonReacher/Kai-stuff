@@ -1,16 +1,16 @@
 # Treadstone
 
+[All games](../../README.md) · [Studio setup](../../core/docs/setup.md) · [Controls](../../core/docs/controls.md) · [Island](#the-island) · [Files](#files)
+
 A solo, untimed infiltration on a cartel island, built on the GunSystem core. Nothing you pick up
 is kept between runs: dying starts the run again.
 
 ## Opening it
 
-- Place: **`Treadstone.rbxl`** (in this folder's parent, next to `GunSystem.rbxlx`, which stays the
-  test range). It's a copy of the test-range place with the test range taken out, so it carries the
-  gun model pack (`ReplicatedStorage.GunAssets`). Not in git, like every place file: save it in Studio.
-- Rojo: in VS Code click **Rojo** in the status bar and pick **`treadstone.project.json`** (pick
-  `default.project.json` for the test range). Then in Studio: Rojo → Connect → Accept.
-- Press Play, then DEPLOY.
+Open your saved `Treadstone.rbxl` in Studio. It carries the gun model pack in
+`ReplicatedStorage.GunAssets`. The place is stored outside Git.
+Start Rojo with [treadstone.project.json](../../treadstone.project.json), then select
+**Rojo → Connect → Accept** in Studio. Press **Play**, then **DEPLOY**.
 
 ## The run
 
@@ -24,8 +24,8 @@ is kept between runs: dying starts the run again.
    Captain (wheelhouse, vest). Kill them, knock them out or make them surrender. **Your gear** is in
    the **evidence locker** in the captain's cabin (fore part of the cabin): click it for your whole
    LOADOUT kit and 3 bandages.
-3. **Turn the boat around.** With the crew dealt with, the **helm** in the wheelhouse (top deck,
-   stairs on the aft deck, starboard side) works: walk into the seat. **W / S** throttle (40 studs/s
+3. **Turn the boat around.** Walk into the **helm** seat in the wheelhouse (top deck,
+   stairs on the aft deck, starboard side). You can steer even with crew still aboard. **W / S** throttle (40 studs/s
    ahead, 10 astern), **A / D** steer (gamepad: left stick), **Space** to stand up. The rudder needs
    way on: full turning from about 14 studs/s; steering alone turns her slowly on the spot. She stops
    at anything solid ahead and in water shallower than her draught. Everyone and everything loose on
@@ -35,8 +35,8 @@ is kept between runs: dying starts the run again.
    - **Free the prisoner, Webb** (orange jumpsuit), held in the **prison camp** (west). His cell door
      is locked: pick it, shoot the lock or kick it, open it, then point at him and click (gamepad Y).
      He follows you: walks your trail, opens doors, crouches and goes prone when you do. He's unarmed
-     and the guards don't aim at him, but stray rounds, grenades and fire hurt him. Get him to the
-     boat: once you sail, he climbs aboard if he's within about 40 studs.
+     and the guards don't aim at him, but stray rounds, grenades and fire hurt him. He climbs aboard
+     within 50 studs of the boat’s center if you are aboard, or within 70 studs if he’s in the water.
    - **Recover the stolen CIA case** from the locked office in the **airfield hangar** (east). It's
      the core's carry objective: click it, it hangs at your hip, you drop it if you go down. Carry it
      onto the boat and stand on deck for 3 s.
@@ -50,8 +50,7 @@ To play again, reset your character (Esc → Reset Character).
 
 ## The island
 
-Built by code at server start (`server/World` → `Map/*`), the way the test range is. Water at y 0,
-the plateau at y 8. x east, z south.
+The game uses the island saved in the place or builds one at startup. Water is at y 0 and the plateau at y 8. The x axis runs east and z runs south.
 
 | Site | Where | What's there | Guards |
 |---|---|---|---|
@@ -71,6 +70,8 @@ spots, 21 doors.
 
 ## Files
 
+[Config](GameConfig.lua) · [Mission](server/Mission.server.lua) · [Boat](server/Boat.lua) · [Webb](server/Hostage.lua) · [Map scripts](server/Map/)
+
 ```
 treadstone.project.json        Rojo: core + games/treadstone (pick it in the Rojo menu)
 games/treadstone/
@@ -79,10 +80,11 @@ games/treadstone/
                                   loot tables, menu title
   server/                      -> ServerScriptService.Treadstone
     Main.server.lua              Combat.Start()
-    World.server.lua             builds the island (Map/*) into workspace.Treadstone
+    World.server.lua             loads the saved island or builds it at startup
     Mission.server.lua           the run: phases, the readout, the gear locker, the helm, Webb, extraction
     Boat.lua                     the boat: build, brig door, sailing, carrying what's on board
     Hostage.lua                  Webb: the cell, freeing, following
+    Map/Bake.lua                 saves the island and boat into the place for editing
     Map/Build.lua                the building kit (walls with doors/windows, props, foliage, markers)
     Map/Layout.lua               where everything is (shared numbers)
     Map/Terrain.lua              sea, island, beaches, hills, lighting
@@ -91,10 +93,19 @@ games/treadstone/
     Map/Garrison.lua             the island's 33 guards and their areas
 ```
 
-Building more by hand: put parts straight into the place in Studio and tag them like the code does
-(`Door`, `LootSpot`, `GuardSpawn` + `EnemyArea`). Terrain you sculpt is kept where the code doesn't
-fill; to stop the code filling terrain at all, give `workspace.Terrain` the attribute
-`TreadstoneBaked = true` (then the island must already be in the saved terrain).
+## Editing the island
+
+[World](server/World.server.lua) checks the `Baked` attribute on `workspace.Treadstone`. If it is set, edit the saved island directly in Studio. Use the [map tags](../../core/README.md#map-markers-collectionservice-tags) for doors, loot and guards.
+
+To create an editable island from the scripts, back up the place first. With Rojo connected and Play stopped, run [Bake](server/Map/Bake.lua) in the Studio command bar, then save the place.
+
+```lua
+require(game.ServerScriptService.Treadstone.Map.Bake)()
+```
+
+An existing baked map is left alone. **Forcing a rebuild with `true` clears terrain and discards hand edits.** The separate `TreadstoneBaked` attribute on `workspace.Terrain` skips terrain generation when using saved terrain.
+
+## Testing
 
 Studio-only test hooks (do nothing in a live game): `ServerStorage.TreadstoneTest` (a
 BindableFunction: `"state"` returns the run's state, `"locker", player` takes the gear),

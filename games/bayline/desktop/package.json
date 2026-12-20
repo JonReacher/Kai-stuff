@@ -1,0 +1,7 @@
+{
+  "name": "bayline",
+  "productName": "Bayline",
+  "version": "1.0.0",
+  "main": "main.cjs",
+  "private": true
+}

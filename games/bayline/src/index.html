@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#fbf8eb">
+  <meta name="description" content="Draw rail lines across a growing harbor city. A transit strategy game for touch, mouse and keyboard.">
+  <title>Bayline · Port Azure</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23192f45'/%3E%3Cpath fill='white' d='M6 6h20v17H6z'/%3E%3Cpath fill='%23192f45' d='M9 10h14v7H9z'/%3E%3C/svg%3E">
+  <style>/*styles*/</style>
+</head>
+<body>
+  <main id="board" aria-label="Transit map. Drag between stations to draw lines.">
+    <canvas id="chart"></canvas><canvas id="rail"></canvas><canvas id="cars"></canvas><canvas id="front"></canvas>
+    <div id="keys" role="group" aria-label="Stations"></div>
+  </main>
+  <header>
+    <div class="brand panel">
+      <svg class="logo" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <rect width="40" height="40" rx="12" fill="#162e42"/>
+        <path d="M15 27 10 34M25 27 30 34" stroke="#fffdf6" stroke-width="2.6" stroke-linecap="round"/>
+        <rect x="8.5" y="6" width="23" height="23" rx="6.5" fill="#fffdf6"/>
+        <rect x="11.5" y="11" width="17" height="9" rx="2.5" fill="#20384e"/>
+        <circle cx="14" cy="24.5" r="2" fill="#162e42"/><circle cx="26" cy="24.5" r="2" fill="#162e42"/>
+        <path d="M17 8.5h6" stroke="#fa5045" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+      <h1>Bayline</h1><i></i>
+      <button data-act="cities" title="Change city"><span id="city"></span><span data-icon="chevron"></span></button>
+    </div>
+    <div class="status panel">
+      <button data-act="stats" title="Passengers delivered" class="score"><span data-icon="people"></span><b id="score">0</b></button>
+      <i></i>
+      <button data-act="stats" class="time" title="Service report">
+        <svg id="clock" width="26" height="26" viewBox="0 0 30 30">
+          <circle cx="15" cy="15" r="12.6" fill="#fff" stroke="currentColor" stroke-width="2.4"/>
+          <path id="hour" d="M15 15V8.5" stroke="currentColor" stroke-linecap="round" stroke-width="2.9"/>
+          <path id="minute" d="M15 15V5.5" stroke="#ef5547" stroke-linecap="round" stroke-width="2.1"/>
+          <circle cx="15" cy="15" r="1.6" fill="currentColor"/>
+        </svg>
+        <b id="day">Mon</b>
+      </button>
+      <i></i>
+      <button data-act="pause" title="Pause (Space)" class="speed"></button>
+      <button data-act="fast" title="Double speed (F)" class="speed" data-icon="fast"></button>
+    </div>
+    <nav>
+      <button class="panel" data-act="sound" title="Sound on or off (M)"></button>
+      <button class="panel" data-act="help" data-icon="help" title="How to play (?)"></button>
+      <button class="panel" data-act="menu" data-icon="menu" title="Game menu"></button>
+    </nav>
+  </header>
+  <div class="compass" aria-hidden="true">
+    <svg width="64" height="80" viewBox="0 0 64 80">
+      <text x="32" y="14" text-anchor="middle" fill="currentColor" font-size="14" font-weight="900">N</text>
+      <circle cx="32" cy="47" r="23" stroke="currentColor" stroke-width="1.5" fill="#fffdf577"/>
+      <path d="M4 47H60M32 20V74" stroke="currentColor" stroke-width="1.5"/>
+      <path d="m32 20 7 27H25Z" fill="#ee5145"/><path d="m32 74 7-27H25Z" fill="currentColor"/>
+      <circle cx="32" cy="47" r="3" fill="#fffdf7"/>
+    </svg>
+  </div>
+  <div class="zoom panel">
+    <button data-act="in" data-icon="plus" title="Zoom in (+)"></button>
+    <button data-act="out" data-icon="minus" title="Zoom out (−)"></button>
+    <i></i>
+    <button data-act="fit" data-icon="fit" title="Fit to screen (0)"></button>
+  </div>
+  <div id="dock">
+    <div id="toast" role="status" hidden></div>
+    <section id="tools" class="panel" hidden></section>
+    <div class="bar panel">
+      <div id="lines" role="group" aria-label="Edit routes"></div>
+      <i></i>
+      <div id="inventory">
+        <button data-act="fleet" title="Spare trains"><span data-icon="train"></span><b id="trains"></b></button>
+        <button data-act="carriages" title="Spare carriages"><span data-icon="car"></span><b id="carriages"></b></button>
+        <button data-act="bridges" title="Spare bridges"><span data-icon="bridge"></span><b id="bridges"></b></button>
+      </div>
+      <i></i>
+      <button data-act="undo" title="Undo edit (Ctrl + Z)" data-icon="undo"></button>
+    </div>
+  </div>
+  <dialog id="modal" class="panel"></dialog>
+  <script>/*bundle*/</script>
+</body>
+</html>

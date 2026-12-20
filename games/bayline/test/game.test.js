@@ -7,7 +7,7 @@ function run(game, seconds) {
   for (let i = 0; i < seconds * 30; i++) game.step(1 / 30);
 }
 function empty() {
-  const g = newGame(0, false, 44);
+  const g = newGame(0, false, 44, false);
   for (const n of g.stations) n.queue = [];
   g.s.nextStation = g.s.nextArrival = Infinity;
   return g;
@@ -21,7 +21,7 @@ function total(g) {
 }
 for (const [i, city] of cities.entries()) {
   test(city.name + ' is connected, has bridge room and delivers riders', () => {
-    const game = newGame(i, false, 42);
+    const game = newGame(i, false, 42, false);
     for (const n of game.s.nodes) assert.equal(wet(city, n), false);
     assert.ok(game.freeBridges > 0);
     for (const n of game.stations) {
@@ -101,7 +101,7 @@ test('crowding recovers below the limit and ends service if it persists', () => 
   assert.equal(g.s.time, t);
 });
 test('a weekly award pauses service, only applies once and survives undo', () => {
-  const g = newGame(0, true, 100);
+  const g = newGame(0, true, 100, false);
   g.edit(0, g.lines[0].stops, 2);
   run(g, WEEK + 3);
   assert.equal(g.s.choice, true);
@@ -115,7 +115,7 @@ test('a weekly award pauses service, only applies once and survives undo', () =>
   assert.equal(g.lines.length, 5);
 });
 test('a save can resume on the same timetable', () => {
-  const g = newGame(1, true, 22);
+  const g = newGame(1, true, 22, false);
   run(g, 50);
   const restored = new Network(JSON.parse(JSON.stringify(g.s)));
   run(g, 14);
@@ -124,12 +124,17 @@ test('a save can resume on the same timetable', () => {
 });
 test('empty maps can be built from scratch, then expand without duplicate stations', () => {
   for (let i = 0; i < cities.length; i++) {
-    const g = newGame(i, true, 107, true);
-    assert.equal(g.s.open, 6);
+    const g = newGame(i, true, 107);
+    assert.equal(g.s.open, 3);
+    assert.equal(new Set(g.stations.map(n => n.type)).size, 3);
+    assert.equal(g.available, g.s.fleet);
+    assert.ok(g.stations.every(n => n.queue.length === 1));
     assert.equal(g.tracks.flat().length, 0);
     assert.equal(g.edit(0, [0, 1, 2]), '');
-    run(g, 36);
-    assert.equal(g.s.open, 7);
+    run(g, 17);
+    assert.equal(g.s.open, 4);
+    run(g, 20);
+    assert.equal(g.s.open, 5);
     assert.equal(new Set(g.s.nodes.map((n) => n.x + ',' + n.y)).size, g.s.nodes.length);
     assert.ok(g.s.passengers > 0);
   }

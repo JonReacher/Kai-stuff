@@ -2,7 +2,7 @@ import { colors, types, distance } from './cities.js';
 import { symbols } from './icons.js';
 import { createRenderer, flatCars } from './rolling-stock.js';
 import { GRACE, LIMIT } from './game.js';
-import { drawChart, disc, rect, stroke } from './chart.js';
+import { drawDiagram, drawChart, disc, rect, stroke } from './chart.js';
 
 const ink = '#172e42',
   paper = '#fffdf7',
@@ -45,7 +45,9 @@ export class View {
     this.chart = document.querySelector('#chart').getContext('2d', { alpha: false });
     this.rail = document.querySelector('#rail').getContext('2d');
     this.c = document.querySelector('#front').getContext('2d');
-    this.gl = createRenderer(document.querySelector('#cars'));
+    this.carCanvas = document.querySelector('#cars');
+    this.scaleLabel = document.querySelector('#scale');
+    this.detailed = false;
     this.zoom = 1;
     this.panX = this.panY = 0;
     this.focus = null;
@@ -57,6 +59,7 @@ export class View {
   }
   setGame(game) {
     this.game = game;
+    this.follow = true;
     this.zoom = 1;
     this.panX = this.panY = 0;
     this.resize();
@@ -74,30 +77,70 @@ export class View {
       c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     }
     this.gl?.resize(w, h, Math.min(this.dpr, 2));
-    const pad = h <= 540 ? 165 : w <= 740 ? 177 : 211;
     const phone = w <= 600 && h > 540;
-    this.fit = this.portrait
-      ? Math.min((w - 70) / 545, (h - (phone ? 264 : 225)) / 1080)
-      : Math.min((w - 66) / 1250, (h - pad) / 570);
+    const top = phone ? 126 : this.compact ? 70 : 104;
+    const bottom = phone ? 146 : this.compact ? 84 : 125;
+    this.space = { w: Math.max(80, w - (this.compact ? 92 : 164)), h: Math.max(76, h - top - bottom - 70) };
+    this.fit = Math.min(
+      this.space.w / (this.portrait ? 680 : 1170),
+      this.space.h / (this.portrait ? 1170 : 680),
+    );
     this.cx = w / 2;
-    this.cy = h / 2 + (phone ? 18 : h <= 540 ? -2 : -7);
+    this.cy = (h + top - bottom) / 2;
+    this.transition = null;
+    if (this.follow) this.frameNetwork(false);
+    else this.fitCity();
+  }
+  frameNetwork(animate = true) {
+    // Fit the live stations as the city grows, until the player moves the camera.
+    const xs = this.game.stations.map(n => n.x - 701);
+    const ys = this.game.stations.map(n => n.y - 442);
+    const mid = a => (Math.max(...a) + Math.min(...a)) / 2;
+    const span = a => Math.max(...a) - Math.min(...a);
+    const [u, v] = this.portrait ? [ys.map(y => -y), xs] : [xs, ys];
+    const scale = Math.min(this.fit * 2.12, this.space.w / (span(u) + 56), this.space.h / (span(v) + 56));
+    const target = { zoom: scale / this.fit, panX: -mid(u) * scale, panY: -mid(v) * scale };
+    if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.transition = { start: performance.now(), from: { zoom: this.zoom, panX: this.panX, panY: this.panY }, target };
+    } else {
+      Object.assign(this, target);
+      this.camera();
+    }
+  }
+  animateCamera(now) {
+    if (!this.transition) return false;
+    const { start, from, target } = this.transition;
+    const t = Math.min(1, Math.max(0, (now - start) / 650));
+    for (const key of ['zoom', 'panX', 'panY'])
+      this[key] = from[key] + (target[key] - from[key]) * t * t * (3 - 2 * t);
+    if (t === 1) this.transition = null;
+    this.camera();
+    return true;
+  }
+  fitCity() {
+    this.follow = false;
+    this.transition = null;
+    this.zoom = 1;
+    this.panX = this.panY = 0;
     this.camera();
   }
   camera() {
     this.s = this.fit * this.zoom;
-    this.k = Math.min(Math.max(this.s, this.compact ? 0.64 : 0.82), 1.65);
-    this.width = 14 * this.k;
-    const dx = (this.portrait ? 430 : 680) * this.s,
-      dy = (this.portrait ? 665 : 367) * this.s;
+    this.k = Math.min(Math.max(this.s, this.compact ? 0.60 : 0.76), 1.48);
+    this.width = 10 * this.k;
+    const dx = (this.portrait ? 340 : 585) * this.s,
+      dy = (this.portrait ? 585 : 340) * this.s;
     this.panX = Math.min(dx, Math.max(-dx, this.panX));
     this.panY = Math.min(dy, Math.max(-dy, this.panY));
+    this.scaleLabel.textContent = Math.round(this.zoom * 100) + '%';
     this.dirty = this.terrain = true;
   }
   changeZoom(z, p = { x: this.cx, y: this.cy }) {
-    const next = Math.max(1, Math.min(3.7, z));
+    this.follow = false;
+    this.transition = null;
+    const next = Math.max(0.55, Math.min(5, z));
     this.panX = p.x - this.cx - ((p.x - this.cx - this.panX) * next) / this.zoom;
     this.panY = p.y - this.cy - ((p.y - this.cy - this.panY) * next) / this.zoom;
-    if (next === 1) this.panX = this.panY = 0;
     this.zoom = next;
     this.camera();
   }
@@ -143,15 +186,27 @@ export class View {
     return result;
   }
   background() {
+    this.carCanvas.hidden = !this.detailed;
+    if (this.detailed && this.gl === undefined) {
+      this.gl = createRenderer(this.carCanvas) || null;
+      this.gl?.resize(this.w, this.h, Math.min(this.dpr, 2));
+    }
     const c = this.chart;
     c.save();
-    c.fillStyle = '#f4f0df';
+    c.fillStyle = this.detailed ? '#f4f0df' : '#f8f8f4';
     c.fillRect(0, 0, this.w, this.h);
+    if (!this.detailed) {
+      const pitch = 36 * Math.max(0.7, Math.min(1.3, this.s));
+      c.fillStyle = '#dfe4e2';
+      for (let x = (this.cx + this.panX) % pitch; x < this.w; x += pitch)
+        for (let y = (this.cy + this.panY) % pitch; y < this.h; y += pitch)
+          c.fillRect(x, y, 1.5, 1.5);
+    }
     c.translate(this.cx + this.panX, this.cy + this.panY);
     if (this.portrait) c.rotate(Math.PI / 2);
     c.scale(this.s, this.s);
     c.translate(-701, -442);
-    drawChart(c, this.game.city, this.portrait, this.s);
+    (this.detailed ? drawChart : drawDiagram)(c, this.game.city, this.portrait, this.s);
     c.restore();
     this.terrain = false;
   }
@@ -215,6 +270,11 @@ export class View {
           const pts = [];
           for (let d = a - 7; d <= b + 9; d += 3) pts.push(this.pos(seg.at(d)));
           c.lineCap = 'butt';
+          if (!this.detailed) {
+            line(c, pts, '#ffffff', deck + 9 * k);
+            c.lineCap = 'round';
+            continue;
+          }
           line(
             c,
             pts.map((p) => ({ x: p.x + 1 * k, y: p.y + 5 * k })),
@@ -234,7 +294,7 @@ export class View {
     for (const { points, l } of lines) {
       if (!points.length) continue;
       c.globalAlpha = this.selected === null || l === this.selected ? 1 : 0.51;
-      c.shadowColor = '#61432c29';
+      c.shadowColor = this.detailed ? '#61432c29' : 'transparent';
       c.shadowOffsetY = 2 * this.dpr * k;
       line(c, points, paper, w + 5 * k);
       c.shadowColor = 'transparent';
@@ -252,7 +312,7 @@ export class View {
         const p = sign === 1 ? points[0] : points.at(-1);
         let q = sign === 1 ? points[1] : points.at(-2);
         const d = distance(p, q) || 1;
-        const len = 48 * k;
+        const len = 42 * k;
         const x = p.x + ((p.x - q.x) / d) * len,
           y = p.y + ((p.y - q.y) / d) * len;
         // Keep the colored terminal marker clear of the screen edge.
@@ -260,12 +320,12 @@ export class View {
         if (this.game.stations.some((n) => distance(this.pos(n), { x, y }) < 38 * k)) continue;
         this.badges.push({ x, y, l, end: sign });
         line(c, [p, { x, y }], colors[l], 5 * k);
-        disc(c, x, y, 15 * k, paper);
-        disc(c, x, y, 13 * k, colors[l]);
+        disc(c, x, y, 12 * k, paper);
+        disc(c, x, y, 10 * k, colors[l]);
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillStyle = l === 2 ? ink : 'white';
-        c.font = '900 ' + 15 * k + 'px DM,sans-serif';
+        c.font = '900 ' + 12 * k + 'px DM,sans-serif';
         c.fillText(letter(l), x, y + k * 0.6);
       }
     }
@@ -313,11 +373,36 @@ export class View {
             k: this.k,
             line: l,
             length: j === 0 ? 52 : 36,
+            riders: j === 0 ? v.load.slice(0, 6) : v.load.slice(2 + j * 4, 6 + j * 4),
           });
         }
       }
     });
-    if (this.gl) this.gl.draw(cars);
+    if (!this.detailed) {
+      const c = this.c;
+      for (const { x, y, angle, k, line, length, riders } of cars) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(angle);
+        c.scale(k, k);
+        const w = length - 7;
+        rect(c, -w / 2 - 1.5, -14, w + 3, 28, 6, '#fff');
+        rect(c, -w / 2, -12.5, w, 25, 4.5, colors[line]);
+        const cols = length === 52 ? 3 : 2;
+        for (let i = 0; i < cols * 2; i++) {
+          const u = (i % cols - (cols - 1) / 2) * 11;
+          const v = i < cols ? -5.4 : 5.4;
+          if (i < riders.length) {
+            c.save();
+            c.translate(u, v);
+            c.rotate(-angle);
+            glyph(c, riders[i], 0, 0, 9.6, line === 2 ? ink : '#fff');
+            c.restore();
+          } else disc(c, u, v, 1.65, '#ffffff80');
+        }
+        c.restore();
+      }
+    } else if (this.gl) this.gl.draw(cars);
     else flatCars(this.c, cars);
   }
   queue(n, p, r) {
@@ -342,7 +427,7 @@ export class View {
       [1, 0],
       [-1, 0],
     ]) {
-      const offset = a * b === 0 ? r + 13 * k : r * 0.77 + 9 * k;
+      const offset = a * b === 0 ? r + 13 * k : r * 0.77 + 12 * k;
       const x = p.x + a * (offset + (step * (cols - 1)) / 2),
         y = p.y + b * (offset + (step * (rows - 1)) / 2);
       let s = 0;
@@ -371,16 +456,16 @@ export class View {
       } else glyph(c, n.queue[i], x, y, 14 * k, danger ? '#d43f39' : ink, true);
     }
   }
-  station(n, now) {
+  station(n) {
     const c = this.c,
       k = this.k,
       p = this.pos(n),
       { x, y } = p;
     const lines = this.game.atStation[n.id],
       interchange = lines.length > 1;
-    const r = (interchange ? 27 : 21.6) * k;
-    if (!lines.length) {
-      const a = (now % 1800) / 1800;
+    const r = (interchange ? 22 : 17) * k;
+    if (!lines.length && this.game.s.time > 0) {
+      const a = (this.game.s.time % 2) / 2;
       arc(c, x, y, r + (4 + a * 14) * k, 0, tau, 'rgba(19,125,107,' + (1 - a) + ')', 3 * k);
     }
     if (n.risk > 0) {
@@ -389,20 +474,28 @@ export class View {
     }
     if (n.id === this.focus || n.id === this.hover)
       arc(c, x, y, r + 5 * k, 0, tau, colors[this.selected] || '#1d495c', 3 * k);
-    disc(c, x + 0.5 * k, y + 4 * k, r + 1 * k, '#172e423b');
-    disc(c, x, y + 1.5 * k, r, ink);
-    disc(c, x, y, r, paper);
-    arc(c, x, y, r - 1.8 * k, 0, tau, ink, 3.6 * k);
+    c.save();
+    c.translate(x, y);
+    c.scale(r / 10, r / 10);
+    c.translate(-12, -12);
+    c.lineJoin = 'round';
+    const shape = glyphs[n.type];
+    c.fillStyle = '#ffffff';
+    c.fill(shape);
+    c.strokeStyle = ink;
+    c.lineWidth = 2.5;
+    c.stroke(shape);
     if (interchange) {
-      const parts = tau / lines.length;
-      lines.forEach((l, i) =>
-        arc(c, x, y, r - 6.6 * k, parts * i + 0.07, parts * (i + 1) - 0.07, colors[l], 3 * k),
-      );
+      c.translate(12, 12);
+      c.scale(0.68, 0.68);
+      c.translate(-12, -12);
+      c.lineWidth = 1.7;
+      c.stroke(shape);
     }
-    glyph(c, n.type, x, y, 23 * k, ink);
+    c.restore();
     this.queue(n, p, r);
   }
-  draw(now) {
+  draw() {
     if (this.terrain) this.background();
     if (this.dirty) this.rails();
     const c = this.c;
@@ -433,6 +526,6 @@ export class View {
       }
       c.setLineDash([]);
     }
-    for (const n of this.game.stations) this.station(n, now);
+    for (const n of this.game.stations) this.station(n);
   }
 }

@@ -39,9 +39,68 @@ async function exercise(mobile) {
       });
     }
     await p.goto(url);
+    assert.equal(await el('pause').getAttribute('title'), 'Play (Space)');
+    assert.equal(await p.locator('#keys button').count(), 3);
+    assert.equal(await p.locator('#lines .empty').count(), 4);
+    const zoom = async () => parseInt(await p.locator('#scale').textContent());
+    const distance = async () => {
+      const [x, y] = await center(0);
+      const [u, v] = await center(1);
+      return Math.hypot(x - u, y - v);
+    };
+    const initial = await distance();
+    await click('out');
+    assert.ok(await distance() < initial * 0.8);
+    await click('fit');
+    const fit = await distance();
+    assert.equal(await zoom(), 100);
+    await click('out');
+    assert.ok(await zoom() < 100 && await distance() < fit);
+    await p.mouse.move(60, 180);
+    await p.mouse.down();
+    const before = await center(0);
+    await p.mouse.move(95, 215, { steps: 3 });
+    await p.mouse.up();
+    assert.ok((await center(0))[0] > before[0] + 20);
+    await click('fit');
+    assert.ok(Math.abs(await distance() - fit) < 1);
+    await click('in');
+    assert.ok(await zoom() > 100);
+    if (mobile) {
+      await stop(0);
+      await stop(1);
+      await stop(2);
+      await click('close');
+    } else {
+      await p.mouse.move(...(await center(0)));
+      await p.mouse.down();
+      for (const id of [1, 2]) await p.mouse.move(...(await center(id)), { steps: 4 });
+      await p.mouse.up();
+    }
+    for (const id of [0, 1, 2]) assert.match(await el('node-' + id).getAttribute('aria-label'), / A$/);
+    assert.equal(await el('pause').getAttribute('title'), 'Pause (Space)');
+    assert.equal(await p.locator('#trains').textContent(), '3');
     await click('pause');
-    await p.waitForFunction(() => document.querySelector('[data-act=pause]').classList.contains('active'));
+    if (!mobile) {
+      await p.mouse.move(...await center(2));
+      await p.mouse.down();
+      await p.mouse.move(...await center(1), {steps: 4});
+      await p.mouse.up();
+      assert.match(await el('node-2').getAttribute('aria-label'), /unserved/);
+      await click('undo');
+      assert.match(await el('node-2').getAttribute('aria-label'), / A$/);
+    }
+    await click('menu');
+    await p.locator('dialog [data-act="cities"]').click();
+    await click('blank-0');
+    await click('new');
+    await click('pause');
+    await click('menu');
+    await click('detail');
+    await p.waitForSelector('#cars:visible');
     if (!mobile) assert.ok(await p.evaluate(() => !!document.querySelector('#cars').getContext('webgl2')));
+    await click('menu');
+    await click('detail');
     assert.equal(await p.locator('#keys button').count(), 14);
     for (let i = 0; i < 14; i++) {
       const [x, y] = await center(i);
@@ -91,6 +150,10 @@ async function exercise(mobile) {
     await click('mode-1');
     await click('new');
     assert.equal(await p.title(), 'Bayline · North Sound');
+    assert.equal(await p.locator('#keys button').count(), 3);
+    await stop(0);
+    await stop(1);
+    await click('close');
     await click('fast');
     assert.equal(await el('fast').getAttribute('aria-pressed'), 'true');
     if (mobile) {
@@ -109,7 +172,7 @@ async function exercise(mobile) {
       await click('pick-0');
       await click('blank-1');
       await click('new');
-      assert.equal(await p.locator('#keys button').count(), 6);
+      assert.equal(await p.locator('#keys button').count(), 3);
       await p.mouse.move(...(await center(0)));
       await p.mouse.down();
       for (const id of [1, 2]) await p.mouse.move(...(await center(id)), { steps: 3 });

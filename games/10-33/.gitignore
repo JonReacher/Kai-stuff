@@ -1,0 +1,15 @@
+# Local game assets
+public/models/
+*.glb
+*.fbx
+*.blend
+*.png
+*.zip
+*.rar
+
+# Dependencies and builds
+node_modules/
+dist/
+.vite/
+*.log
+.DS_Store

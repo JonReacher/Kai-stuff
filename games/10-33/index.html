@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Night Shift • Pine County Police</title>
+    <meta name="theme-color" content="#080b1d">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/src/style.css">
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="screen" aria-label="First-person gas station scene"></canvas>
+      <div id="menu">
+        <div id="title">
+          <div class="county"><i></i>PINE COUNTY POLICE<i></i></div>
+          <svg id="logo" role="img" aria-label="Night Shift" viewBox="0 0 228 110">
+            <defs>
+              <linearGradient id="ice" x2="0" y2="1">
+                <stop stop-color="#fffdf2"/><stop offset=".54" stop-color="#fffdf2"/>
+                <stop offset=".55" stop-color="#dbe2f5"/><stop offset="1" stop-color="#90ace6"/>
+              </linearGradient>
+              <linearGradient id="fire" x2="0" y2="1">
+                <stop stop-color="#ff7752"/><stop offset=".48" stop-color="#ff3f41"/>
+                <stop offset=".49" stop-color="#fb2839"/><stop offset="1" stop-color="#c30c3b"/>
+              </linearGradient>
+            </defs>
+            <g id="letters" transform="translate(24 4) skewX(-11)" shape-rendering="crispEdges"></g>
+          </svg>
+        </div>
+        <nav id="options" aria-label="Game menu">
+          <button id="start" class="selected">Start patrol</button>
+          <button id="controls">Controls</button>
+        </nav>
+        <button id="audio" class="utility" aria-pressed="true">
+          <svg viewBox="0 0 18 14" fill="currentColor" aria-hidden="true">
+            <path d="M0 4H4V3H5V2H6V1H7V0H9V14H7V13H6V12H5V11H4V10H0Z"/>
+            <path id="waves" d="M11 4H12V5H13V9H12V10H11ZM14 2H15V3H16V5H17V9H16V11H15V12H14V10H15V4H14Z"/>
+          </svg>
+          Sound <span>on</span>
+        </button>
+        <button id="inspect" class="utility"><kbd>~</kbd> Debug</button>
+        <section id="help" hidden aria-label="Controls">
+          <h2>Controls</h2>
+          <dl>
+            <dt>Move</dt><dd>W A S D</dd>
+            <dt>Look</dt><dd>Mouse</dd>
+            <dt>Sprint</dt><dd>Shift</dd>
+            <dt>Crouch</dt><dd>Hold C</dd>
+            <dt>Pick up ammo</dt><dd>E</dd>
+            <dt>Debug overlay</dt><dd>~</dd>
+            <dt>Pause</dt><dd>Esc</dd>
+          </dl>
+          <button id="back" class="selected">Back</button>
+        </section>
+      </div>
+      <div id="hud" hidden>
+        <div id="unit"><b>◆</b> UNIT 07</div>
+        <div id="reticle"></div>
+        <div id="prompt" role="status"></div>
+        <div id="ammo">AK-47  <b>30</b> / <span id="reserve">60</span></div>
+      </div>
+      <aside id="debug" hidden>
+        <strong>DEBUG   <span id="fps"></span></strong>
+        <div id="position"></div>
+        <div id="assets"></div>
+      </aside>
+      <div id="message" role="alert"></div>
+      <div id="crt"></div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

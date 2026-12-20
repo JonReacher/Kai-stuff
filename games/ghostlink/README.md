@@ -7,10 +7,11 @@ A Game Boy Advance homebrew game about rescuing 24 lost saves. The Midnight Arca
 <img src="release/title.png" width="49%" alt="Byte over the city on the title screen"> <img src="release/net.png" width="49%" alt="Console picker in the Rooftop district">
 <img src="release/rotate.png" width="49%" alt="A partially connected Game Boy circuit"> <img src="release/code.png" width="49%" alt="A running six-line program">
 <img src="release/lab.png" width="49%" alt="A successful 12-step Lab test"> <img src="release/wii.png" width="49%" alt="Wii in the Midnight Arcade district">
+<img src="release/zone4.png" width="49%" alt="Game Boy Advance at Neon Harbor"> <img src="release/late.png" width="49%" alt="Connecting a 35-chip Nintendo 3DS circuit">
 
 ## First link
 
-Press **Start**, then **A** to connect. Pick the Game Boy and press **A** again. Rotate the tiles until every chip connects to the white power source. Live wires turn green. The source and bolted tiles stay fixed.
+Press **Start**, then **A** to connect. Pick the Game Boy and press **A** again. Rotate the tiles until every chip connects to the yellow lightning bolt. Live wires turn green and their centers light up. The source and tiles with two corner bolts stay fixed. The gold brackets mark your cursor.
 
 Solve at or under par for a star and an extra 50% payout. Hints fix one tile each and leave the star for a later attempt. Replays generate fresh boards. Each console pays its link reward, star bonus and Lab bounty once.
 
@@ -58,7 +59,7 @@ Try this loop on the Game Boy. The two conditions let it earn until it needs to 
 
 ## Saves
 
-The ROM advertises 32 KiB SRAM. Keep the emulator's save file alongside the ROM when transferring progress. The game alternates two records with checksums and saves on major changes, on pause and about every five seconds during play. It remembers one unfinished circuit. Starting a different circuit replaces the suspended one.
+The updated ROM reads saves from the original release. Keep the same ROM filename and leave your existing save in the emulator's save folder. The ROM uses 32 KiB SRAM. The game alternates two records with checksums and saves on major changes, on pause and about every five seconds during play. It remembers one unfinished circuit. Starting a different circuit replaces the suspended one.
 
 ## Build and verify
 
@@ -83,7 +84,8 @@ The test sends controller input, reads cartridge SRAM, completes the campaign wi
 ## Project files
 
 - `src/game.c` contains network progression, circuit generation, the loop interpreter and Lab tests.
-- `src/video.c` renders the 240×160 indexed display. `tools/art.py` builds the original sprites, typeface and skyline art.
+- `src/video.c` lays out screens using the shared pixel graphics and controls in `src/draw.c`.
+- `tools/art.py` builds the original sprites and typeface. `tools/scenery.py` draws the six district panoramas.
 - `src/main.c`, `src/start.s` and `gba.ld` handle hardware startup, button input, sound, page flipping and cartridge saves.
 - `tools/header.py` writes the GBA boot header and cartridge padding.
 

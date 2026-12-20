@@ -53,9 +53,9 @@ int count_links(const Save *s) {
     return n;
 }
 
-int capacity(const Save *s) {
+int thread_limit(int level) {
     static const uint8_t limits[] = {2,4,8,12,16,20,24};
-    return limits[s->level[THREADS]];
+    return limits[level];
 }
 
 int running(const Save *s) {
@@ -64,9 +64,9 @@ int running(const Save *s) {
     return n;
 }
 
-int period(const Save *s) {
+int step_frames(int level) {
     static const uint8_t times[] = {120,90,72,60,48,36};
-    return times[s->level[CLOCK]];
+    return times[level];
 }
 
 int price(const Save *s, int upgrade) {
@@ -446,7 +446,16 @@ static void menu(Game *g, int keys, int dy) {
     g->sound = CHOOSE;
     switch (g->menu) {
     case 0: resume(g); break;
-    case 1: g->screen = GUIDE; g->guide = g->previous == PUZZLE ? 1 : g->previous == CODE ? 2 : g->previous == LAB ? 5 : 0; break;
+    case 1:
+        g->screen = GUIDE;
+        switch (g->previous) {
+        case PUZZLE: g->guide = 1; break;
+        case CODE: g->guide = 2; break;
+        case LAB: g->guide = 5; break;
+        case RIG: g->guide = 6; break;
+        default: g->guide = 0;
+        }
+        break;
     case 2: g->s.mute = wrap(g->s.mute+1, 3); g->dirty = 1; break;
     case 3:
         if (g->previous == PUZZLE) { g->s.in_puzzle = 0; tab(g, NET); }
@@ -492,7 +501,7 @@ void game_step(Game *g, int keys, int frames) {
     if (g->screen == GUIDE) {
         if (keys & (B|START)) g->screen = MENU;
         if (keys & A) dx = 1;
-        if (dx) { g->guide = wrap(g->guide+dx, 7); g->sound = CHOOSE; }
+        if (dx) { g->guide = wrap(g->guide+dx, GUIDE_PAGES); g->sound = CHOOSE; }
         return;
     }
     simulate(s, frames);

@@ -125,7 +125,10 @@ def campaign():
     tap('A')
     snap('net')
     for i in range(24):
-        if i == 21: snap('wii')
+        if i%4 == 0:
+            snap(f'zone{i//4+1}')
+        if i == 21:
+            snap('wii')
         tap('A')
         if i == 0:
             snap('hack')
@@ -168,6 +171,9 @@ def campaign():
             tap('DOWN')
             tap('A')
             snap('guide')
+            for page in range(6):
+                tap('RIGHT')
+                snap(f'guide{page+1}')
             tap('B')
             tap('B')
             tap('B')

@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-enum { DISTRICTS = 6, PER_ZONE = 4, COUNT = 24, STEPS = 6, MAX_TILES = 35 };
+enum { DISTRICTS = 6, PER_ZONE = 4, COUNT = 24, STEPS = 6, MAX_TILES = 35, GUIDE_PAGES = 7 };
 enum Key { A=1, B=2, SELECT=4, START=8, RIGHT=16, LEFT=32, UP=64, DOWN=128, R=256, L=512 };
 enum Screen { TITLE, INTRO, NET, CODE, LAB, RIG, PUZZLE, RESULT, ENDING, MENU, GUIDE, ERASE };
 enum Sound { SILENT, TICK, CHOOSE, CANCEL, TURN, CONNECT, ERROR, BUY, CLEAR, FINISH };
@@ -43,9 +43,11 @@ extern const char *const names[COUNT], *const zones[DISTRICTS], *const echoes[CO
 extern const char *const verbs[OPS];
 int zone_count(const Save *s, int z);
 int count_links(const Save *s);
-int capacity(const Save *s);
+int thread_limit(int level);
+static inline int capacity(const Save *s) { return thread_limit(s->level[THREADS]); }
 int running(const Save *s);
-int period(const Save *s);
+int step_frames(int level);
+static inline int period(const Save *s) { return step_frames(s->level[CLOCK]); }
 int price(const Save *s, int upgrade);
 int income(const Save *s, int id);
 int bounty(int id);

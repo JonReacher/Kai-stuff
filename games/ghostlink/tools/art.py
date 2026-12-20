@@ -4,8 +4,10 @@ from math import sqrt
 from random import Random
 import struct
 
+from scenery import district
+
 colors = [
-    '080d21', '111831', '192342', '22335a', '344c78', '607da4', '93acd1', 'd4e7ff', 'f7ffff',
+    '080e22', '101a36', '1c2a4e', '2b4069', '425c87', '7894b5', 'aac4e2', 'd2e7ff', 'f8ffff',
     '104256', '097276', '10b99e', '44f5bd', 'b4fff0',
     '743556', 'd2644d', 'ffa04a', 'ffdb61', 'fff3b0',
     '711c59', 'ba2968', 'f24983', 'ff91ab',
@@ -15,7 +17,6 @@ colors = [
     '43306e','231d55','111533','592861','9d305f','df4772','ff8353','ffc06c',
     '3b2148', '70244d', '943659', '31536e', '345084', '769af8','fcc5ee', '06081a',
 ]
-INK, PAPER, MINT, GOLD = 0, 8, 12, 17
 blob = bytearray()
 defines = []
 
@@ -76,9 +77,9 @@ def rgb(hexcolor):
 skies = [
     ('171549','562675','f44c78','ff9d62'),
     ('261549','a63282','fb687f','ffc382'),
-    ('0b224d','264699','329bc4','7df2df'),
+    ('163077','358ddd','39ccdd','7df2df'),
     ('1b1550','603680','e86458','ffcc58'),
-    ('0d1842','2b2166','7c4bba','f7aaff'),
+    ('100e38','35216d','7c4bba','f7aaff'),
     ('095178','158999','50dba2','fff8b3'),
 ]
 def skyline(district, title=False):
@@ -99,20 +100,20 @@ def skyline(district, title=False):
     for _ in range(105 if title else 40):
         x, y = pick(240), pick(horizon*2//3)
         p(x,y,rand.choice([22,58,57,57,26]))
-    x = 120 if title else [178,165,208,156,191,181][district]
+    x = 120 if title else [179,165,198,157,-50,-50][district]
     r = 40 if title else 13
-    cy = 51 if title else 23
+    cy = 51 if title else [20,23,12,19,23,23][district]
     for y in range(-r,r+1):
         half = round(sqrt(r*r-y*y))
-        if y>0 and y%max(4,r//5)<1+y//13:
+        if district != 2 and y>0 and y%max(4,r//5)<1+y//13:
             continue
-        box(x-half,cy+y,1+half*2,1,18 if y<-r//2 else 17 if y<-r//5 else 51 if y<0 else 50 if y<r//3 else 49)
+        box(x-half,cy+y,1+half*2,1,13 if district==2 else 18 if y<-r//2 else 17 if y<-r//5 else 51 if y<0 else 50 if y<r//3 else 49)
     for _ in range(24 if title else 10):
         x,y = pick(240),pick(horizon//3,horizon-1)
         c = base+min(21,y*22//horizon+2)
         box(x-12,y,pick(9,35),1,c)
         box(x-4,y-1,pick(3,13),1,c)
-    for layer in range(3):
+    for layer in range(3 if title or district in (0,1) else 0):
         x = -4
         while x<240:
             w = pick(8,21) if title else pick(5,14)
@@ -219,7 +220,7 @@ def logo():
         'N':[231,247,247,255,255,255,239,239,231,231],
         'K':[231,231,238,252,248,252,254,238,231,231],
     }
-    im = Canvas(220,30)
+    im = Canvas(226,30)
     x = 0
     for i,ch in enumerate("GHOSTLINK"):
         w = 3 if ch=='I' else 8
@@ -237,6 +238,12 @@ def logo():
     x = (240-x-6)//2
     for y,c in [(9,59),(8,59),(7,24),(6,23),(5,23),(4,23),(3,59)]:
         out.outline(im,x,y,2,c)
+    # A fine specular edge along the top of each letter.
+    for j in range(im.h):
+        for i in range(im.w):
+            off = j*im.w+i
+            if im.data[off] and (j==0 or not im.data[off-im.w]):
+                im.data[off] = 8
     out.paste(im,x,3)
     return out
 
@@ -244,8 +251,30 @@ def logo():
 title = skyline(0,True)
 title.paste(logo(),0,71)
 put("CITY",title.data)
-put("SKIES",b''.join(skyline(z).data for z in range(6)))
+put("SKIES", b"".join(district(skyline(z), z) for z in range(6)))
 put("GHOST",mascot().data)
+
+def scanner():
+    """Backlight and a concentric scanner dial behind the console portrait."""
+    im = Canvas(100,56,1)
+    for y in range(56):
+        for x in range(100):
+            r = round(sqrt((x-50)**2+(y-27)**2))
+            color = 1 if r>46 else 2 if r>36 else 3 if r>23 else 27
+            if r in (22, 31):
+                color = 4 if r==22 else 56
+            elif x%6==2 and y%6==3:
+                color = 4 if r<35 else 3
+            im.p(x,y,color)
+    im.disc(50,50,29,1,3)
+    im.disc(50,50,25,10,2)
+    im.disc(50,49,25,9,2)
+    im.disc(50,49,21,1,2)
+    return im.data
+
+
+put("SCANNER",scanner())
+
 
 def hardware(i):
     im = Canvas(80,52)
@@ -254,7 +283,7 @@ def hardware(i):
         s(x,y,w,h,shade,r)
         s(x,y,w,h-3,c,r)
         b(x+r,y,w-r*2,1,highlight)
-        b(x+1,y+r,1,h-4-r,highlight)
+        b(x+1,y+r,1,h-2*r-2,highlight)
     def screen(x,y,w,h,bezel=1,glass=27,shine=28):
         s(x,y,w,h,bezel,1)
         b(x+2,y+2,w-4,h-4,glass)
@@ -278,8 +307,12 @@ def hardware(i):
             b(x+k,round(y+(y1-y)*k/(x1-x)+7*(1-(2*k/(x1-x)-1)**2)),2,2,59)
     if i in [0,4,8]:
         c,sh,hi = [(39,37,8),(38,36,7),(25,24,26)][i//4]
-        case(23,2,34,48,c,sh,hi,4)
-        screen(26,6,28,22,36 if i==0 else 1,11 if i==8 else 10,13 if i==8 else 12)
+        if i==4:
+            case(24,5,32,43,c,sh,hi,3)
+            screen(26,7,28,21,2,55,6)
+        else:
+            case(23,2,34,48,c,sh,hi,4)
+            screen(26,6,28,22,36 if i==0 else 1,11 if i==8 else 10,13 if i==8 else 12)
         b(27,14,1,2,21); b(30,29,8,1,sh)
         pad(31,35); buttons(44,36,20 if i==0 else 2)
         for x in [35,41]: l(x,43,x+3,42,36)
@@ -311,21 +344,29 @@ def hardware(i):
     elif i in [3,7,12,19,20]:
         y = 12 if i==20 else 8
         h = 26 if i==20 else 37
-        c,sh,hi = {12:(25,23,26),19:(2,36,6),20:(38,36,8)}.get(i,(4,1,36))
+        c,sh,hi = {7:(2,1,36),12:(25,23,26),19:(2,36,6),20:(38,36,8)}.get(i,(4,1,36))
         case(3,y,74,h,c,sh,hi,10 if i in [12,19] else 6)
         if i==12:
             b(15,7,50,2,c); b(14,41,52,4,0)
             s(18,6,44,39,c,5); b(23,6,34,1,26); b(25,43,30,2,24)
             for x in [10,58]: b(x,8,12,3,38)
         screen(20,y+3,40,h-8,1,27,28); pad(12,24)
-        if i==19: quad(68,24,[7,6,6,6]); d(14,34,3,36)
+        if i==19:
+            quad(68,24,[7,6,6,6])
+            b(9,32,8,7,2); d(13,35,3,36)
+            b(24,38,32,2,36)
         else: buttons(64,26,37 if i in [12,20] else 21)
         if i!=20:
-            vents(63,33,5,1,4); b(10,34,5,2,37); b(10,37,5,1,37)
+            if i!=19:
+                vents(63,33,5,1,4); b(10,34,5,2,37); b(10,37,5,1,37)
             b(20,14,1,2,12)
         if i==7:
             for k,col in enumerate([21,17,12]): b(7,13+k,9,1,col)
-        if i==3: b(9,13,5,2,16); b(65,13,5,2,16)
+        if i==3:
+            b(9,13,5,2,16); b(65,13,5,2,16)
+            b(20,10,40,1,36)
+            for k in range(3): b(64,30+3*k,7,1,2)
+            for k in range(5): b(24+k*7,38,4,1,16)
     elif i in [9,13,14,15]:
         c,sh,hi = (4,1,36) if i==13 else (38,36,7) if i==14 else (39,37,8)
         case(11,6,53,34,c,sh,hi,6 if i==13 else 3)
@@ -399,6 +440,14 @@ def hardware(i):
             if i==23: d(20,32,3,38); pad(20,41)
             b(59,44,4,1,36); b(65,28,1,3,12)
             for xx in [17,61]: vents(xx,12,2,1,3)
+    # Add a narrow rim light to the upper left edges of dark hardware.
+    rim = {1: 4, 2: 55, 3: 5, 4: 6, 24: 25, 25: 26, 36: 37, 38: 7}
+    for y in range(1,51):
+        for x in range(1,79):
+            pos = 80*y+x
+            col = im.data[pos]
+            if col in rim and not (im.data[pos-1] and im.data[pos-80]):
+                im.p(x, y, rim[col])
     framed=Canvas(80,52)
     framed.outline(im,0,0)
     return framed.data

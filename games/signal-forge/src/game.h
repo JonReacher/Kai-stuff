@@ -156,6 +156,7 @@ int credit(void);
 void finance(int which);
 void decide(int option);
 int progress(Deal d);
+Deal quote(int i);
 void sign_deal(int i);
 int award(int game, int score, int rating);
 int badge_count(void);

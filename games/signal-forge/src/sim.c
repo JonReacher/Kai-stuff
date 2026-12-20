@@ -156,7 +156,7 @@ void recalc(void) {
         if (!p.level) continue;
         s.released++;
         s.levels += p.level;
-        s.load += p.clients * load(p);
+        s.load += min(p.clients, s.demand[i]) * load(p);
         if (!p.price) open++;
         if (!p.data) risk += 2;
         if (p.price == ELITE) risk += 2;
@@ -183,8 +183,10 @@ void recalc(void) {
         s.valuation += g.shares[j] * 100;
     s.valuation /= 6;
     s.rank = 1;
-    for (int i = 0; i < 3; i++)
-        if (rival(i) > s.gross) s.rank++;
+    for (int i = 0; i < 3; i++) {
+        g.rivals[i] = rival(i);
+        if (g.rivals[i] > s.gross) s.rank++;
+    }
 }
 int build_price(int i, Product p) {
     const int cost[] = {0, 4, 6, 14, 20}, data[] = {0, 4, 3, 9, 16};
@@ -372,18 +374,25 @@ int progress(Deal d) {
                    g.activity, s.stars,  s.spaces,   g.fame};
     return total[d.type] - d.base;
 }
+// Display and sign the same terms, even if a goal became obsolete
+// between board refreshes. Never change an already signed contract.
+Deal quote(int i) {
+    Deal d = g.offers[i];
+    if ((d.type == CLIENTS && d.goal <= s.clients) || (d.type == EXPAND && g.office >= 12) ||
+        (d.type == STARS && d.goal > NODES * 3 - s.stars)) {
+        d.type = GROSS;
+        d.goal = max(15, s.gross * 2);
+    }
+    d.prize = d.prize * (100 + s.fx[BOUNTY]) / 100;
+    return d;
+}
 void sign_deal(int i) {
     if (g.active.secs) {
         message("Already under contract");
         return;
     }
-    g.active = g.offers[i];
-    if (g.active.type == CLIENTS && g.active.goal <= s.clients) {
-        g.active.type = GROSS;
-        g.active.goal = max(15, s.gross * 2);
-    }
+    g.active = quote(i);
     if (g.active.type != CLIENTS) g.active.base = progress(g.active);
-    g.active.prize = g.active.prize * (100 + s.fx[BOUNTY]) / 100;
     offer(i);
     message("Deal signed");
     sfx(S_YES);
@@ -474,9 +483,6 @@ static void settle(void) {
         message("Rescue grant! Cuts to crew & GPUs");
         sfx(S_NO);
     }
-    if (cycle() % 3 == 0)
-        for (int i = 0; i < 3; i++)
-            offer(i);
     if (cycle() % QUARTER == 0) {
         g.last_win = s.rank;
         if (s.rank == 1) {
@@ -487,9 +493,10 @@ static void settle(void) {
         message(g.story < STORIES ? "New quarter! Check Press" : "Quarter settled. New trends!");
         sfx(S_BONUS);
     }
-    for (int r = 0; r < 3; r++)
-        g.rivals[r] = rival(r);
     recalc();
+    if (cycle() % 3 == 0)
+        for (int i = 0; i < 3; i++)
+            offer(i);
     if (!g.won && s.valuation >= TARGET && g.trust >= 60 && g.profits >= 3) {
         g.won = g.seconds;
         message("Wealth target reached!");
@@ -497,7 +504,7 @@ static void settle(void) {
     }
 }
 void second(void) {
-    g.seconds++;
+    // Completions on a billing tick still use the closing cycle's market.
     if (g.job >= 0) boost(0);
     if (g.eta > 0 && !--g.eta) {
         g.sites[g.site] = g.permit + 1;
@@ -506,6 +513,7 @@ void second(void) {
         sfx(S_GOOD);
         message("New branch open!");
     }
+    g.seconds++;
     if (g.seconds % SECS == 0) {
         settle();
         automate();
@@ -548,8 +556,6 @@ void found(const char *name, int founder, int color, int seed) {
     if (founder == SPEAKER) g.cash += 95;
     if (founder == STEWARD) g.trust = 90;
     recalc();
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 3; i++)
         offer(i);
-        g.rivals[i] = rival(i);
-    }
 }

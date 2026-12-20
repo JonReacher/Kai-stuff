@@ -18,6 +18,8 @@ Open `SignalForge.gba` in [mGBA](https://mgba.io/) or another GBA emulator. It's
 4. Visit **Press** for your first permanent choice. Check **Goals** to claim milestone rewards. Try **Deals** for extra cash before taking out a loan.
 5. Use **START → Field guide** whenever you want a breather. Business time stops on the pause and guide screens.
 
+To continue an existing company, replace the ROM and keep your `SignalForge.sav` battery save. Use **Continue** on the title screen.
+
 The game keeps one company. It saves automatically every 30 business seconds. **START → Save now** writes immediately. Keep the emulator's battery save next to your ROM or in its configured save folder. Each save alternates between two records for recovery after an interrupted write. Founding another company replaces the active save.
 
 ## Controls
@@ -41,11 +43,11 @@ The game keeps one company. It saves automatically every 30 business seconds. **
 
 **Founders.** The Scientist starts with 65 RP and a research bonus. The Engineer has extra GPU capacity and cheaper models. The Pitch ace has more cash and longer ad campaigns. The Steward starts with high trust and cheaper borrowing.
 
-**Products.** Launch Chat, Code, Canvas, Echo, Medic or Pilot. Each market has a preferred architecture and dataset. Matching either gives 5 score. A small Fast model is cheap to serve. A Hybrid model with Private data can command a premium. Compare the **R** forecast before committing. It assumes enough GPU and time to reach demand. Training changes parts when the model ships. Prices change immediately. At level 35 you can still refit a product.
+**Products.** Launch Chat, Code, Canvas, Echo, Medic or Pilot. Each market has a preferred architecture and dataset. Matching either gives 5 score. A small Fast model is cheap to serve. A Hybrid model with Private data can command a premium. Compare the **R** forecast before committing. It assumes enough GPU and time to reach demand. Training changes parts when the model ships. Prices change immediately, including the launch price of a first model in training. At level 35 you can still refit a product.
 
 **Revenue.** A cycle lasts 60 seconds at normal speed. Each served account earns $1k on Basic, $2k on Pro or $4k on Elite per cycle. Higher prices reduce demand. Open products generate research and trust. Payroll, rack power, office rent and interest come out at settlement. An emergency grant rescues a company with negative cash, at the cost of downsizing.
 
-**Research.** There are 90 nodes and 270 ranks. Follow links from the left. Some junctions take either parent and some require both. Each rank adds the main effect. The second rank also grants a one-time secondary bonus. The icons match the totals screen. Gold totals have reached their limit. Spending RP on unlocks early can be more useful than maxing out the first column.
+**Research.** There are 90 nodes and 270 ranks. Follow links from the left. Selecting a node highlights its incoming paths. Dots mark missing prerequisites. Some junctions take either parent and some require both. Each rank adds the main effect. The second rank also grants a one-time secondary bonus. The icons match the totals screen. Gold totals have reached their limit. Spending RP on unlocks early can be more useful than maxing out the first column.
 
 **Automation.** Research Batch queue, then press SELECT in Models. Toggle any live products and set your reserve. At the end of each cycle, the scheduler rotates between eligible products and starts one affordable upgrade with its existing parts. It protects the reserve plus three cycles of current losses. Turn a product off if you want to train a custom version manually.
 
@@ -69,4 +71,4 @@ The wealth goal requires **$100M valuation, at least 60 trust, and three consecu
 
 The reachable market grows over time. Before global access, a maximum of 40 accounts per market at $4k each across six products gives a $96M valuation ceiling. Global accounts open in cycle 301, after five hours of active game time. The clock runs during business menus and arcade games, pauses after two minutes without input, and stays stopped while the system is off. You can keep playing after reaching the goal.
 
-Scripted balance tests reached the goal in 302–366 active minutes. Play time varies with strategy, pauses and emulator speed. A first human playthrough may take longer.
+Scripted balance tests reached the goal in 302–367 active minutes. Play time varies with strategy, pauses and emulator speed. A first human playthrough may take longer.

@@ -119,6 +119,97 @@ static void mechanics(void) {
     assert(g.cash > 0 && g.morale == 40);
     puts("All nodes, claims, loans, recovery, deals and choices passed.");
 }
+static void regression_test(void) {
+    found("TEST", STEWARD, 0, 123);
+    go(PRODUCTS, 0);
+    tap(A);
+    tap(A);
+    assert(g.job == 0);
+    go(PRODUCTS, 0);
+    tap(A);
+    tap(UP);
+    tap(RIGHT);
+    assert(g.plan.price == PLUS);
+    tap(UP);
+    tap(RIGHT);
+    tap(A);
+    assert(page == TREE && cursor == data_node[1]);
+    tap(A);
+    tap(B);
+    assert(page == MODEL && cursor == 1);
+    tap(R);
+    tap(R);
+    assert(page == FORECAST && cursor == 1); // No live version before launch.
+    boost(100);
+    tap(0);
+    assert(page == FORECAST && g.product[0].price == PLUS);
+    tap(B);
+    assert(page == MODEL && cursor == 1);
+    tap(DOWN);
+    tap(DOWN);
+    tap(A);
+    assert(g.job == 0 && g.plan.level == 2 && g.plan.data == 1);
+    boost(100);
+
+    g.perks[BOUNTY] = 1;
+    recalc();
+    g.offers[0] = (Deal){CLIENTS, 1, 0, 100, 120, 0};
+    Deal q = quote(0);
+    assert(q.type == GROSS && q.prize > 100);
+    go(DEALS, 0);
+    tap(A | B);
+    assert(page == HOME && !g.active.secs);
+    go(DEALS, 0);
+    tap(A);
+    assert(g.active.type == q.type && g.active.goal == q.goal && g.active.prize == q.prize);
+    tap(SELECT | A);
+    assert(!g.active.secs);
+
+    // Clients priced out of service must not consume capacity.
+    g.product[0].clients = 40;
+    g.product[0].price = ELITE;
+    g.seconds = SECS * 9;
+    int old = g.rivals[0];
+    recalc();
+    assert(s.load == s.demand[0] * load(g.product[0]) && s.active[0] == s.demand[0]);
+    assert(g.rivals[0] > old);
+    int rank = 1;
+    for (int i = 0; i < 3; i++)
+        rank += g.rivals[i] > s.gross;
+    assert(s.rank == rank);
+
+    // A first release can invalidate a client goal on the frame we sign.
+    found("RACE", STEWARD, 0, 1);
+    train(0, (Product){1, 0, 0, STARTER, 0, 0});
+    g.left = 1;
+    g.offers[0] = (Deal){CLIENTS, 2, 0, 80, 120, 0};
+    go(DEALS, 0);
+    assert(quote(0).type == CLIENTS);
+    step(A, 60);
+    step(0, 1);
+    assert(g.product[0].level == 1 && !g.active.secs && quote(0).type == GROSS);
+    tap(A);
+    assert(g.active.type == GROSS && g.active.secs);
+
+    // Construction on the last second must not charge the next quarter's prices.
+    found("CUT", STEWARD, 0, 1);
+    g.seconds = QUARTER * SECS - 1;
+    g.product[0] = (Product){1, 0, 0, ELITE, 6, 0};
+    recalc();
+    int prev = s.gross, oldrank = s.rank;
+    g.eta = 1;
+    g.site = 1;
+    g.permit = 2;
+    second();
+    assert(g.shares[0] == prev && g.last_win == oldrank && s.gross != prev);
+    go(HOME, 6);
+    tap(A);
+    assert(page == PRESS && cursor == 1);
+    tap(A);
+    tap(A);
+    assert(page == PRESS && cursor == 0 && g.story == 1);
+    puts("Drafts, quotes, button chords, capacity, league, quarter close and press passed.");
+}
 static void limit_test(void) {
     found("MAX", STEWARD, 1, 4);
     memset(g.tech, 3, NODES);
@@ -310,6 +401,7 @@ int main(int argc, char **argv) {
     }
     story_test();
     mechanics();
+    regression_test();
     limit_test();
     arcade_test();
     puts("3,000 relay boards, duplicate digits and catch collisions passed.");

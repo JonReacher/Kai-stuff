@@ -43,7 +43,7 @@ Keep a backup of your .sav before changing the simulation. The battery save stor
 - The functions `parents()` and `can_study()` control links. Every edge runs to the previous column. `bonus[]` controls the size of each effect. `recalc()` combines all ranks, story perks and sites.
 - To rebalance demand, change `client_goal()`. The R forecast uses the same calculation. `recalc()` imposes the GPU limit. `settle()` bills clients and advances the rolling history. The early market cap of 40, global opening at 300 completed cycles, maximum rate of 4 and valuation multiple of 100 work together. Rerun the pacing tests when changing them.
 - For new audio, edit the `Song` table in `src/gba.c`. Each piece has eight roots, a bit mask for minor chords and four patterns. Notes are chord indices 0–5. A value of -1 is a rest. Keep the resulting pitch inside `notes[]`.
-- The display is 240×160 in Mode 4. Text uses a 6-pixel advance. A full line fits 40 characters before margins. `%d` prints a number, `%s` a string, `%m` compact money, `%t` minutes and seconds, and `%%` a percent sign. Use `para()` for longer prose. The art generator only needs the Python standard library.
+- The display is 240×160 in Mode 4. Text uses a 6-pixel advance. A full line fits 40 characters before margins. `%d` prints a number, `%s` a string, `%m` compact money, `%t` elapsed time (hours appear after 60 minutes), and `%%` a percent sign. Use `para()` for longer prose. The art generator only needs the Python standard library.
 
 ### Timing and tests
 
@@ -55,7 +55,7 @@ make test
 make check
 ```
 
-`make test` uses a native C compiler. It tests the first build, research reachability, claims, deals, credit, recovery, construction, automated upgrades, save corruption fallback, 3,000 generated relay boards, arcade scoring and the wealth cap. It also runs seven scripted campaigns. Debug output prints periodic balance snapshots. `make check` adds 36,000 randomized controller passes with AddressSanitizer and UndefinedBehaviorSanitizer on supported compilers.
+`make test` uses a native C compiler. It tests the first build, research reachability, claims, contract quotes, simultaneous inputs, mid-edit model launches, GPU use, quarter-end sales, credit, recovery, construction, automated upgrades, save corruption fallback, 3,000 generated relay boards, arcade scoring and the wealth cap. It also runs seven scripted campaigns. Debug output prints periodic balance snapshots. `make check` adds 36,000 randomized controller passes with AddressSanitizer and UndefinedBehaviorSanitizer on supported compilers.
 
 For a ROM test, install Pillow and point the included runner to an mGBA libretro shared library. The tested core was mGBA 0.10.5. The desktop mGBA executable can play the game directly.
 

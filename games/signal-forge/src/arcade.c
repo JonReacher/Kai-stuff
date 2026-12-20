@@ -181,7 +181,7 @@ void arcade_input(int dt) {
             a.game = cursor;
             go(BRIEF, a.difficulty);
         }
-        if (key & B) go(HOME, 5);
+        if (key & B) back();
     } else if (page == BRIEF) {
         horizontal(3);
         a.difficulty = cursor;
@@ -224,9 +224,9 @@ void arcade_input(int dt) {
 }
 static void fall_draw(void) {
     box(0, 0, 240, 160, NIGHT);
-    for (int i = 0; i < 44; i++) {
+    for (int i = 0; i < 15; i++) {
         int y = (i * 37 + a.frames / 3) % 140;
-        box((i * 17) % 240, y, 1, i % 3 + 1, i % 2 ? EDGE : SLATE);
+        box((i * 17) % 240, y, 1, 2, EDGE);
     }
     for (int i = 0; i < 10; i++) {
         Drop p = a.drops[i];
@@ -252,44 +252,50 @@ static void fall_draw(void) {
         box(x + 12, 121, 2, 18, GOLD);
     }
     box(0, 0, 240, 15, INK);
-    text(5, 4, GOLD, "%d pts", a.score);
+    text(8, 4, ICE, "%d pts", a.score);
     center(120, 4, ICE, "%t", 30 - a.frames / 60);
-    right(235, 4, MINT, "Chain %d", a.combo);
+    right(232, 4, accent, "Chain %d", a.combo);
     footer(a.delay ? "Shield charging    L/R Boost" : "A Shield    L/R Boost    B Exit");
-    bar(0, 143, 240, 4, 360 - a.delay, 360, SKY);
+    bar(0, 143, 240, 3, 360 - a.delay, 360, accent);
 }
 static void relay_draw(void) {
-    status("WIRE RELAY");
+    box(0, 0, 240, 160, NIGHT);
+    text(9, 5, accent, "Wire relay");
+    right(231, 5, ICE, "%d turns", a.moves);
     for (int i = 0; i < CELLS; i++) {
-        int x = 48 + i % W * 24, y = 30 + i / W * 25, c = a.power[i] ? MINT : SLATE;
-        panel(x - 11, y - 11, 23, 23, i == cursor ? INDIGO : PANEL, i == cursor ? GOLD : EDGE);
+        int x = 48 + i % W * 24, y = 30 + i / W * 25, c = a.power[i] ? MINT : DIM;
+        if (i == cursor)
+            panel(x - 11, y - 11, 23, 23, PANEL, GOLD);
+        else
+            box(x - 11, y - 11, 23, 23, PANEL);
         for (int d = 0; d < 4; d++)
             if (a.tile[i] & (1 << d))
                 box(x - 2 + min(dx[d] * 10, 0), y - 2 + min(dy[d] * 10, 0), dx[d] ? 15 : 5,
                     dy[d] ? 15 : 5, c);
-        box(x - 2, y - 2, 5, 5, a.power[i] ? ICE : DIM);
+        box(x - 2, y - 2, 5, 5, a.power[i] ? ICE : FAINT);
     }
     box(22, 28, 14, 5, MINT);
     box(204, 128, 14, 5, GOLD);
     text(5, 27, MINT, "IN");
     text(219, 127, GOLD, "OUT");
-    text(6, 71, FAINT, "Turns");
-    text(6, 83, GOLD, "%d", a.moves);
     footer("A Turn   L Reverse    B Exit");
 }
 static void audit_draw(void) {
-    status("CODE AUDIT");
+    status("Code audit");
     text(15, 20, FAINT, "Digits 1-%d", 4 + a.difficulty);
     text(131, 20, MINT, "Hit");
     text(174, 20, GOLD, "Close");
     for (int i = 0; i < 8; i++) {
         int y = 31 + 14 * i;
-        box(9, y, 220, 13, i == a.tries ? DEEP : PANEL);
+        if (i == a.tries) highlight(6, y, 228, 13);
         for (int j = 0; j < 4; j++) {
             int x = 17 + j * 25;
             if (i == a.tries && j == cursor) box(x - 3, y, 13, 13, accent);
-            text(x, y + 3, i == a.tries && j == cursor ? INK : ICE, i <= a.tries ? "%d" : "-",
-                 a.guess[i][j]);
+            text(x, y + 3,
+                 i == a.tries && j == cursor ? INK
+                 : i > a.tries               ? SLATE
+                                             : ICE,
+                 i <= a.tries ? "%d" : "-", a.guess[i][j]);
         }
         if (i < a.tries) {
             text(137, y + 3, MINT, "%d", a.hits[i]);
@@ -300,15 +306,14 @@ static void audit_draw(void) {
 }
 void arcade_draw(void) {
     if (page == ARCADE) {
-        status("ARCADE");
+        status("Arcade");
         for (int i = 0; i < 3; i++) {
             int y = 22 + 34 * i;
-            panel(6, y, 228, 31, i == cursor ? DEEP : PANEL, i == cursor ? accent : EDGE);
-            icon(13, y + 6, 5, lane[i]);
-            text(28, y + 6, ICE, "%s", challenge[i]);
-            right(225, y + 6, GOLD, "Best %d", g.records[i]);
+            if (i == cursor) highlight(6, y, 228, 31);
+            text(13, y + 6, i == cursor ? accent : ICE, "%s", challenge[i]);
+            right(225, y + 6, ICE, "Best %d", g.records[i]);
             text(13, y + 18, FAINT, "%s", loot[i]);
-            right(225, y + 18, MINT, "Lv%d", prestige(i));
+            right(225, y + 18, FAINT, "Lv%d", prestige(i));
         }
         center(120, 133, FAINT, "Mastery %d/1000 XP", min(1000, g.xp[cursor]));
         footer("A Rules    B Office");
@@ -316,22 +321,22 @@ void arcade_draw(void) {
         const char *diff[] = {"Easy", "Normal", "Hard"};
         status(challenge[a.game]);
         para(8, 24, 225, ICE, rules[a.game]);
-        center(120, 98, GOLD, "Reward: %s", loot[a.game]);
-        panel(42, 114, 156, 21, DEEP, accent);
-        center(120, 121, ICE, "<  %s  >", diff[cursor]);
+        center(120, 98, FAINT, "Reward   %s", loot[a.game]);
+        panel(60, 114, 120, 21, accent, accent);
+        center(120, 121, INK, "<  %s  >", diff[cursor]);
         footer("Left/right Mode    A Play    B Back");
     } else if (page == RESULT) {
         status(challenge[a.game]);
-        center(120, 26, a.stars ? MINT : ROSE, a.stars ? "JOB COMPLETE" : "TRY AGAIN");
+        center(120, 26, a.stars ? accent : ROSE, a.stars ? "Job complete" : "Try again");
         robot(120, 45, ICE);
         center(120, 77, FAINT, "Score %d   Best %d", a.score, g.records[a.game]);
         if (a.stars) {
-            center(120, 94, GOLD,
+            center(120, 94, accent,
                    a.game == 0   ? "+%m"
                    : a.game == 1 ? "+%d RP"
                                  : "+%d trust & morale",
                    a.gain);
-            center(120, 110, SKY, "+%d XP   +%d fame", 5 * a.stars, a.stars);
+            center(120, 110, ICE, "+%d XP   +%d fame", 5 * a.stars, a.stars);
         } else if (a.game == 2)
             center(120, 96, ICE, "Code %d %d %d %d", a.code[0], a.code[1], a.code[2], a.code[3]);
         footer("A Replay    B Arcade");

@@ -71,10 +71,9 @@ void sprite(int x, int y, int w, int h, const uint8_t *src) {
             if (*src) dot(x + i, y + j, *src);
 }
 void bar(int x, int y, int w, int h, int now, int total, int c) {
-    box(x, y, w, h, INK);
+    box(x, y, w, h, EDGE);
     int width = clamp(now, 0, total) * (w - 2) / max(total, 1);
     box(x + 1, y + 1, width, h - 2, c);
-    if (h > 4) box(x + 1, y + 1, width, 1, ICE);
 }
 // Hand-set 5x7 alphabet. Format strings are deliberately tiny for ARM7.
 static const uint8_t glyph[128][7] = {
@@ -162,6 +161,12 @@ static void print(int x, int y, int c, int align, const char *fmt, va_list ap) {
         } else {
             int v = va_arg(ap, int);
             if (spec == 't') {
+                if (v >= 3600) {
+                    n += number(buf + n, v / 3600);
+                    buf[n++] = ':';
+                    v %= 3600;
+                    if (v < 600) buf[n++] = '0';
+                }
                 n += number(buf + n, v / 60);
                 buf[n++] = ':';
                 if (v % 60 < 10) buf[n++] = '0';

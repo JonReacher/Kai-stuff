@@ -76,127 +76,108 @@ def load():
 def word(data, offset):
     return int.from_bytes(data[offset:offset+4], 'little')
 
+
 def save():
-    # Read only the Game Pak's SRAM. All gameplay goes through the joypad.
+    # Inspect only SRAM. Input always goes through the emulated joypad.
     assert core.retro_get_memory_size(0) == 32768
-    sram = c.string_at(core.retro_get_memory_data(0), 2048)
-    records = [sram[:1024],sram[1024:]]
-    return max((r for r in records if r[:4]==b'GGL1'), key=lambda r:word(r,4))[12:]
+    sram = c.string_at(core.retro_get_memory_data(0), 6144)
+    assert sram[:4096] == reserved
+    records = [sram[4096:5120], sram[5120:6144]]
+    return max((r for r in records if r[:4] == b'GLN2'), key=lambda r: word(r, 4))[12:]
 
-def rotate(m):
-    return (m<<1 & 15) | m>>3
 
-def solve(i):
-    # Save header + 24 processes, then the suspended board in game.h.
+def press(*sequence):
+    for key in sequence:
+        tap(key)
+
+
+def checkpoint():
+    tap('START')
     data = save()
-    assert data[26] == i and data[29] == 1, (i, data[:32])
-    board = data[30+24*13:]
-    target, w, h, _, cursor = board[:5]
-    assert target == i and 12 <= w*h <= 35
-    n = 0
-    for j in range(w*h):
-        current, solution = board[10+j],board[45+j]
-        if current == solution:
-            continue
-        while cursor//w != j//w:
-            tap('DOWN' if j>cursor else 'UP')
-            cursor += w if j>cursor else -w
-        while cursor != j:
-            tap('RIGHT' if j>cursor else 'LEFT')
-            cursor += 1 if j>cursor else -1
-        if rotate(solution) == current:
-            tap('B')
-        else:
-            tap('A')
-            if rotate(current) != solution: tap('A')
-        n += 1
-        if i == 0 and n == 4: snap('rotate')
-        if i == 23 and n == 15: snap('late')
-    run(8)
-    data = save()
-    assert word(data,4) == word(data,8) == (2<<i)-1 and data[29]==0, (i,data[:32])
+    tap('B')
+    return data
 
-def campaign():
+
+def play():
+    global reserved
     load()
     run(80)
-    snap('title')
-    tap('START')
-    snap('intro')
+    reserved = c.string_at(core.retro_get_memory_data(0), 4096)
+    snap('network')
     tap('A')
-    snap('net')
-    for i in range(24):
-        if i%4 == 0:
-            snap(f'zone{i//4+1}')
-        if i == 21:
-            snap('wii')
-        tap('A')
-        if i == 0:
-            snap('hack')
-            tap('A')
-            tap('START')
-            snap('pause')
-            saved = save()
-            assert saved[29] == 1
-            core.retro_reset()
-            run(70)
-            snap('continue')
-            tap('START')
-            tap('B')
-            tap('START')
-            tap('B')
-            assert save()[26:30] == saved[26:30]
-            assert save()[342+8] == 2
-        solve(i)
-        if i == 0: snap('result')
-        tap('A')
-        if i == 0:
-            tap('A')
-            snap('code')
-            tap('RIGHT')
-            assert save()[30] == 1
-            tap('LEFT')
-            for key in ['DOWN','DOWN','LEFT','DOWN','LEFT','DOWN']+['RIGHT']*3:
-                tap(key)
-            tap('R')
-            snap('lab')
-            tap('A')
-            assert word(save(),16) == 1
-            tap('R')
-            snap('rig')
-            tap('DOWN')
-            tap('A')
-            assert save()[23] == 1
-            tap('UP')
-            tap('START')
-            tap('DOWN')
-            tap('A')
-            snap('guide')
-            for page in range(6):
-                tap('RIGHT')
-                snap(f'guide{page+1}')
-            tap('B')
-            tap('B')
-            tap('B')
-        if i == 23:
-            snap('ending')
-            tap('A')
-            break
-        if i%4 == 3:
-            tap('L')
-            tap('A')
-            assert save()[22] == i//4+1
-        else:
-            tap('DOWN')
-    assert save()[28] == 1 and audio_frames>0
+    assert save()[61] == 1
+    press('A', 'A')
+    run(135)
+    assert save()[60] == 3 and word(save(), 0) == 51 and word(save(), 4) == 6
+    snap('terminal')
+
+    # Change the first guard and launch farm on four home threads.
+    tap('R')
+    snap('editor')
+    press('RIGHT', 'RIGHT', 'A', 'UP', 'A')
+    assert save()[76] == 45
+    press('START', 'UP', 'RIGHT', 'RIGHT', 'RIGHT', 'A')
+    assert save()[156:160] == bytes([0, 1, 0, 4]) and save()[163] == 1
+    run(1100)
+    data = checkpoint()
+    assert word(data, 0) >= 600 and word(data, 4) >= 36, (word(data, 0), word(data, 4))
+    # Connect to GBC and run another copy from GB, since home is full.
+    press('B', 'B', 'DOWN', 'A', 'A', 'R', 'START', 'A')
+    assert save()[60:62] == bytes([7, 2])
+    assert save()[172:176] == bytes([1, 2, 0, 1]) and save()[179] == 1
+    run(350)
+    # Reach GBA through GB. Launch on GBC and monitor all three jobs.
+    press('B', 'B', 'UP', 'RIGHT', 'A', 'A', 'R', 'START', 'UP', 'RIGHT', 'A')
+    run(400)
+    data = checkpoint()
+    assert data[60:62] == bytes([15, 3])
+    assert data[188:192] == bytes([2, 3, 0, 2]) and data[195] == 1
+    assert min(word(data, i) for i in [148, 164, 180]) > 0
+    snap('jobs')
+    # Reboot with the same SRAM, verify the editor, processes and earnings.
     core.retro_reset()
-    run(60)
-    tap('START')
-    snap('complete')
-    tap('START')
-    assert word(save(),4) == 0xffffff and save()[28] == 1
+    run(80)
+    tap('SELECT')
+    run(370)
+    restored = checkpoint()
+    assert restored[60:62] == bytes([15, 3]) and restored[76] == 45
+    assert restored[163:196:16] == bytes([1, 1, 1])
+    assert word(restored, 0) > word(data, 0)
+    tap('L')
+    assert save()[163:196:16] == bytes([0, 1, 1])
+    press('B', 'L', 'A')
+    assert save()[69] == 1
+    if os.environ.get('FULL_RUN'):
+        playthrough()
+    assert audio_frames > 0
+    print('mGBA passed: three hosts, live edit, jobs, SRAM reboot, stop and RAM purchase.')
     core.retro_unload_game()
     core.retro_deinit()
-    print('mGBA passed 24 links, 24 stars, script edits, upgrades and two resets.')
+
+
+def playthrough():
+    # The upgraded home machine has room for two four-thread farms.
+    press('DOWN', 'A', 'B')
+    for target, xp, path in [(4, 144, ['DOWN']), (5, 1000, ['UP', 'RIGHT']), (6, 5200, ['DOWN'])]:
+        for _ in range(60):
+            if word(checkpoint(), 4) >= xp:
+                break
+            run(360)
+        data = save()
+        print('xp', word(data, 4), 'money', word(data, 0), 'seconds', word(data, 36), flush=True)
+        assert word(data, 4) >= xp
+        press('B', *path, 'A', 'A')
+        assert save()[61] == target and save()[60] == (1 << (target + 1)) - 1
+        press('R', 'START', 'UP', 'RIGHT', 'RIGHT', 'RIGHT', 'A')
+        run(310)
+        press('B', 'L', 'A', 'B')
+    assert save()[60] == 127
+    tap('B')
+    snap('rooted')
+    tap('SELECT')
+    snap('alljobs')
+    print('mGBA passed: root access on all six handhelds.')
+
 
 if __name__ == '__main__':
-    campaign()
+    play()

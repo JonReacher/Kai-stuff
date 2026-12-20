@@ -3,7 +3,7 @@ CC = $(CROSS)gcc
 PYTHON ?= python3
 ARCH = -mcpu=arm7tdmi -mthumb-interwork
 CFLAGS = $(ARCH) -mthumb -O2 -Wall -Wextra -Werror -ffreestanding -fno-strict-aliasing -Ibuild -MMD
-OBJ = build/start.o build/game.o build/draw.o build/video.o build/main.o build/data.o
+OBJ = build/start.o build/game.o build/sim.o build/draw.o build/video.o build/main.o build/data.o
 ROM = Ghostlink.gba
 
 all: $(ROM)
@@ -11,7 +11,7 @@ all: $(ROM)
 build:
 	mkdir -p $@
 
-build/assets.h build/graphics.bin &: tools/art.py tools/scenery.py | build
+build/assets.h build/graphics.bin &: tools/art.py | build
 	$(PYTHON) tools/art.py
 
 build/%.o: src/%.c build/assets.h | build
@@ -31,7 +31,7 @@ $(ROM): build/game.elf tools/header.py
 	$(PYTHON) tools/header.py $@
 
 test: | build
-	cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc tests/test.c src/game.c -o build/test
+	cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc tests/test.c src/game.c src/sim.c -o build/test
 	./build/test
 
 smoke: $(ROM)
@@ -46,6 +46,5 @@ clean:
 .PHONY: release
 release: test smoke
 	mkdir -p release
-	cp $(ROM) build/title.png build/net.png build/rotate.png build/code.png build/lab.png build/wii.png \
-	    build/zone4.png build/late.png release/
+	cp $(ROM) build/network.png build/terminal.png build/editor.png build/jobs.png release/
 	chmod 644 release/$(ROM)

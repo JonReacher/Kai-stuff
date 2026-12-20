@@ -1,73 +1,108 @@
 #ifndef GAME_H
 #define GAME_H
-
 #include <stdint.h>
 
-enum { DISTRICTS = 6, PER_ZONE = 4, COUNT = 24, STEPS = 6, MAX_TILES = 35, GUIDE_PAGES = 7 };
-enum Key { A=1, B=2, SELECT=4, START=8, RIGHT=16, LEFT=32, UP=64, DOWN=128, R=256, L=512 };
-enum Screen { TITLE, INTRO, NET, CODE, LAB, RIG, PUZZLE, RESULT, ENDING, MENU, GUIDE, ERASE };
-enum Sound { SILENT, TICK, CHOOSE, CANCEL, TURN, CONNECT, ERROR, BUY, CLEAR, FINISH };
-enum Upgrade { TUNER, THREADS, CLOCK, PAYLOAD, UPGRADES };
-enum Op { PULL, FILL, VENT, RUSH, PATCH, HOT, LOW, SKIP, OPS };
-enum State { READY, PAID, EMPTY, LOCKOUT, REFILL, COOLING };
-enum Direction { N=1, E=2, S=4, W=8 };
-enum Notice { NONE, NO_SIGNAL, LOW_FUNDS, NEED_LINKS, FULL, ALL_SKIP };
+enum Key {
+    A = 1,
+    B = 2,
+    SELECT = 4,
+    START = 8,
+    RIGHT = 16,
+    LEFT = 32,
+    UP = 64,
+    DOWN = 128,
+    R = 256,
+    L = 512
+};
+enum Host { HOME, GB, GBC, GBA, DS, DSI, N3DS, HOSTS };
+enum Screen { MAP, TERM, EDITOR, LAUNCH, PROCESSES, UPGRADES, HELP, CONFIRM };
+enum Sound { SILENT, TICK, ENTER, BACK, DENIED, SUCCESS };
+enum Command {
+    ROOT,
+    HACK_CMD,
+    GROW_CMD,
+    WEAKEN_CMD,
+    RUN_CMD,
+    EDIT_CMD,
+    PS_CMD,
+    ANALYZE,
+    SCAN,
+    CONNECT,
+    HOME_CMD,
+    UPGRADE_CMD,
+    HELP_CMD,
+    CLEAR,
+    COMMANDS
+};
+enum Op { BLANK, HACK, GROW, WEAKEN, WAIT, STOP, JUMP, LINES = 8, OPS = JUMP + LINES };
+enum Guard { ALWAYS, SEC_HIGH, SEC_LOW, CASH_LOW, CASH_HIGH, GUARDS };
+enum Upgrade { RAM, CPU, YIELD, PARTS };
+enum { FILES = 3, SLOTS = 12, THREAD_MAX = 16, COST = 2, LOG_ROWS = 9, COLS = 38, PAGES = 6 };
+enum Message { OK, NO_PATH, NEED_ROOT, FULL_RAM, TOO_MANY, INVALID, MAXED, TOO_POOR, BUSY };
+enum Ink { NORMAL, FAINT, BRIGHT, PROFIT, ERROR };
 
 typedef struct {
-    uint8_t op[STEPS], pc, data, heat, delay, message, running, earned;
-} Process;
+    const char *name;
+    uint32_t capacity;
+    uint8_t level, ram, floor, links;
+} Device;
 
 typedef struct {
-    uint8_t id, w, h, root, cursor, lit, par, assisted;
-    uint16_t moves;
-    uint8_t wire[MAX_TILES], solution[MAX_TILES], power[MAX_TILES], fixed[MAX_TILES];
-} Board;
+    uint8_t op, guard, limit;
+} Line;
+typedef struct {
+    uint32_t earned;
+    uint16_t left, duration;
+    uint8_t host, target, file, threads, pc, next, operation, active;
+} Job;
 
 typedef struct {
-    uint32_t cash, links, stars, rng, contracts;
-    uint16_t beat;
-    uint8_t level[UPGRADES], target, mute, complete, in_puzzle;
-    Process proc[COUNT];
-    Board board;
+    uint32_t money, xp, funds[HOSTS], seconds, income[5];
+    uint8_t rooted, connected, security[HOSTS], part[PARTS], silent;
+    uint8_t frames;
+    Line file[FILES][LINES];
+    Job job[SLOTS], manual;
 } Save;
 
 typedef struct {
+    char text[COLS + 1];
+    uint8_t ink;
+} Entry;
+
+typedef struct {
     Save s;
-    enum Screen screen, previous;
-    enum Sound sound;
-    enum Notice notice;
-    int line, menu, guide, shop, timer, exists, dirty, reward, first, gold;
+    Entry history[LOG_ROWS];
+    int count, screen, previous, key_return, sound, message, timer;
+    int focus, command, arg, upgrade, help, process;
+    int file, row, field, editing, line_option;
+    int host, target, threads, option;
+    int dirty;
 } Game;
 
-extern const char *const names[COUNT], *const zones[DISTRICTS], *const echoes[COUNT];
-extern const char *const verbs[OPS];
-int zone_count(const Save *s, int z);
-int count_links(const Save *s);
-int thread_limit(int level);
-static inline int capacity(const Save *s) { return thread_limit(s->level[THREADS]); }
-int running(const Save *s);
-int step_frames(int level);
-static inline int period(const Save *s) { return step_frames(s->level[CLOCK]); }
-int price(const Save *s, int upgrade);
-int income(const Save *s, int id);
-int bounty(int id);
-int trait(int id);
-enum { TEST_STEPS = 12 };
-typedef struct {
-    uint8_t initial_data, initial_heat, goal, total, error;
-    uint8_t actions[TEST_STEPS], profit[TEST_STEPS];
-} Trial;
-Trial benchmark(const Save *s);
-int run_step(Process *p, int type);
-int turn(int mask, int reverse);
-void power(Board *b);
-void generate(Save *s);
-void game_init(Game *g, const Save *loaded);
+extern const Device devices[HOSTS];
+extern const char *const programs[FILES], *const operations[OPS], *const guards[GUARDS];
+extern const char *const commands[COMMANDS], *const parts[PARTS], *const messages[];
+static inline int owns(const Save *s, int id) { return (s->rooted >> id) & 1; }
+static inline int adjacent(int i, int j) { return (devices[i].links >> j) & 1; }
+static inline int min_int(int a, int b) { return a < b ? a : b; }
+int level(const Save *s);
+unsigned next_level(const Save *s);
+int route(const Save *s, int to, uint8_t path[HOSTS]);
+int ram(const Save *s, int host);
+int used(const Save *s, int host);
+int jobs(const Save *s);
+int job_slot(const Save *s, int index);
+int price(const Save *s, int part);
+int duration(const Save *s, int op, int target);
+int effect(const Save *s, int op, int target, int threads);
+int resolve(Job *j, const Save *s);
+int deploy(Game *g);
+void simulate(Game *g, int frames);
+int choices(int field);
+int field_value(Line line, int field);
+void set_field(Line *line, int field, int value);
+void log_line(Game *g, int ink, const char *format, ...);
+void game_init(Game *g, const Save *save);
 void game_step(Game *g, int keys, int frames);
 uint32_t checksum(const Save *s, uint32_t generation);
-
-static inline int linked(const Save *s, int id) { return (s->links >> id) & 1; }
-static inline int starred(const Save *s, int id) { return (s->stars >> id) & 1; }
-static inline int claimed(const Save *s, int id) { return (s->contracts >> id) & 1; }
-static inline int zone(const Save *s) { return s->target / PER_ZONE; }
 #endif

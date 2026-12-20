@@ -1,171 +1,231 @@
+#include "game.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "game.h"
 
-static void tap(Game *g, int key) { game_step(g, key, 5); }
+static void press(Game *g, int button) { game_step(g, button, 0); }
 
-static void solve(Game *g) {
-    Board *b = &g->s.board;
-    int count = b->w*b->h;
-    assert(g->screen == PUZZLE && b->lit < count && count <= MAX_TILES);
-    for (int i = 0; i < count && g->screen == PUZZLE; ++i) {
-        if (b->wire[i] == b->solution[i]) continue;
-        assert(!b->fixed[i]);
-        while (b->cursor/b->w != i/b->w) tap(g, b->cursor/b->w > i/b->w ? UP : DOWN);
-        while (b->cursor != i) tap(g, b->cursor > i ? LEFT : RIGHT);
-        for (int j = 0; j < 2 && b->wire[i] != b->solution[i] && g->screen == PUZZLE; ++j)
-            tap(g, turn(b->wire[i],1) == b->solution[i] ? B : A);
-    }
-    assert(g->screen == RESULT && b->lit == count && g->gold && !g->s.in_puzzle);
-    assert(b->moves <= b->par);
+static void command(Game *g, int cmd) {
+    assert(g->screen == TERM);
+    g->command = cmd;
+    press(g, A);
 }
 
-static void puzzles(void) {
+static Game connected(void) {
     Game g;
     game_init(&g, NULL);
-    for (int i = 0; i < 2400; ++i) {
-        g.s.target = i%COUNT;
-        generate(&g.s);
-        g.screen = PUZZLE;
-        solve(&g);
-    }
+    assert(g.screen == MAP && g.focus == GB);
+    press(&g, A);
+    assert(g.screen == TERM && g.command == ROOT);
+    press(&g, A);
+    assert(owns(&g.s, GB) && g.command == HACK_CMD);
+    return g;
 }
 
-static void programs(void) {
-    Process p = {.op={HOT,VENT,LOW,FILL,PULL,SKIP}, .data=6};
-    for(int i=0; i<200; ++i) {
-        run_step(&p,PULL);
-        assert(p.data <= 6 && p.heat <= 4 && !p.delay && p.message != EMPTY);
-        if(p.message == PAID) assert(p.earned == 2);
-    }
-    p=(Process){.op={RUSH,RUSH,PATCH,FILL,PULL,VENT},.data=6};
-    run_step(&p,RUSH);
-    assert(p.heat == 5 && p.data == 4 && p.earned == 4);
-    run_step(&p,RUSH);
-    assert(p.delay == 3);
-    for(int i=0;i<3;++i) run_step(&p,RUSH);
-    assert(!p.delay && !p.heat && p.pc == 2 && p.earned == 0);
-    run_step(&p,FILL);
-    assert(p.data == 6);
-    p=(Process){.op={HOT,VENT,HOT,VENT,HOT,VENT}};
-    run_step(&p,VENT);
-    assert(!p.earned && p.pc == 0);
-}
-
-static void lab(void) {
-    Save s = {0};
-    for (int i=0;i<COUNT;++i) {
-        s.target=i;
-        int ok=0;
-        // Search all fixed six-step loops with the five basic commands and
-        // blank lines. Each bounty must have at least one reachable solution.
-        for (int j=0; j<46656 && !ok; ++j) {
-            int v=j;
-            for (int k=0; k<STEPS; ++k,v/=6)
-                s.proc[i].op[k] = v%6 == 5 ? SKIP : v%6;
-            Trial t=benchmark(&s);
-            ok=!t.error && t.total>=t.goal;
-        }
-        assert(ok);
-    }
-}
-
-static void campaign(void) {
+static void network(void) {
     Game g;
     game_init(&g, NULL);
-    tap(&g,START); tap(&g,A);
-    assert(g.screen == NET);
-    tap(&g,RIGHT); tap(&g,A);
-    assert(g.screen == RIG && g.notice == NO_SIGNAL);
-    tap(&g,A);
-    assert(g.notice == NEED_LINKS);
-    tap(&g,B); tap(&g,LEFT);
-    for (int i = 0; i < COUNT; ++i) {
-        assert(g.s.target == i);
-        tap(&g,A);
-        solve(&g);
-        assert(g.reward == bounty(i)*3/2 && starred(&g.s,i));
-        tap(&g,A);
-        if (!i) {
-            tap(&g,A);
-            tap(&g,DOWN); tap(&g,DOWN); tap(&g,LEFT);
-            tap(&g,DOWN); tap(&g,LEFT);
-            tap(&g,DOWN);
-            for (int k=0;k<3;++k) tap(&g,RIGHT);
-            tap(&g,R);
-            assert(g.screen==LAB);
-            unsigned before=g.s.cash;
-            game_step(&g,A,0);
-            assert(g.s.cash==before+100 && g.s.contracts==1);
-            game_step(&g,A,0);
-            assert(g.s.cash==before+100 && g.screen==CODE);
-            tap(&g,B);
-        }
-        if (i==COUNT-1) break;
-        if (i%4==3) {
-            tap(&g,L);
-            assert(g.screen==RIG && price(&g.s,TUNER)>0);
-            tap(&g,A);
-            assert(g.s.level[TUNER] == i/4+1);
-        } else tap(&g,DOWN);
+    Save *s = &g.s;
+    uint8_t path[HOSTS];
+    assert(HOSTS == 7 && route(s, HOME, path) == 1);
+    for (int i = GB; i < HOSTS; ++i) {
+        assert(route(s, i, path) == (i <= GBC ? 2 : 0));
+        for (int j = 0; j < HOSTS; ++j)
+            assert(adjacent(i, j) == adjacent(j, i));
     }
-    assert(g.screen == ENDING && count_links(&g.s)==24 && running(&g.s)==2);
-    tap(&g,A);
-    tap(&g,A);
-    assert(g.screen == CODE);
-    tap(&g,A);
-    assert(g.notice == FULL && !g.s.proc[23].running);
-    tap(&g,SELECT);
-    assert(g.s.target == 0);
-    tap(&g,A);
-    assert(running(&g.s)==1);
-    tap(&g,RIGHT);
-    assert(g.s.proc[0].op[0]==FILL);
-    tap(&g,R); tap(&g,R);
-    tap(&g,DOWN); tap(&g,A);
-    assert(capacity(&g.s)==4);
-    tap(&g,START);
-    unsigned cash=g.s.cash;
-    game_step(&g,0,1000);
-    assert(g.s.cash==cash);
-    tap(&g,B);
-    game_step(&g,0,1000);
-    assert(g.s.cash>cash);
-    Save copy = g.s;
-    assert(checksum(&g.s,10)==checksum(&copy,10));
-    ++copy.cash;
-    assert(checksum(&g.s,10)!=checksum(&copy,10));
+    press(&g, RIGHT);
+    press(&g, A);
+    assert(g.focus == GBA && g.screen == MAP && g.message == NO_PATH);
+    press(&g, LEFT);
+    press(&g, A);
+    press(&g, A);
+    assert(route(s, GBA, path) == 3 && path[1] == GB && !route(s, DS, path));
+    g.arg = GBA;
+    command(&g, CONNECT);
+    press(&g, A);
+    assert(s->connected == GBA && g.sound == DENIED && !owns(s, GBA));
+    command(&g, HOME_CMD);
+    press(&g, RIGHT);
+    press(&g, RIGHT);
+    press(&g, A);
+    press(&g, A);
+    assert(owns(s, GBC) && route(s, DS, path) == 3);
+    s->xp = 144;
+    g.arg = DS;
+    command(&g, CONNECT);
+    press(&g, A);
+    assert(route(s, N3DS, path) == 4 && path[1] == DS && path[2] == GBC);
+    assert(!route(s, DSI, path));
+    s->xp = 5200;
+    for (int i = GBA; i < HOSTS; ++i) {
+        g.arg = i;
+        command(&g, CONNECT);
+        press(&g, A);
+        assert(owns(s, i));
+    }
+    assert(s->rooted == 127 && jobs(s) == 0 && g.screen == TERM);
 }
 
-static void assists(void) {
-    Game g;
-    game_init(&g,NULL);
-    tap(&g,A); tap(&g,A); tap(&g,A);
-    Board board = g.s.board;
-    Save copy = g.s;
-    game_init(&g,&copy);
-    tap(&g,START);
-    assert(g.screen == PUZZLE && !memcmp(&board,&g.s.board,sizeof board));
-    tap(&g,START); tap(&g,UP); tap(&g,UP); tap(&g,A);
-    assert(g.screen == NET && !g.s.in_puzzle);
-    tap(&g,A);
-    assert(!memcmp(&board,&g.s.board,sizeof board));
-    for (int i=0; i<MAX_TILES && g.screen==PUZZLE; ++i) tap(&g,R);
-    assert(g.screen==RESULT && !g.gold && g.reward==100 && !starred(&g.s,0));
-    tap(&g,A); tap(&g,SELECT);
-    solve(&g);
-    assert(g.reward==50 && starred(&g.s,0));
-    tap(&g,A); tap(&g,SELECT);
-    solve(&g);
-    assert(!g.reward);
+static void manual(void) {
+    Game g = connected();
+    Save *s = &g.s;
+    press(&g, A);
+    int ticks = s->manual.left;
+    assert(ticks > 0);
+    press(&g, A);
+    assert(g.sound == DENIED);
+    command(&g, HOME_CMD);
+    simulate(&g, ticks - 1);
+    assert(!s->money && s->manual.active);
+    simulate(&g, 1);
+    assert(!s->manual.active && s->money == 51 && s->funds[GB] == 349 && s->security[GB] == 22 &&
+           s->xp == 6);
+    g.arg = GB;
+    command(&g, CONNECT);
+    s->funds[GB] = 0;
+    s->security[GB] = 100;
+    command(&g, GROW_CMD);
+    simulate(&g, 300);
+    assert(s->funds[GB] == 100 && s->security[GB] == 100);
+    command(&g, HACK_CMD);
+    simulate(&g, 300);
+    assert(s->money == 51 && s->xp == 12);
+    for (int i = 0; i < 6; ++i) {
+        command(&g, WEAKEN_CMD);
+        simulate(&g, 300);
+    }
+    assert(s->security[GB] == devices[GB].floor && level(s) == 2);
+    for (int i = 0; i < 10; ++i)
+        command(&g, SCAN);
+    assert(g.count >= LOG_ROWS && g.count < LOG_ROWS * 2);
+    command(&g, CLEAR);
+    assert(!g.count);
+}
+
+static void test_programs(void) {
+    Game g = connected();
+    Save *s = &g.s;
+    Line *file = s->file[0];
+    memset(file, 0, sizeof(s->file[0]));
+    assert(deploy(&g) == INVALID);
+    file[0].op = JUMP + 7;
+    file[7].op = JUMP;
+    assert(deploy(&g) == INVALID);
+    file[7] = (Line){WAIT, CASH_HIGH, 100};
+    assert(deploy(&g) == OK && s->job[0].pc == 7);
+    simulate(&g, 60);
+    assert(s->job[0].pc == 7 && s->job[0].left == 60);
+    // Edits affect the next instruction, never the work already in flight.
+    file[0] = (Line){HACK, SEC_LOW, 15};
+    file[1].op = STOP;
+    simulate(&g, 60);
+    assert(s->job[0].operation == HACK && s->money == 0);
+    simulate(&g, 120);
+    assert(!jobs(s) && s->money == 51 && !used(s, HOME));
+    g.file = 1;
+    assert(deploy(&g) == OK);
+    simulate(&g, 6000);
+    assert(!jobs(s) && !s->funds[GB] && s->money == 400);
+    g.file = 2;
+    assert(deploy(&g) == OK);
+    simulate(&g, 3000);
+    assert(!jobs(s) && s->funds[GB] == 400 && s->security[GB] < 30);
+}
+
+static void concurrency(void) {
+    Game g = connected();
+    Save *s = &g.s;
+    g.host = GBC;
+    assert(deploy(&g) == NEED_ROOT);
+    g.host = GB;
+    assert(deploy(&g) == OK && deploy(&g) == FULL_RAM);
+    g.host = HOME;
+    assert(deploy(&g) == OK);
+    s->funds[GB] = 60;
+    simulate(&g, s->job[0].left);
+    assert(s->money == 60 && s->job[0].earned == 51 && s->job[1].earned == 9);
+    assert(s->funds[GB] == 0 && used(s, GB) == 2);
+    Game copy = g;
+    simulate(&g, 9000);
+    for (int i = 0; i < 9000; ++i)
+        simulate(&copy, 1);
+    assert(!memcmp(s, &copy.s, sizeof(*s)) && s->money > 600);
+    press(&g, SELECT);
+    press(&g, L);
+    assert(used(s, GB) == 0 && job_slot(s, 0) == 1 && job_slot(s, 1) == -1);
+    press(&g, B);
+    press(&g, L);
+    unsigned cost = price(s, RAM), money = s->money;
+    press(&g, A);
+    assert(ram(s, HOME) == 16 && s->money == money - cost);
+    s->part[RAM] = 4;
+    press(&g, A);
+    assert(g.message == MAXED);
+    while (jobs(s) < SLOTS)
+        assert(deploy(&g) == OK);
+    assert(deploy(&g) == TOO_MANY && job_slot(s, SLOTS - 1) == SLOTS - 1);
+}
+
+static void controls(void) {
+    Game g = connected();
+    press(&g, R);
+    press(&g, RIGHT);
+    press(&g, RIGHT);
+    press(&g, A);
+    press(&g, DOWN);
+    press(&g, B);
+    assert(g.s.file[0][0].limit == 40 && g.screen == EDITOR);
+    press(&g, A);
+    press(&g, UP);
+    press(&g, A);
+    press(&g, START);
+    assert(g.screen == LAUNCH && g.target == GB && g.host == HOME);
+    press(&g, UP);
+    press(&g, LEFT);
+    press(&g, A);
+    assert(g.message == FULL_RAM && g.threads == THREAD_MAX);
+    press(&g, RIGHT);
+    press(&g, A);
+    assert(g.screen == PROCESSES && jobs(&g.s) == 1);
+    press(&g, START);
+    Save before = g.s;
+    game_step(&g, 0, 1000);
+    assert(g.screen == HELP && !memcmp(&before, &g.s, sizeof(before)));
+    press(&g, LEFT);
+    press(&g, SELECT);
+    assert(g.screen == CONFIRM);
+    press(&g, B);
+    assert(g.screen == HELP);
+    game_init(&g, &before);
+    assert(g.screen == MAP && g.s.file[0][0].limit == 45 && g.s.job[0].active);
+    assert(checksum(&g.s, 1) == checksum(&before, 1));
+    simulate(&g, 600);
+    assert(g.s.money > 0 && checksum(&g.s, 1) != checksum(&before, 1));
+}
+
+static void long_run(void) {
+    for (int target = GB; target < HOSTS; ++target) {
+        Game g = connected();
+        Save *s = &g.s;
+        s->rooted = 127;
+        s->part[RAM] = 4;
+        g.target = target;
+        g.threads = THREAD_MAX;
+        assert(deploy(&g) == OK);
+        simulate(&g, 30000);
+        assert(s->money > devices[target].capacity * 10 && jobs(s) == 1);
+        assert(s->security[target] <= 100 && s->security[target] >= devices[target].floor);
+        assert(s->funds[target] <= devices[target].capacity);
+    }
 }
 
 int main(void) {
-    puzzles();
-    programs();
-    lab();
-    campaign();
-    assists();
-    puts("Passed 2,400 boards, loop interpreter, 24 lab goals, campaign, saves and replays.");
+    network();
+    manual();
+    test_programs();
+    concurrency();
+    controls();
+    long_run();
+    puts("Passed routes, shell, programs, shared hosts, controls, persistence and long runs.");
+    return 0;
 }

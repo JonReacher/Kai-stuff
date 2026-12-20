@@ -1,571 +1,378 @@
-#include "assets.h"
 #include "draw.h"
-#include "game.h"
 
-static void title(const Game *g) {
-    copy32(fb, CITY, sizeof fb);
-    mascot(3 + bob);
-    spark(64, 29, 0);
-    spark(171, 15, 9);
-    spark(165, 57, 5);
-    spark(32, 13, 13);
-    spark(22, 78, 4);
-    spark(149, 75, 0);
-    spark(201, 102, 11);
+static unsigned tick;
+static const uint8_t host_x[HOSTS] = {20, 76, 76, 141, 141, 206, 206};
+static const uint8_t host_y[HOSTS] = {51, 31, 74, 31, 74, 31, 74};
+static const char *const labels[HOSTS] = {"home", "GB", "GBC", "GBA", "DS", "DSi", "3DS"};
 
-    // A narrow travelling glint, masked to the face of the logo.
-    int glint = (tick % 260) * 2 - 20;
-    if (glint >= 0 && glint < 230) {
-        for (int y = 75; y < 104; ++y) {
-            uint8_t *row = fb + y * 240 + glint + (104 - y) / 4;
-            for (int i = 0; i < 3; ++i) {
-                int c = row[i];
-                if (c == PALE || c == SOFT || c == MINT || c == AQUA) row[i] = i == 0 ? WHITE : ICE;
-            }
-        }
-    }
-    panel(44, 119, 152, 22, BLACK);
-    selection(67, 122, 106, 16);
-    icon(75, 126, BLACK, PLAY);
-    center(126, 127, BLACK, g->exists ? "CONTINUE" : "PRESS START");
-    for (int i = 0; i < 3; ++i) {
-        int c = (int)(tick / 10 % 3) == i ? GOLD : ORANGE;
-        icon(46 + i * 6, 126, c, NEXT);
-        icon(185 - i * 6, 126, c, PREV);
-    }
-    if (g->exists) {
-        text(77, 148, SOFT, "LINKS");
-        pair(118, 148, MINT, count_links(&g->s), COUNT);
-    } else {
-        center(120, 148, SOFT, "KAI-STUFF");
+static void cable(int x, int y, int w, int h, int lit) {
+    box(x, y, w, h, lit ? TRACK : RULE);
+    if (lit) {
+        int length = w + h - 1;
+        int travel = tick / 3 % length;
+        box(x + (w == 1 ? 0 : travel), y + (h == 1 ? 0 : travel), 1, 1, GREEN);
     }
 }
 
-static void header(const Game *g) {
-    static const char *const tabs[] = {"NET", "CODE", "LAB", "RIG"};
-    box(0, 0, 240, 17, BLACK);
-    button(4, 2, "L");
-    for (int j = 0; j < 4; ++j) {
-        int active = g->screen == (enum Screen)(NET + j);
-        int x      = 21 + j * 35;
-        if (active) selection(x, 2, 32, 13);
-        center(x + 16, 5, active ? BLACK : SOFT, tabs[j]);
-    }
-    button(162, 2, "R");
-    box(181, 4, 1, 9, EDGE);
-    money(234, 5, GOLD, g->s.cash);
-}
-
-static void headline(int x, int y, const char *s) {
-    char letter[2] = {0};
-    for (; *s; ++s, x += 7) {
-        letter[0] = *s;
-        text(x, y + 1, BLACK, letter);
-        text(x + 1, y, WHITE, letter);
-        text(x, y, WHITE, letter);
-    }
-}
-
-static void district(const Save *s) {
-    int z = zone(s);
-    scenery(z);
-    int x = text(8, 22, MINT, "ZONE 0");
-    number(x, 22, MINT, z + 1);
-    for (int i = 0; i < DISTRICTS; ++i)
-        box(61 + i * 8, 24, 6, 3, i == z ? MINT : i <= s->level[TUNER] ? DIM : EDGE);
-    headline(8, 35, zones[z]);
-    if (z > s->level[TUNER]) {
-        icon(8, 47, ROSE, LOCK);
-        text(22, 48, ROSE, "NO SIGNAL");
-    } else {
-        text(8, 48, SOFT, "LINKED");
-        pair(51, 48, WHITE, zone_count(s, z), PER_ZONE);
-        for (int i = 0; i < PER_ZONE; ++i)
-            box(77 + i * 7, 49, 5, 5, linked(s, z * PER_ZONE + i) ? MINT : LINE);
-    }
-}
-
-static void net(const Game *g) {
+static void diagram(const Game *g) {
     const Save *s = &g->s;
-    int id = s->target, locked = zone(s) > s->level[TUNER];
-    district(s);
-    for (int j = 0; j < PER_ZONE; ++j) {
-        int i = zone(s) * PER_ZONE + j, y = 65 + j * 19, sel = i == id;
-        int color = sel ? BLACK : linked(s, i) ? MINT : PALE;
-        if (sel)
-            selection(5, y, 124, 17);
-        else
-            panel(5, y, 124, 17, INK);
-        if (starred(s, i))
-            icon(9, y + 4, sel ? RUST : GOLD, STAR);
-        else if (linked(s, i))
-            icon(9, y + 4, color, CHECK);
-        else
-            icon(9, y + 4, sel ? BLACK : DIM, locked ? LOCK : sel ? PLAY : NEXT);
-        text(21, y + 5, color, names[i]);
-        if (s->proc[i].running) {
-            for (int k = 0; k < 3; ++k) {
-                int h = 2 + ((tick / 7 + k * 3 + i) % 6);
-                box(119 + k * 2, y + 12 - h, 1, h, sel ? JADE : MINT);
-            }
+    uint8_t path[HOSTS];
+    int n = route(s, g->focus, path);
+    int first = n > 1 ? path[n - 2] : HOME;
+    // Home forks into two branches. All other edges share a row or column.
+    cable(32, 51, 14, 1, g->focus && n);
+    for (int i = GB; i <= GBC; ++i) {
+        int lit = owns(s, i) || first == i;
+        int y = host_y[i];
+        cable(46, i == GB ? y : 51, 1, i == GB ? 21 : 24, lit);
+        cable(46, y, 17, 1, lit);
+    }
+    for (int i = GB; i < HOSTS; ++i) {
+        for (int j = i + 1; j < HOSTS; ++j) {
+            if (!adjacent(i, j)) continue;
+            int lit = owns(s, i) && owns(s, j);
+            for (int k = 1; k < n; ++k)
+                if ((path[k] == i && path[k - 1] == j) || (path[k] == j && path[k - 1] == i)) lit = 1;
+            if (host_y[i] == host_y[j]) {
+                int x = host_x[i] + (i <= GBC ? 13 : 20);
+                cable(x, host_y[i], host_x[j] - x - 19, 1, lit);
+            } else
+                cable(host_x[i], 56, 1, 6, lit);
         }
     }
-    scanner(135, 65, id);
-    panel(135, 123, 100, 16, INK);
-    if (locked) {
-        center(185, 128, ROSE, "TUNER NEEDED");
-        FOOTER({"<>", "ZONE"}, {"A", "TUNER"}, {"START", "MENU"});
-    } else if (linked(s, id)) {
-        int on = s->proc[id].running;
-        icon(148, 127, on ? MINT : GOLD, on ? PLAY : PAUSE);
-        text(164, 128, on ? MINT : GOLD, on ? "RUNNING" : "STOPPED");
-        FOOTER({"A", "CODE"}, {"SELECT", "REPLAY"}, {"START", "MENU"});
+    box(9, 43, 22, 15, DIM);
+    box(10, 44, 20, 13, BLACK);
+    text(14, 47, GREEN, ">_");
+    box(14, 59, 12, 1, DIM);
+
+    for (int i = HOME; i < HOSTS; ++i) {
+        int x = host_x[i], y = host_y[i], selected = i == g->focus;
+        if (i) machine(x, y, i);
+        int label_y = y + (i ? 15 : 12);
+        int w = width(labels[i]);
+        if (selected) {
+            box(x - w / 2 - 4, label_y - 2, w + 8, 11, GREEN);
+            if (i) text(x - w / 2 - 13, label_y, GREEN, ">");
+        }
+        center(x, label_y, selected ? BLACK : owns(s, i) ? GREEN : TEXT, labels[i]);
+        if (i == s->connected) box(x + w / 2 + 7, label_y + 2, 3, 3, GREEN);
+    }
+}
+
+static void map(const Game *g) {
+    const Save *s = &g->s;
+    int i = g->focus;
+    uint8_t path[HOSTS];
+    int n = route(s, i, path);
+    header("ghostlink", s);
+    diagram(g);
+    box(6, 103, 228, 1, RULE);
+    int x = text(6, 110, GREEN, devices[s->connected].name);
+    x = text(x, 110, GREEN, "> ");
+    x = text(x, 110, PAPER, "connect ");
+    cursor(text(x, 110, PAPER, devices[i].name) + 1, 110);
+    right(234, 110,
+          owns(s, i) ? GREEN
+          : n        ? DIM
+                     : AMBER,
+          owns(s, i) ? "root"
+          : n        ? "guest"
+                     : "no route");
+    if (i == HOME) {
+        x = fraction(6, 128, TEXT, used(s, HOME), ram(s, HOME));
+        text(x, 128, DIM, "k RAM   local terminal");
     } else {
-        text(142, 128, SOFT, "REWARD");
-        money(226, 128, GOLD, bounty(id));
-        int resume = s->board.w && s->board.id == id;
-        FOOTER({"<>", "ZONE"}, {"A", resume ? "RESUME" : "HACK"}, {"START", "MENU"});
+        int c = level(s) < devices[i].level ? AMBER : TEXT;
+        number(text(6, 128, DIM, "lv "), 128, c, devices[i].level);
+        x = number(48, 128, TEXT, ram(s, i));
+        text(x, 128, DIM, "k RAM");
+        percent(text(108, 128, DIM, "sec "), 128, TEXT, s->security[i]);
+        right_cash(234, 128, TEXT, s->funds[i]);
     }
+    footer("A connect   B shell   Start help");
 }
 
-static void gauge(int x, int y, int w, int value, int limit, int c) {
-    box(x, y, w, 4, EDGE);
-    int fill = w * value / limit;
-    if (fill) {
-        box(x, y, fill, 4, c);
-        box(x + fill - 1, y, 1, 4, WHITE);
-    }
-}
-
-// Each trace reaches the edge of its tile. The cursor only covers the
-// corners, leaving every connected joint visible when it is selected.
-static FAST void tile(const Board *b, int i, int x, int y, int size) {
-    int on = b->power[i], dir = b->wire[i], h = size / 2;
-    int base = on ? SEA : PANEL, edge = on ? JADE : LINE;
-    int line = on ? MINT : SOFT, shadow = on ? AQUA : DIM;
-    int cx = x + h, cy = y + h;
-    box(x + 1, y + 2, size - 2, size - 4, base);
-    box(x + 3, y + 1, size - 6, 1, edge);
-    box(x + 3, y + size - 2, size - 6, 1, on ? SEA : INK);
-    box(x + 1, y + 3, 1, size - 6, on ? JADE : EDGE);
-    if (i == b->cursor) {
-        int c = tick & 32 ? LEMON : GOLD;
-        corner(x, y, size, size, c);
-        corner(x + 1, y + 1, size - 2, size - 2, c);
-        corner(x + 2, y + 2, size - 4, size - 4, GOLD);
-    }
-    if (dir & (N | S)) {
-        int top    = dir & N ? y : cy;
-        int length = (dir & (N | S)) == (N | S) ? size : h;
-        box(cx - 2, top, 5, length, shadow);
-        box(cx - 1, top, 3, length, line);
-    }
-    if (dir & (E | W)) {
-        int left   = dir & W ? x : cx;
-        int length = (dir & (E | W)) == (E | W) ? size : h;
-        box(left, cy - 2, length, 5, shadow);
-        box(left, cy - 1, length, 3, line);
-    }
-    if (b->root == i) {
-        panel(cx - 6, cy - 6, 13, 13, MINT);
-        panel(cx - 5, cy - 5, 11, 11, BLACK);
-        icon(cx - 4, cy - 4, GOLD, POWER);
+static void host_stats(const Save *s, int id, int y) {
+    int x = 6;
+    if (id) {
+        x = money(x, y, TEXT, s->funds[id]);
+        money(text(x, y, DIM, "/"), y, DIM, devices[id].capacity);
+        percent(text(101, y, DIM, "sec "), y, s->security[id] >= 70 ? AMBER : TEXT, s->security[id]);
     } else {
-        box(cx - 4, cy - 4, 9, 9, INK);
-        box(cx - 3, cy - 3, 7, 7, line);
-        box(cx - 2, cy - 2, 5, 5, on ? JADE : EDGE);
-        if (on) {
-            int bright = ((tick / 5 + i) & 7) == 0;
-            box(cx - 1, cy - 1, 3, 3, bright ? WHITE : ICE);
-        }
-        if (b->fixed[i]) {
-            box(cx - 2, cy - 2, 5, 5, INK);
-            box(cx - 2, cy, 5, 1, SOFT);
-            box(x + 3, y + 3, 2, 2, PALE);
-            box(x + size - 5, y + size - 5, 2, 2, PALE);
-        }
-    }
-}
-
-static void puzzle(const Game *g) {
-    const Board *b = &g->s.board;
-    int size       = b->h == 5 ? 20 : b->w >= 6 ? 24 : b->w == 5 ? 26 : 32;
-    int x0 = 76 - size * b->w / 2, y0 = 80 - size * b->h / 2;
-    box(0, 0, 240, 17, INK);
-    face(6, 3);
-    text(25, 5, WHITE, names[b->id]);
-    money(233, 5, GOLD, g->s.cash);
-
-    int total = b->w * b->h;
-    for (int j = 0, i = 0; j < b->h; ++j)
-        for (int k = 0; k < b->w; ++k, ++i)
-            tile(b, i, x0 + size * k, y0 + size * j, size);
-
-    panel(152, 21, 84, 118, INK);
-    portrait(154, 21 + bob / 2, b->id);
-    text(159, 77, MINT, "LIT");
-    pair(198, 77, WHITE, b->lit, total);
-    gauge(159, 88, 70, b->lit, total, MINT);
-    text(159, 98, SOFT, "TURNS");
-    number(229 - digits(b->moves) * 6, 98, WHITE, b->moves);
-    int replay   = starred(&g->s, b->id);
-    int eligible = !b->assisted && b->moves <= b->par;
-    int c        = eligible ? GOLD : SOFT;
-    icon(159, 109, c, STAR);
-    text(173, 110, c, "PAR");
-    number(229 - digits(b->par) * 6, 110, c, b->par);
-    const char *status = b->fixed[b->cursor] ? "FIXED CHIP"
-                         : b->assisted       ? "ASSISTED"
-                         : !eligible         ? "OVER PAR"
-                         : replay            ? "REPLAY"
-                                             : "BONUS +50%";
-    panel(156, 122, 76, 13, PANEL);
-    center(194, 125, b->fixed[b->cursor] ? SKY : c, status);
-    FOOTER({"A", "TURN R"}, {"B", "TURN L"}, {"R", "HINT"}, {"START", "MENU"});
-}
-
-static void console_info(int id) {
-    int type = trait(id);
-    face(6, 21);
-    text(24, 23, WHITE, names[id]);
-    icon(184, 22, GOLD, POWER);
-    int x = text(199, 23, GOLD, verbs[type]);
-    text(x, 23, GOLD, "+");
-}
-
-static void lab(const Save *s) {
-    static const char *const labels[] = {"P", "F", "V", "R", "?", "?", "?", "-"};
-    Trial t                           = benchmark(s);
-    int done                          = claimed(s, s->target);
-    int pass                          = !t.error && t.total >= t.goal;
-    int c                             = pass ? MINT : t.error ? ROSE : GOLD;
-
-    text(8, 38, SOFT, "12 STEPS");
-    icon(88, 37, CYAN, DATA_STACK);
-    number(text(102, 38, CYAN, "DATA "), 38, CYAN, t.initial_data);
-    icon(177, 37, ORANGE, FLAME);
-    number(text(191, 38, ORANGE, "HEAT "), 38, ORANGE, t.initial_heat);
-    for (int j = 0; j < TEST_STEPS; ++j) {
-        int x = 7 + j * 19, gain = t.profit[j], op = t.actions[j];
-        int color = gain ? MINT : op == FILL ? CYAN : op == VENT ? LILAC : ROSE;
-        panel(x, 51, 17, 33, INK);
-        text(x + 6, 55, color, labels[op]);
-        if (gain) {
-            for (int k = 0; k < gain; ++k)
-                box(x + 9 - 2 * gain + 4 * k, 66, 3, 3, color);
-        } else
-            box(x + 6, 67, 5, 1, LINE);
-        number(x + 6, 73, gain ? WHITE : DIM, gain);
-    }
-    int x = text(7, 90, SOFT, "TOTAL ");
-    text(number(x, 90, c, t.total), 90, c, "X");
-    x = text(172, 90, SOFT, "GOAL ");
-    text(number(x, 90, WHITE, t.goal), 90, WHITE, "X");
-    gauge(68, 91, 95, t.total > t.goal ? t.goal : t.total, t.goal, c);
-    center(120, 106, c,
-           t.error == EMPTY     ? "OUT OF DATA / ADD FILL"
-           : t.error == LOCKOUT ? "TOO HOT / ADD VENT"
-           : pass               ? "TEST PASSED"
-                                : "BELOW TARGET / EDIT LOOP");
-    panel(5, 121, 230, 18, PANEL);
-    if (done) {
-        icon(64, 126, MINT, CHECK);
-        text(82, 127, MINT, "BOUNTY CLAIMED");
-    } else {
-        icon(44, 126, GOLD, PAY);
-        text(60, 127, WHITE, "LAB BOUNTY");
-        money(190, 127, GOLD, bounty(s->target));
-    }
-    FOOTER({"A", pass && !done ? "CLAIM" : "EDIT"}, {"SELECT", "NEXT"}, {"B", "NET"});
-}
-
-static void meter(int y, int value, int max, int color, enum Icon symbol) {
-    int w = 80 / max;
-    icon(124, y, color, symbol);
-    for (int j = 0; j < max; ++j)
-        box(139 + w * j, y + 1, w - 2, 7, j < value ? color : EDGE);
-    number(229 - digits(value) * 6, y + 1, PALE, value);
-}
-
-static void code(const Game *g) {
-    static const char *const help[] = {
-        "-1 DATA    +2 HEAT     1X PAY", "RESTORE 2 DATA",          "REMOVE 4 HEAT",
-        "-2 DATA    +5 HEAT     3X PAY", "VENT AT 4+ HEAT OR FILL", "NEXT LINE ONLY AT 4+ HEAT",
-        "NEXT LINE ONLY BELOW 2 DATA",   "SKIP THIS LINE"};
-    static const char *const plus[]   = {"-1 DATA    +2 HEAT     2X PAY", "RESTORE 4 DATA",
-                                         "REMOVE 6 HEAT", "-2 DATA    +5 HEAT     4X PAY"};
-    static const char *const states[] = {"READY", "PAID", "NO DATA", "COOLING", "REFILLED", "VENTED"};
-    const Save *s                     = &g->s;
-    if (!s->links) {
-        mascot(27 + bob);
-        center(120, 101, WHITE, "NO CONSOLES LINKED");
-        center(120, 118, SOFT, "HACK A CONSOLE ON NET FIRST.");
-        FOOTER({"A", "RETURN TO NET"});
-        return;
-    }
-    int id = s->target, type = trait(id);
-    const Process *p = &s->proc[id];
-    console_info(id);
-    if (g->screen == LAB) {
-        lab(s);
-        return;
-    }
-
-    // Cursor highlight and execution arrow have separate columns.
-    panel(5, 35, 107, 84, INK);
-    for (int j = 0; j < STEPS; ++j) {
-        int y = 35 + j * 14, next = p->pc == j, sel = g->line == j;
-        if (sel) selection(5, y, 107, 13);
-        int c = sel ? BLACK : next ? MINT : p->op[j] == SKIP ? DIM : PALE;
-        number(11, y + 3, sel ? SEA : DIM, j + 1);
-        if (next) icon(22, y + 2, c, PLAY);
-        if (sel) {
-            icon(34, y + 2, SEA, PREV);
-            icon(97, y + 2, SEA, NEXT);
-        }
-        center(70, y + 3, c, verbs[p->op[j]]);
-    }
-    int c = p->running ? MINT : ROSE;
-    panel(117, 35, 118, 84, INK);
-    text(124, 40, c, p->running ? "RUNNING" : "STOPPED");
-    pair(199, 40, SOFT, running(s), capacity(s));
-    gauge(124, 51, 104, p->running ? s->beat : 0, period(s), c);
-    meter(60, p->data, 6, CYAN, DATA_STACK);
-    meter(73, p->heat, 10, p->heat >= 7 ? PINK : ORANGE, FLAME);
-    text(124, 90, SOFT, "BASE PAY");
-    money(227, 90, WHITE, income(s, id));
-    text(124, 104, p->delay || p->message == EMPTY ? ROSE : MINT, states[p->message]);
-    if (p->earned) money(227, 104, GOLD, p->earned * income(s, id));
-    int op = p->op[g->line];
-    panel(5, 122, 230, 17, PANEL);
-    center(120, 127, GOLD, op == type ? plus[type] : help[op]);
-    FOOTER({"<>", "EDIT"}, {"A", p->running ? "STOP" : "RUN"}, {"SELECT", "NEXT"}, {"B", "NET"});
-}
-
-static void rig(const Game *g) {
-    static const char *const names[] = {"TUNER", "THREADS", "CLOCK", "PAYLOAD"};
-    static const char *const desc[]  = {"UNLOCK THE NEXT DISTRICT", "RUN MORE LOOPS AT ONCE",
-                                        "RUN ALL LOOPS FASTER", "BOOST PAY ON EVERY CONSOLE"};
-    static const enum Icon icons[]   = {SIGNAL, THREAD, SPEED, PAY};
-    const Save *s                    = &g->s;
-    text(9, 23, SOFT, "LINKED");
-    pair(53, 23, MINT, count_links(s), COUNT);
-    text(137, 23, SOFT, "RUNNING");
-    pair(194, 23, MINT, running(s), capacity(s));
-    int z = s->level[TUNER];
-    for (int j = 0; j < UPGRADES; ++j) {
-        int y = 35 + j * 19, sel = g->shop == j, cost = price(s, j);
-        if (sel)
-            selection(5, y, 230, 17);
+        x = text(x, y, DIM, "xp ");
+        if (next_level(s))
+            fraction(x, y, TEXT, s->xp, next_level(s));
         else
-            panel(5, y, 230, 17, INK);
-        icon(11, y + 4, sel ? SEA : SKY, icons[j]);
-        text(28, y + 5, sel ? BLACK : WHITE, names[j]);
-        for (int k = 0; k < (j == THREADS ? 6 : 5); ++k)
-            box(95 + k * 10, y + 5, 8, 7, k < s->level[j] ? (sel ? BLACK : AQUA) : (sel ? JADE : EDGE));
-        if (cost) {
-            int locked = j == TUNER && zone_count(s, z) < 3;
-            if (locked) icon(168, y + 4, sel ? SEA : DIM, LOCK);
-            money(225, y + 5, sel ? BLACK : cost <= (int)s->cash && !locked ? GOLD : SOFT, cost);
-        } else
-            right(225, y + 5, sel ? BLACK : MINT, "MAX");
+            number(x, y, TEXT, s->xp);
     }
-    center(120, 116, PALE, desc[g->shop]);
-    int x;
-    if (!price(s, g->shop))
-        center(120, 129, MINT, "FULLY UPGRADED");
-    else if (g->shop == TUNER) {
-        if (zone_count(s, z) < 3) {
-            x = text(73, 129, GOLD, "LINK 3 IN ZONE ");
-            number(x, 129, GOLD, z + 1);
-        } else
-            center(120, 129, MINT, zones[z + 1]);
-    } else if (g->shop == THREADS) {
-        x = text(74, 129, GOLD, "NEXT CAPACITY ");
-        number(x, 129, GOLD, thread_limit(s->level[THREADS] + 1));
-    } else if (g->shop == CLOCK) {
-        int tenths = (step_frames(s->level[CLOCK] + 1) + 3) / 6;
-        x          = number(61, 129, GOLD, tenths / 10);
-        x          = number(text(x, 129, GOLD, "."), 129, GOLD, tenths % 10);
-        text(x, 129, GOLD, " SECONDS PER STEP");
+    x = fraction(180, y, TEXT, used(s, id), ram(s, id));
+    text(x, y, DIM, "k");
+}
+
+static void shell(const Game *g) {
+    static const int ink[] = {TEXT, DIM, GREEN, AMBER, RED};
+    static const char *const hint[] = {"claim host RAM & open routes",
+                                       "take cash from this host",
+                                       "refill the host balance",
+                                       "lower security",
+                                       "launch a script",
+                                       "open script files",
+                                       "show running processes",
+                                       "list host stats and xp",
+                                       "show adjacent hosts",
+                                       "left/right picks a host",
+                                       "return to local shell",
+                                       "buy hardware",
+                                       "commands & controls",
+                                       "clear output"};
+    const Save *s = &g->s;
+    int i = s->connected;
+    header("shell", s);
+    int rows = min_int(LOG_ROWS, g->count);
+    for (int j = 0; j < rows; ++j) {
+        const Entry *e = &g->history[(g->count - rows + j) % LOG_ROWS];
+        text(6, 19 + j * 9, ink[e->ink], e->text);
+    }
+    box(6, 102, 228, 1, RULE);
+    if (s->manual.active) {
+        const Job *m = &s->manual;
+        int x = text(6, 106, TEXT, operations[m->operation]);
+        text(x + 6, 106, DIM, devices[m->target].name);
+        progress(84, 109, 106, m->duration - m->left, m->duration);
+        time_left(202, 106, m->left);
     } else
-        center(120, 129, GOLD, "+25% OF ORIGINAL BASE PAY");
-    FOOTER({"A", "BUY"}, {"B", "NET"}, {"START", "MENU"});
+        host_stats(s, i, 106);
+
+    int x = text(6, 119, GREEN, devices[i].name);
+    x = text(x, 119, GREEN, "> ");
+    x = text(x, 119, PAPER, commands[g->command]);
+    if (g->command == CONNECT) x = text(x + 6, 119, TEXT, devices[g->arg].name);
+    cursor(x + 1, 119);
+    if (i && owns(s, i) && g->command >= HACK_CMD && g->command <= WEAKEN_CMD) {
+        int op = g->command - HACK_CMD + HACK;
+        int amount = effect(s, op, i, 1);
+        time_left(203, 119, duration(s, op, i));
+        if (!amount) {
+            const char *reason = op == GROW     ? "balance full"
+                                 : op == WEAKEN ? "security at minimum"
+                                 : s->funds[i]  ? "no yield, try weaken"
+                                                : "empty, try grow";
+            text(6, 132, AMBER, reason);
+        } else if (op == WEAKEN) {
+            percent(text(6, 132, DIM, "security -"), 132, TEXT, amount);
+        } else {
+            x = text(6, 132, DIM, op == HACK ? "wallet +" : "reserve +");
+            x = money(x, 132, AMBER, amount);
+            percent(text(x + 12, 132, DIM, "sec +"), 132, DIM,
+                    min_int(op == HACK ? 7 : 4, 100 - s->security[i]));
+        }
+    } else if (g->command == ROOT && !owns(s, i) && level(s) < devices[i].level) {
+        number(text(6, 132, AMBER, "need level "), 132, AMBER, devices[i].level);
+        fraction(text(106, 132, DIM, "xp "), 132, TEXT, s->xp, next_level(s));
+    } else
+        text(6, 132, DIM, hint[g->command]);
+    footer("Up/Dn cmd  A enter  B net  R edit");
 }
 
-static void result(const Game *g) {
-    const Save *s = &g->s;
-    int id = s->target, z = zone(s);
-    copy32(fb, CITY, 240 * 70);
-    portrait(80, 9 + bob, id);
-    spark(61, 31, 3);
-    spark(166, 14, 10);
-    spark(185, 45, 8);
-    if (g->gold) {
-        icon(62, 20 + bob, GOLD, STAR);
-        icon(169, 28 - bob, GOLD, STAR);
-        icon(70, 42 - bob, LEMON, STAR);
+static void editor(const Game *g) {
+    header("editor", &g->s);
+    for (int f = 0; f < FILES; ++f) {
+        int x = 7 + f * 76;
+        int c = f == g->file ? GREEN : DIM;
+        x = text(x, 21, c, programs[f]);
+        text(x, 21, c, ".gl");
     }
-    box(0, 70, 240, 1, g->gold ? GOLD : MINT);
-    center(120, 77, MINT, names[id]);
-    center(120, 90, WHITE, echoes[id]);
-    panel(33, 103, 174, 17, PANEL);
-    icon(44, 107, g->gold ? GOLD : MINT, g->gold ? STAR : CHECK);
-    text(61, 108, WHITE, g->first ? "SAVE FOUND" : "REPLAY");
-    if (g->reward)
-        money(194, 108, GOLD, g->reward);
+    text(25, 35, DIM, "action");
+    text(98, 35, DIM, "condition");
+    text(186, 35, DIM, "limit");
+    const int cols[] = {25, 98, 186};
+    for (int j = 0; j < LINES; ++j) {
+        int y = 47 + j * 11;
+        Line line = g->s.file[g->file][j];
+        int sel = j == g->row;
+        if (sel) {
+            box(6, y - 2, 228, 11, TINT);
+            if (g->editing) set_field(&line, g->field, g->line_option);
+            int w = g->field == 2 ? 38 : 58;
+            box(cols[g->field] - 3, y - 2, w, 11, g->editing ? AMBER : GREEN);
+        }
+        int c = line.op ? TEXT : MUTED;
+        number(9, y, sel ? GREEN : DIM, j + 1);
+        text(cols[0], y, sel && g->field == 0 ? BLACK : c, operations[line.op]);
+        if (line.op || sel) {
+            text(cols[1], y,
+                 sel && g->field == 1 ? BLACK
+                 : line.guard         ? BLUE
+                                      : DIM,
+                 guards[line.guard]);
+            if (line.guard || (sel && g->field == 2))
+                percent(cols[2], y, sel && g->field == 2 ? BLACK : TEXT, line.limit);
+        }
+    }
+    if (g->editing)
+        footer("D-pad change   A set   B cancel");
     else
-        right(194, 108, MINT, "CLEAR");
-
-    const char *next = "LOOP RUNNING / EDIT IN CODE";
-    if (count_links(s) == COUNT && !s->complete)
-        next = "ALL 24 SAVES FOUND";
-    else if (g->first && zone_count(s, z) == 3 && z == s->level[TUNER] && z < DISTRICTS - 1)
-        next = "NEW TUNER AVAILABLE IN RIG";
-    else if (!s->proc[id].running)
-        next = running(s) == capacity(s) ? "FREE A THREAD TO RUN THIS LOOP" : "START THIS LOOP IN CODE";
-    center(120, 128, SOFT, next);
-    FOOTER({"A", "CONTINUE"});
+        footer("L/R file  A edit  B shell  Start run");
 }
 
-static void story(int ending) {
-    copy32(fb, CITY, 240 * 70);
-    mascot(3 + bob);
-    spark(61, 23, 5);
-    spark(184, 35, 10);
-    box(0, 70, 240, 1, MINT);
-    panel(6, 75, 228, 64, INK);
-    for (int j = 0; j < 6; ++j)
-        box(119 - j, 70 + j, 1 + j * 2, 1, INK);
-    face(14, 80);
-    text(33, 82, MINT, "BYTE");
-    for (int i = 0; i < 9; ++i) {
-        int h = (tick / 6 + i * 7) % 4;
-        box(199 + i * 3, 85 - h, 2, h * 2 + 1, AQUA);
+static void launch(const Game *g) {
+    const Save *s = &g->s;
+    const char *const items[] = {"file", "run on", "target", "threads"};
+    header("run", s);
+    int x = text(6, 23, GREEN, devices[g->host].name);
+    x = text(x, 23, GREEN, "> run ");
+    x = text(x, 23, TEXT, programs[g->file]);
+    x = text(x + 6, 23, TEXT, devices[g->target].name);
+    number(text(x, 23, DIM, " -t "), 23, TEXT, g->threads);
+    for (int j = 0; j < 4; ++j) {
+        int y = 43 + j * 15, sel = g->option == j;
+        if (sel) box(6, y - 3, 228, 13, TINT);
+        text(13, y, sel ? GREEN : DIM, items[j]);
+        if (sel) {
+            text(125, y, GREEN, "<");
+            text(218, y, GREEN, ">");
+        }
+        if (j == 0) text(146, y, PAPER, programs[g->file]);
+        if (j == 1) text(146, y, PAPER, devices[g->host].name);
+        if (j == 2) text(146, y, PAPER, devices[g->target].name);
+        if (j == 3) number(146, y, PAPER, g->threads);
     }
-    if (ending) {
-        text(15, 97, GOLD, "MIDNIGHT ARCADE IS BACK ONLINE!");
-        text(15, 110, WHITE, "LISTEN. THEY'RE PLAYING AGAIN.");
-        text(15, 123, WHITE, "THANKS, PLAYER ONE.");
-        FOOTER({"A", "BACK TO NET"});
-    } else {
-        text(15, 97, WHITE, "THE ARCADE WENT DARK AT MIDNIGHT.");
-        text(15, 110, WHITE, "HELP ME RESCUE 24 LOST SAVES.");
-        text(15, 123, SKY, "HACK A CONSOLE. LIGHT EVERY CHIP.");
-        FOOTER({"A", "CONNECT"});
-    }
+    int total = ram(s, g->host), busy = used(s, g->host), need = COST * g->threads;
+    x = number(text(7, 110, DIM, "RAM "), 110, TEXT, busy);
+    x = number(text(x, 110, DIM, " + "), 110, busy + need > total ? RED : GREEN, need);
+    x = number(text(x, 110, DIM, " / "), 110, TEXT, total);
+    text(x, 110, DIM, "k");
+    box(7, 125, 226, 4, RULE);
+    box(7, 125, 226 * busy / total, 4, DIM);
+    box(7 + 226 * busy / total, 125, 226 * min_int(need, total - busy) / total, 4,
+        busy + need > total ? RED : GREEN);
+    footer("Left/Right change   A run   B back");
 }
 
-static void menu(const Game *g) {
-    static const char *const entries[] = {"RESUME", "HOW TO PLAY", "AUDIO", "SAVE + TITLE", "NEW GAME"};
-    static const char *const audio[]   = {"ON", "SFX", "OFF"};
-    static const enum Icon symbols[]   = {PLAY, BOOK, MUSIC, DISK, RESET};
-    int n = 0, jobs = 0;
-    for (int j = 0; j < COUNT; ++j) {
-        n += starred(&g->s, j);
-        jobs += claimed(&g->s, j);
+static void processes(const Game *g) {
+    const Save *s = &g->s;
+    header("processes", s);
+    int n = jobs(s);
+    if (!n) {
+        text(6, 31, TEXT, "No scripts running.");
+        text(6, 50, DIM, "Root a console, then run farm.");
+        footer("A run   B shell");
+        return;
     }
-    face(7, 3);
-    text(26, 5, MINT, "PAUSED");
-    text(97, 5, SKY, "LAB");
-    pair(121, 5, SKY, jobs, COUNT);
-    icon(182, 4, GOLD, STAR);
-    pair(196, 5, GOLD, n, COUNT);
-    scenery(zone(&g->s));
-    headline(8, 28, zones[zone(&g->s)]);
-    pair(8, 41, MINT, count_links(&g->s), COUNT);
-    text(46, 41, SOFT, "LINKED");
+    int top = g->process >= 5 ? g->process - 4 : 0;
+    text(6, 22, DIM, "pid  host    file    target    RAM");
+    for (int k = top; k < n && k < top + 5; ++k) {
+        int y = 35 + 13 * (k - top), slot = job_slot(s, k);
+        const Job *j = &s->job[slot];
+        int sel = k == g->process, c = sel ? GREEN : TEXT;
+        if (sel) box(6, y - 2, 228, 12, TINT);
+        number(7, y, c, slot + 1);
+        text(36, y, c, devices[j->host].name);
+        text(84, y, c, programs[j->file]);
+        text(132, y, c, devices[j->target].name);
+        text(number(192, y, c, j->threads * COST), y, c, "k");
+    }
+    const Job *j = &s->job[job_slot(s, g->process)];
+    box(6, 99, 228, 1, RULE);
+    int x = number(text(6, 105, DIM, "line "), 105, TEXT, j->pc + 1);
+    text(x + 9, 105, TEXT, operations[j->operation]);
+    right_cash(233, 105, AMBER, j->earned);
+    progress(6, 117, 228, j->duration - j->left, j->duration);
+    unsigned income = 0;
+    for (int i = 0; i < 5; ++i)
+        income += s->income[i];
+    x = money(text(6, 129, DIM, "total +"), 129, GREEN, income / 5);
+    text(x, 129, DIM, "/s");
+    fraction(176, 129, DIM, n, SLOTS);
+    footer("A run   L stop   R edit   B shell");
+}
 
-    for (int j = 0; j < 5; ++j) {
-        int sel = g->menu == j, y = 64 + j * 15;
-        int c = sel ? BLACK : j == 4 ? ROSE : PALE;
-        if (sel)
-            selection(26, y, 188, 14);
+static void upgrades(const Game *g) {
+    const Save *s = &g->s;
+    header("upgrade", s);
+    text(6, 24, DIM, "hardware       rank        price");
+    for (int j = 0; j < PARTS; ++j) {
+        int y = 40 + j * 19, c = g->upgrade == j ? GREEN : TEXT;
+        if (g->upgrade == j) box(6, y - 4, 228, 15, TINT);
+        text(10, y, c, parts[j]);
+        number(105, y, c, s->part[j]);
+        int cost = price(s, j);
+        if (cost)
+            right_cash(230, y, cost <= (int)s->money ? AMBER : DIM, cost);
         else
-            panel(26, y, 188, 14, INK);
-        icon(36, y + 2, sel ? SEA : SOFT, symbols[j]);
-        text(54, y + 3, c, j == 3 && g->previous == PUZZLE ? "SUSPEND + NET" : entries[j]);
-        if (j == 2)
-            right(202, y + 3, sel ? BLACK : CYAN, audio[g->s.mute]);
-        else if (sel)
-            icon(195, y + 2, BLACK, NEXT);
+            right(230, y, DIM, "max");
     }
-    FOOTER({"A", "SELECT"}, {"B", "RESUME"});
+    box(6, 96, 228, 1, RULE);
+    int x;
+    if (g->upgrade == RAM) {
+        x = number(text(6, 106, TEXT, "Local capacity "), 106, GREEN, ram(s, HOME));
+        text(x, 106, TEXT, "k");
+        text(6, 120, DIM, "Double RAM on home.");
+    } else if (g->upgrade == CPU) {
+        percent(text(6, 106, TEXT, "Speed "), 106, GREEN, 96 + 4 * level(s) + 22 * s->part[CPU]);
+        text(6, 120, DIM, "+22 points for all hosts.");
+    } else {
+        percent(text(6, 106, TEXT, "Base cut "), 106, GREEN, 15 + 3 * s->part[YIELD]);
+        text(6, 120, DIM, "+3 points per thread.");
+    }
+    footer("Up/Dn choose   A buy   B shell");
 }
 
-static void guide(int page) {
-    // One goal and two short sections per page.
-    static const char *const pages[][7] = {
-        {"FIND THE LOST SAVES", "RESTORE ALL 24 CONSOLES TO BRING", "THE MIDNIGHT ARCADE BACK ONLINE.",
-         "ON NET, PICK A CONSOLE WITH UP/DOWN.", "LEFT/RIGHT CHANGES THE ZONE.",
-         "LINK THREE IN A ZONE. USE L OR R", "TO OPEN RIG AND BUY THE NEXT TUNER."},
-        {"HACK A CONSOLE", "CONNECT EVERY CHIP TO THE BOLT.", "LIVE WIRES TURN GREEN.",
-         "A TURNS RIGHT. B TURNS LEFT.", "BOLTED CHIPS CANNOT TURN.", "SOLVE AT OR UNDER PAR FOR +50%.",
-         "R FIXES A CHIP BUT COSTS THE STAR."},
-        {"PROGRAM A LOOP", "EACH LOOP NEEDS A FREE THREAD.", "PRESS A IN CODE TO STOP OR RUN IT.",
-         "UP/DOWN PICKS A LINE. LEFT/RIGHT", "CHANGES IT WHILE THE LOOP RUNS.",
-         "THE ARROW MARKS THE NEXT STEP.", "SELECT SWITCHES LINKED CONSOLES."},
-        {"DATA AND HEAT", "PULL SPENDS ONE DATA FOR CASH.", "RUSH SPENDS TWO FOR HIGHER PAY.",
-         "FILL ADDS DATA. VENT REMOVES HEAT.", "PATCH VENTS AT 4+ HEAT OR FILLS.",
-         "AT 10 HEAT YOU LOSE THREE BEATS.", "EACH CONSOLE BOOSTS ONE COMMAND."},
-        {"CONDITIONS", "IF HOT RUNS THE NEXT LINE ONLY", "WHEN HEAT IS FOUR OR HIGHER.",
-         "IF LOW DOES THE SAME FOR DATA", "BELOW TWO. BOTH TAKE NO TIME.",
-         "TRY   IF HOT / VENT / IF LOW", "THEN  FILL / PULL / BLANK"},
-        {"LAB BOUNTIES", "TEST 12 STEPS EVEN WHILE STOPPED.", "HIT THE GOAL TO CLAIM A BOUNTY.",
-         "EACH COLUMN SHOWS A STEP AND PAY.", "P PULL / R RUSH / V VENT / F FILL",
-         "AVOID 10 HEAT AND FAILED PULLS.", "PRESS A TO CLAIM OR EDIT."},
-        {"BUILD YOUR RIG", "THREADS LET MORE LOOPS RUN.", "CLOCK SPEEDS UP ALL YOUR LOOPS.",
-         "PAYLOAD BOOSTS PAY ON EVERY LINK.", "THE TUNER OPENS A NEW ZONE.",
-         "YOUR LOOPS RUN DURING HACKS.", "THE GAME SAVES WHEN YOU PAUSE."}};
-    face(7, 5);
-    text(27, 7, MINT, pages[page][0]);
-    pair(210, 7, SOFT, page + 1, GUIDE_PAGES);
-    for (int j = 0; j < GUIDE_PAGES; ++j)
-        box(6 + j * 33, 21, 30, 2, j == page ? MINT : EDGE);
-    for (int k = 0; k < 3; ++k) {
-        int y = 32 + 37 * k;
-        box(6, y, 2, 21, k == 0 ? AQUA : EDGE);
-        text(14, y, k == 0 ? WHITE : PALE, pages[page][1 + 2 * k]);
-        text(14, y + 13, k == 0 ? WHITE : PALE, pages[page][2 + 2 * k]);
-    }
-    FOOTER({"<>", "PAGE"}, {"B", "BACK"});
-}
-
-static void notice(enum Notice note) {
-    static const char *const messages[] = {"",
-                                           "UPGRADE TUNER TO REACH THIS ZONE",
-                                           "NEED MORE CASH / KEEP LOOPS RUNNING",
-                                           "LINK 3 IN THE CURRENT ZONE FIRST",
-                                           "STOP A LOOP OR BUY MORE THREADS",
-                                           "KEEP ONE ACTION IN THE LOOP"};
-    box(0, 143, 240, 17, WINE);
-    icon(6, 147, LEMON, WARNING);
-    text(21, 148, WHITE, messages[note]);
+static void help(const Game *g) {
+    static const char *const pages[PAGES][9] = {
+        {"First connection", "Choose gb or gbc on the map.", "A connects. Press A again for root.",
+         "Press A once more to hack.", "", "In the shell, up/down picks a command.",
+         "B returns to the network.", "Root hosts to open routes through",
+         "them. Level up by doing work."},
+        {"Shell", "scan      list neighboring hosts", "analyze   check cash, security, xp",
+         "connect   left/right sets a target", "root      claim a host at your level", "",
+         "A manual command can run alongside", "your scripts. Switch hosts freely.",
+         "The green dot marks your connection."},
+        {"Cash and security", "hack      take a cut of the balance",
+         "grow      restore the host balance", "weaken    reduce security", "",
+         "Higher security cuts your take.", "At 100%, hacks pay nothing.",
+         "Growth works even on an empty host.", "Try running farm for a steady yield."},
+        {"Programs", "R opens the editor. L/R switch files.", "Move to a field, A to edit, A to set.",
+         "Start opens the run command.", "", "Lines run in order, then loop.",
+         "False conditions skip a line.", "Cash is a percent of host capacity.",
+         "Edits go live at the next action."},
+        {"Processes", "Select lists all jobs. A adds one.", "Pick a file, host, target and threads.",
+         "Each thread takes 2k of host RAM.", "More threads do more work at once.", "",
+         "L stops a job. R edits its file.", "L in the shell opens upgrades.",
+         "The process list shows total pay/s."},
+        {"Session", "Saves are automatic. Start saves and", "pauses from the map or shell.",
+         "Time stops on this page and on exit.", "", "L toggles key sounds.",
+         "Select starts the reset prompt.", "", ""}};
+    header("help", &g->s);
+    text(6, 22, GREEN, pages[g->help][0]);
+    fraction(207, 22, DIM, g->help + 1, PAGES);
+    for (int j = 1; j <= 8; ++j)
+        text(6, 28 + j * 12, TEXT, pages[g->help][j]);
+    if (g->help == PAGES - 1) text(6, 128, AMBER, g->s.silent ? "Sound off" : "Sound on");
+    footer("Left/Right page   B resume");
 }
 
 uint8_t *render(const Game *g, unsigned ticks) {
     begin_frame(ticks);
-    if (g->screen != TITLE) clear32(fb, sizeof fb);
-    if (g->screen >= NET && g->screen <= RIG) header(g);
+    tick = ticks;
     switch (g->screen) {
-    case TITLE: title(g); break;
-    case NET: net(g); break;
-    case CODE:
-    case LAB: code(g); break;
-    case RIG: rig(g); break;
-    case PUZZLE: puzzle(g); break;
-    case INTRO:
-    case ENDING: story(g->screen == ENDING); break;
-    case RESULT: result(g); break;
-    case MENU: menu(g); break;
-    case GUIDE: guide(g->guide); break;
-    case ERASE:
-        icon(115, 39, ROSE, WARNING);
-        center(120, 60, WHITE, "ERASE THIS SAVE?");
-        center(120, 80, SOFT, "ALL LINKS AND CASH WILL BE LOST.");
-        FOOTER({"B", "CANCEL"}, {"SELECT", "ERASE"});
+    case MAP: map(g); break;
+    case TERM: shell(g); break;
+    case EDITOR: editor(g); break;
+    case LAUNCH: launch(g); break;
+    case PROCESSES: processes(g); break;
+    case UPGRADES: upgrades(g); break;
+    case HELP: help(g); break;
+    case CONFIRM:
+        header("reset", &g->s);
+        text(6, 57, RED, "Erase this network save?");
+        text(6, 76, DIM, "All files and money will be lost.");
+        footer("B cancel   A erase");
         break;
     }
-    if (g->timer) notice(g->notice);
+    if (g->timer) {
+        box(0, 145, 240, 15, BLACK);
+        center(120, 149, AMBER, messages[g->message]);
+    }
     return fb;
 }

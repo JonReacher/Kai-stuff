@@ -1,6 +1,6 @@
 # GunSystem: Phase 1.2 (combat sandbox)
 
-> **Game Boy Advance** · [Play Ghostlink](games/ghostlink/README.md) · [Download the ROM](games/ghostlink/release/Ghostlink.gba?raw=true) · A standalone console hacking game with circuit puzzles and programmable loops.
+> **Game Boy Advance** · [Play Ghostlink](games/ghostlink/README.md) · [Download the ROM](games/ghostlink/release/Ghostlink.gba?raw=true) · Run scripts and manage RAM across one network of GB, GBC, GBA, DS, DSi and 3DS handhelds.
 
 A Deadline-style combat framework for Roblox, built as a **reusable core** that several games can share, plus the games built on it: the **Test Range**, which exercises everything, and **Treadstone**, the first real game. Repository: `JonReacher/Kai-stuff`.
 

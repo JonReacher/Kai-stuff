@@ -7,7 +7,7 @@
 }
 :root {
   --ink: #172e42;
-  --cream: #fffef9;
+  --cream: #fff;
   --muted: #607283;
   --margin: 26px;
   --gap: 12px;
@@ -34,7 +34,7 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  background: #f7f3e6;
+  background: #f8f8f4;
   margin: 0;
 }
 body {
@@ -135,10 +135,7 @@ p {
   background: var(--cream);
   border: 1px solid #263e5017;
   border-radius: 21px;
-  box-shadow:
-    0 2px 2px #3a3c3410,
-    0 5px 0 -2px #182f4410,
-    0 7px 18px #1f38461c;
+  box-shadow: 0 3px 12px #172e420c;
 }
 header {
   position: absolute;
@@ -245,16 +242,10 @@ nav svg {
   width: 23px;
   height: 23px;
 }
-.compass,
 .zoom,
 #dock {
   position: absolute;
   bottom: var(--bottom);
-}
-.compass {
-  right: calc(var(--margin) + 4px);
-  opacity: 0.72;
-  pointer-events: none;
 }
 .zoom {
   left: max(var(--margin), env(safe-area-inset-left));
@@ -265,11 +256,6 @@ nav svg {
 .zoom button {
   width: 39px;
   height: 40px;
-}
-.zoom i {
-  height: 1.5px;
-  width: 26px;
-  margin: 2px 0;
 }
 #dock {
   left: 50%;
@@ -319,9 +305,9 @@ nav svg {
   color: var(--ink);
 }
 .route.empty {
-  background: none;
-  color: #657684;
-  border: 2px dashed #a4afb5;
+  background: #fff;
+  color: var(--color);
+  border: 2px solid var(--color);
   box-shadow: none;
 }
 .route.empty:hover {
@@ -580,9 +566,6 @@ dialog .row {
     height: 41px;
     font-size: 19px;
   }
-  .compass svg {
-    width: 51px;
-  }
 }
 @media (max-width: 740px), (max-height: 540px) {
   :root {
@@ -678,9 +661,6 @@ dialog .row {
     width: 35px;
     height: 35px;
   }
-  .compass {
-    display: none;
-  }
   #dock {
     gap: 9px;
   }
@@ -737,9 +717,7 @@ dialog .row {
   .bar > button {
     width: 32px;
   }
-  .zoom {
-    display: none;
-  }
+
   #tools {
     width: max-content;
     padding: 8px;
@@ -778,9 +756,7 @@ dialog .row {
   .bar {
     padding: 5px 10px;
   }
-  .zoom {
-    display: none;
-  }
+
   #tools {
     padding: 5px 9px;
   }
@@ -865,4 +841,49 @@ dialog .row {
   .bar:has(#lines button:nth-child(6)) > button {
     display: none;
   }
+}
+
+#scale {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  min-width: 40px;
+  text-align: center;
+  color: var(--muted);
+}
+#intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 9px 16px;
+  font-size: 15px;
+  font-weight: 650;
+  background: #ffffffeb;
+  border-radius: 24px;
+  pointer-events: none;
+}
+#intro [data-icon] { color: #ed473f }
+#dock:has(#tools:not([hidden]), #toast:not([hidden])) #intro { display:none }
+#toast { white-space:normal }
+#toast:hover { background:var(--ink) }
+@media (max-width: 600px) and (min-height: 541px) {
+  .zoom {
+    flex-direction: row-reverse;
+    bottom: calc(var(--bottom) + 74px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .zoom button { width: 42px; height: 39px }
+  #dock { gap: 62px }
+  #intro { font-size: 14px }
+  #inventory [data-act='bridges'] {display:none}
+  .bar:has(#lines button:nth-child(5)) { flex-wrap:nowrap }
+  .bar:has(#lines button:nth-child(6)) .route { width:30px; height:30px }
+  .bar:has(#lines button:nth-child(7)) #lines { gap: 3px }
+}
+@media (max-height: 540px) {
+  #intro { font-size: 12px; padding: 4px 10px }
+  .zoom { bottom: 50%; transform: translateY(50%) }
+  .zoom button { width:32px; height:32px }
 }

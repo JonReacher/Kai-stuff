@@ -1,10 +1,11 @@
 // Coordinates are in chart units. The camera turns the chart for portrait play.
 export const colors = ['#fa5045', '#2878ef', '#ffb51b', '#12af85', '#955ee3', '#ec689a', '#158fae'];
-export const types = ['home', 'office', 'tree', 'shop', 'school', 'anchor'];
-export const names = ['Homes', 'Offices', 'Park', 'Market', 'Campus', 'Harbor'];
+export const types = ['circle', 'square', 'hexagon', 'diamond', 'triangle', 'star'];
+export const names = ['Circle', 'Square', 'Hexagon', 'Diamond', 'Triangle', 'Star'];
 export const cities = [
   {
     name: 'Port Azure', description: 'A broad tidal channel with room to grow.',
+    start: [2, 8, 3, 1, 20, 9, 7, 17, 4],
     // Each bank is a piecewise linear function of y.
     river: [[-600,330,460],[10,354,491],[147,490,620],[208,490,620],[378,627,759],
       [543,627,759],[655,749,873],[719,784,1110],[719.5,784,1196],[850,814,1540],[1600,910,2800]],
@@ -26,6 +27,7 @@ export const cities = [
   },
   {
     name: 'Cedar Bend', description: 'A winding river through wooded hills.',
+    start: [1, 2, 3, 7, 16, 8, 6, 4, 9],
     river: [[-700,1290,1390],[10,1080,1190],[159,849,972],[331,849,972],[506,489,591],[698,489,591],[853,283,389],[1650,-200,-100]],
     stations: [
       [182,515,3],[375,322,0],[603,322,1],[799,518,2],[1030,518,0],[1218,330,4],
@@ -42,6 +44,7 @@ export const cities = [
   },
   {
     name: 'North Sound', description: 'Busy waterfronts and long crossings.',
+    start: [1, 2, 3, 7, 8, 4, 10, 16, 9],
     river: [[-700,50,300],[40,143,457],[96,201,471],[195,458,566],[385,458,566],[517,746,1005],[641,746,1005],[857,935,1069],[1600,1251,1392]],
     stations: [
       [160,391,4],[324,555,1],[555,555,0],[738,372,3],[950,372,2],[1144,195,1],

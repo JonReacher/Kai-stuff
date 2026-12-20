@@ -9,9 +9,9 @@ const copy = (a) => JSON.parse(JSON.stringify(a));
 const train = (edge, t, dir = 1) => ({ edge, t, dir, wait: 0, load: [] });
 const key = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);
 
-export function newGame(cityIndex = 0, relaxed = false, seed = Date.now(), blank = false) {
+export function newGame(cityIndex = 0, relaxed = false, seed = Date.now(), blank = true) {
   const city = cities[cityIndex];
-  const core = [1, 2, 3, 7, 8, 11];
+  const core = city.start;
   const order = blank
     ? [...core, ...city.stations.map((_, i) => i).filter((i) => !core.includes(i))]
     : city.stations.map((_, i) => i);
@@ -49,15 +49,16 @@ export function newGame(cityIndex = 0, relaxed = false, seed = Date.now(), blank
       line.stops = [];
       line.trains = [];
     }
-    state.open = core.length;
+    state.open = 3;
     state.fleet = 4;
-    state.nextStation = 32;
+    state.nextStation = 16;
   }
   const game = new Network(state);
   state.bridges = blank ? 4 : game.usedBridges() + 2;
   for (let i = 0; i < state.open; i++) {
     const n = nodes[i];
-    for (let j = 0; j < [2, 1, 2, 1, 0, 2, 1, 2, 1, 1, 0, 2, 1, 1][i]; j++) game.spawn(n);
+    if (blank) n.queue.push(nodes[(i + 1) % state.open].type);
+    else for (let j = 0; j < [2, 1, 2, 1, 0, 2, 1, 2, 1, 1, 0, 2, 1, 1][i]; j++) game.spawn(n);
   }
   return game;
 }
@@ -325,7 +326,7 @@ export class Network {
     if (s.time >= s.nextStation && s.open < s.nodes.length) {
       const n = s.nodes[s.open++];
       this.spawn(n);
-      s.nextStation += Math.max(27, 47 - this.day);
+      s.nextStation += s.blank && s.open < 10 ? 20 : Math.max(27, 47 - this.day);
     }
     if (s.time >= s.nextArrival) {
       this.spawn(s.nodes[Math.floor(this.random() * s.open)]);
@@ -333,7 +334,7 @@ export class Network {
         (0.7 + this.random() * 0.6) *
         (this.rush ? 0.68 : 1.1) *
         Math.max(0.42, 1.36 - 0.043 * this.day) *
-        (14 / s.open);
+        (14 / Math.max(7, s.open));
     }
     for (const n of this.stations) {
       if (n.queue.length > LIMIT && !s.relaxed) n.risk += dt;

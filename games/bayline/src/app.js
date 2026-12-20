@@ -9,7 +9,7 @@ const board = $('#board'),
   tools = $('#tools');
 const action = (a) => document.querySelector('[data-act="' + a + '"]');
 const view = new View();
-const storageKey = 'bayline-save-v1';
+const storageKey = 'bayline-draw-v2';
 let game,
   speed = 1,
   lastSpeed = 1,
@@ -23,7 +23,7 @@ let selected = null,
   dialogId = '',
   pendingCity = 0,
   relaxed = false,
-  blank = false;
+  blank = true;
 let drag = null,
   gesture = null,
   toastTimer,
@@ -73,7 +73,7 @@ for (const b of document.querySelectorAll('button[title]')) b.setAttribute('aria
 
 function save() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ s: game.s, muted, best: best() }));
+    localStorage.setItem(storageKey, JSON.stringify({ s: game.s, muted, detailed: view.detailed, best: best() }));
   } catch {
     /* The game also runs with storage disabled. */
   }
@@ -88,6 +88,7 @@ function restore() {
     if (data?.s?.routes && cities[data.s.cityIndex]) {
       record = data.best || 0;
       muted = data.muted;
+      view.detailed = !!data.detailed;
       speed = 0;
       return new Network(data.s);
     }
@@ -118,9 +119,10 @@ function chime(note = 0, long = false) {
   osc.start();
   osc.stop(t + duration);
 }
-function toast(text, seconds = 3.2) {
+function toast(text, seconds = 3.2, action = 'dismiss') {
   const el = $('#toast');
   clearTimeout(toastTimer);
+  el.dataset.act = action;
   el.textContent = text;
   el.hidden = !text;
   if (text) toastTimer = setTimeout(() => (el.hidden = true), seconds * 1000);
@@ -134,7 +136,11 @@ function updateTime() {
   $('#clock').classList.toggle('rush', game.rush);
   $('#score').textContent = count(game.s.passengers);
 }
+function awaitingLine() {
+  return game.s.time === 0 && game.available === game.s.fleet;
+}
 function status() {
+  $('#intro').hidden = !awaitingLine() || !tools.hidden;
   updateTime();
   action('pause').innerHTML = icon(speed ? 'pause' : 'play');
   action('pause').title = (speed ? 'Pause' : 'Play') + ' (Space)';
@@ -177,12 +183,9 @@ function stationKeys() {
 }
 function routes() {
   const el = $('#lines');
-  let empty = false;
   el.innerHTML = game.lines
     .map(({ stops }, i) => {
       const open = stops.length > 0;
-      if (!open && empty && selected !== i) return '';
-      if (!open) empty = true;
       const label = open ? 'Edit line ' + letter(i) : 'New line ' + letter(i);
       return (
         '<button data-act="route-' +
@@ -209,6 +212,10 @@ function routes() {
   status();
 }
 function setSpeed(next) {
+  if (next && awaitingLine()) {
+    toast('Connect two stations to start service');
+    return;
+  }
   speed = next;
   if (speed) lastSpeed = speed;
   status();
@@ -220,6 +227,7 @@ function makeGame(next) {
   pendingCity = game.s.cityIndex;
   relaxed = game.s.relaxed;
   blank = !!game.s.blank;
+  if (awaitingLine()) speed = 0;
   view.setGame(game);
   select();
   toast('');
@@ -278,12 +286,14 @@ function select(line = null, node = null, first = null) {
   tools.innerHTML = html + closeButton;
 }
 function edit(line, stops, trains, cars) {
+  const first = awaitingLine();
   const error = game.edit(line, stops, trains, cars);
   if (error) {
     chime(-9);
     toast(error);
     return false;
   }
+  if (first && !awaitingLine()) speed = lastSpeed = 1;
   chime([0, 4, 7, 11, 12, 14, 16][line], true);
   view.dirty = true;
   toast('');
@@ -331,7 +341,8 @@ function closestSegment(i, id) {
 }
 function tapStation(id) {
   chime(game.s.nodes[id].type + 2);
-  if (selected !== null) extend(selected, id);
+  if (awaitingLine() && selected === null) select(0, id, id);
+  else if (selected !== null) extend(selected, id);
   else if (focus === id) select();
   else select(null, id);
 }
@@ -343,7 +354,7 @@ function dragPlan(d) {
     const stops = game.lines[t.l].stops;
     return { l: t.l, from: stops.slice(t.i, t.i + 2), insert: t.i + 1 };
   }
-  let l = selected;
+  let l = d.track?.end ? d.track.l : selected;
   if (l === null)
     l =
       game.atStation[a].find((i) => {
@@ -363,11 +374,17 @@ function finishDrag(plan, to) {
     toast(plan.error);
     return;
   }
+  if (to === null) to = plan.via?.at(-1) ?? null;
   if (to === null || plan.from.includes(to)) return;
   const { l, from, insert, fresh, reverse, via = [] } = plan;
   const stops = game.lines[l].stops.slice();
   const path = via.at(-1) === to ? via : [...via, to];
-  if (fresh) stops.push(from[0], ...path);
+  const neighbor = insert === 0 ? stops[1] : stops.at(-2);
+  if (!fresh && !reverse && from.length === 1 && path.length === 1 && to === neighbor) {
+    // Pull a terminus back to the preceding stop to shorten the line.
+    if (insert === 0) stops.shift();
+    else stops.pop();
+  } else if (fresh) stops.push(from[0], ...path);
   else if (reverse) {
     if (to === stops[0]) stops.unshift(from[0]);
     else if (to === stops.at(-1)) stops.push(from[0]);
@@ -409,7 +426,7 @@ board.addEventListener('pointermove', (e) => {
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, p);
   if (gesture && pointers.size >= 2) {
     const now = pinch();
-    view.changeZoom((view.zoom * now.distance) / Math.max(1, gesture.distance), now);
+    view.changeZoom((view.zoom * now.distance) / Math.max(1, gesture.distance), gesture);
     view.panX += now.x - gesture.x;
     view.panY += now.y - gesture.y;
     view.camera();
@@ -419,7 +436,7 @@ board.addEventListener('pointermove', (e) => {
   const id = view.hit(p);
   view.hover = id;
   if (!drag) {
-    board.style.cursor = id !== null || view.trackHit(p) ? 'pointer' : view.zoom > 1 ? 'grab' : 'default';
+    board.style.cursor = id !== null || view.trackHit(p) ? 'pointer' : 'grab';
     return;
   }
   if (!drag.moved && distance(p, drag.p) < 6) return;
@@ -444,7 +461,9 @@ board.addEventListener('pointermove', (e) => {
       }
       view.preview = { ...plan, p, to: id };
     }
-  } else if (view.zoom > 1) {
+  } else {
+    view.follow = false;
+    view.transition = null;
     view.panX = drag.panX + p.x - drag.p.x;
     view.panY = drag.panY + p.y - drag.p.y;
     view.camera();
@@ -478,7 +497,8 @@ board.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    view.changeZoom(view.zoom * Math.exp(-e.deltaY * 0.0016), point(e));
+    const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? view.h : 1);
+    view.changeZoom(view.zoom * Math.exp(-pixels * 0.0016), point(e));
     stationKeys();
   },
   { passive: false },
@@ -531,16 +551,16 @@ function show(id) {
   if (kind === 'help') {
     title = 'How to play';
     body =
-      '<p>Each small symbol is a rider. Get them to a station with the same symbol. Riders change trains at shared stations.</p>' +
+      '<p>Drag between stations to start the clock. Each small shape is a rider. Get them to a station with the same symbol. Riders change trains at shared stations.</p>' +
       '<div class="legend">' +
       types.map((t, i) => '<span>' + icon(t, 17) + names[i] + '</span>').join('') +
       '</div>' +
-      '<h3>Build your network</h3><p>Drag through several stations to connect them. Start at a line end to extend it. Pull a track onto a station to insert a stop. Or select a color and tap stations. Use + to start a new route.</p>' +
+      '<h3>Build your network</h3><p>Drag through several stations to connect them. Start at a line end to extend it. Pull a track onto a station to insert a stop. Drag an end back one stop to shorten a line. Or select a color and tap stations. Use + to start a new route.</p>' +
       '<h3>Keep trains moving</h3><p>Tap a train in the toolbar to assign your fleet. Each train has six seats. A carriage adds four seats per train on its line. Water crossings use bridges.</p>' +
       '<p>Above eight waiting riders, a red ring fills in ' +
       GRACE +
       ' seconds. Clear the crowd before it closes. Earn new equipment every week.</p>' +
-      '<p>Pinch or scroll to zoom. Drag empty space to pan. Space pauses, F speeds up and Ctrl + Z undoes a change.</p>' +
+      '<p>Pinch, scroll or use + and − to zoom. Drag empty space to pan. Use the fit button or 0 to see the entire city. Space pauses, F speeds up and Ctrl + Z undoes a change.</p>' +
       submit('close', 'Got it');
   } else if (kind === 'menu') {
     title = 'Bayline';
@@ -554,6 +574,7 @@ function show(id) {
       '</p>' +
       option('stats', 'Service report', 'View ridership and network stats', 'people') +
       option('cities', 'New network', 'Choose a city and mode', 'pin') +
+      option('detail', view.detailed ? 'Show diagram' : 'Show illustrated map', '', 'line') +
       option('help', 'How to play', '', 'help') +
       option('sound', 'Sound ' + (muted ? 'off' : 'on'), '', muted ? 'mute' : 'volume') +
       (document.fullscreenEnabled ? option('full', 'Toggle fullscreen', '', 'fullscreen') : '') +
@@ -565,8 +586,8 @@ function show(id) {
       '<p>Starting a network replaces your current game.</p>' +
       cities.map((c, i) => option('pick-' + i, c.name, c.description, 'pin', i === pendingCity)).join('') +
       '<h3>Starting network</h3><div class="choice">' +
-      ['Ready to run', 'Empty map']
-        .map((m, i) => button('blank-' + i, m, null, +blank === i ? 'chosen' : ''))
+      ['Build from scratch', 'Demo network']
+        .map((m, i) => button('blank-' + (1 - i), m, null, +blank === 1 - i ? 'chosen' : ''))
         .join('') +
       '</div>' +
       '<h3>Game mode</h3><div class="choice">' +
@@ -697,6 +718,9 @@ function act(id) {
     i = Number(n),
     l = game.lines[i];
   switch (kind) {
+    case 'dismiss':
+      toast('');
+      break;
     case 'close':
       if (modal.open) dismiss();
       else select();
@@ -775,6 +799,7 @@ function act(id) {
     }
     case 'undo':
       game.undo();
+      if (awaitingLine()) speed = 0;
       select();
       chime(-2);
       save();
@@ -784,6 +809,12 @@ function act(id) {
       break;
     case 'fast':
       setSpeed(speed === 2 ? 1 : 2);
+      break;
+    case 'detail':
+      view.detailed = !view.detailed;
+      view.terrain = true;
+      dismiss();
+      save();
       break;
     case 'sound':
       muted = !muted;
@@ -798,7 +829,10 @@ function act(id) {
     case 'in':
     case 'out':
     case 'fit':
-      view.changeZoom(kind === 'fit' ? 1 : view.zoom * (kind === 'in' ? 1.3 : 1 / 1.3));
+      if (kind === 'fit') {
+        view.fitCity();
+        toast('');
+      } else view.changeZoom(view.zoom * (kind === 'in' ? 1.3 : 1 / 1.3));
       stationKeys();
       break;
     case 'full':
@@ -810,7 +844,7 @@ function act(id) {
     case 'cities':
       pendingCity = game.s.cityIndex;
       relaxed = game.s.relaxed;
-      blank = !!game.s.blank;
+      blank = true;
       show(id);
       break;
     case 'pick':
@@ -835,10 +869,6 @@ function act(id) {
           ? newGame(game.s.cityIndex, game.s.relaxed, Date.now(), game.s.blank)
           : newGame(pendingCity, relaxed, Date.now(), blank),
       );
-      if (game.s.blank) {
-        setSpeed(0);
-        toast('Drag through stations to build, then press play', 5);
-      }
       save();
       break;
     case 'reward':
@@ -895,10 +925,11 @@ document.addEventListener('keydown', (e) => {
   }
 });
 function frame(now) {
+  if (!drag && view.animateCamera(now)) stationKeys();
   let delta = Math.min(0.2, (now - previous) / 1000);
   previous = now;
   const s = game.s;
-  if (speed && !document.hidden && !modal.open && !drag?.moved) {
+  if (speed && !document.hidden && !modal.open && !drag?.moved && !gesture) {
     accumulator += Math.max(0, delta) * speed;
     const open = s.open,
       served = s.passengers;
@@ -908,8 +939,12 @@ function frame(now) {
     }
     if (s.passengers > served) chime([0, 4, 7, 9, 12][s.passengers % 5]);
     if (s.open !== open) {
+      if (view.follow) view.frameNetwork();
       stationKeys();
-      toast('New station · Drag a line to it or tap to connect', 4);
+      const p = view.node(s.open - 1);
+      const outside = !view.follow && (p.x < 22 || p.y < 65 || p.x > view.w - 22 || p.y > view.h - 85);
+      if (outside) toast('New station off screen · Tap to fit the city', 5, 'fit');
+      else toast('New station · ' + names[s.nodes[s.open - 1].type], 3);
       chime(9, true);
     }
     if (s.choice || s.loss !== null) {
@@ -942,7 +977,7 @@ function frame(now) {
     view.lastTime = s.time;
     view.lastHover = view.hover;
     view.hadPreview = !!view.preview;
-    view.draw(now);
+    view.draw();
   }
   requestAnimationFrame(frame);
 }

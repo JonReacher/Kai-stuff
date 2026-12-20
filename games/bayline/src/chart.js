@@ -429,3 +429,33 @@ export function drawChart(c, city, portrait, scale) {
       label(c, x, y, text, Math.min(17, Math.max(13, 11 / scale)), '#8e9788', portrait ? -Math.PI / 2 : 0);
   }
 }
+
+// A quiet diagram layer shares the exact banks used by the bridge simulation.
+export function drawDiagram(c, city, portrait, scale) {
+  const r = city.river;
+  const extent = 20000;
+  const banksAt = (side) =>
+    [[-extent, ...banks(city, -extent)], ...r, [extent, ...banks(city, extent)]]
+      .map((p) => [p[side], p[0]]);
+  const water = [...banksAt(1), ...banksAt(2).reverse()];
+  poly(c, water, '#bce3f5');
+  c.save();
+  c.clip();
+  c.lineJoin = 'round';
+  stroke(c, '#d3eef9', 14 / scale);
+  for (const [x, y, a] of city.boats) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(a);
+    const k = Math.min(1, 1 / scale);
+    c.scale(k, k);
+    poly(c, [[-9,6], [8,6], [5,10], [-5,10]], '#70b0cf');
+    poly(c, [[-7,4], [0,-12], [0,4]], '#ffffff');
+    poly(c, [[2,4], [2,-6], [8,4]], '#ffffff');
+    c.restore();
+  }
+  c.restore();
+  if (scale < 0.55) return;
+  for (const [x, y, name] of city.labels)
+    label(c, x, y, name, 11 / scale, '#a6b2b7', portrait ? -Math.PI / 2 : 0);
+}

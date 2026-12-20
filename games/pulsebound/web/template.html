@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0c18">
+<title>Pulsebound · Kai Arcade</title>
+<style>
+:root{color-scheme:dark;--lime:#b2ff47;--ink:#0a0a13;--muted:#bbb7d3;--panel:#1b192c}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#090911;color:#f5f3ff;font-family:Arial,Helvetica,sans-serif}
+body{min-height:100svh;display:flex;flex-direction:column;isolation:isolate}
+button,a,input{font:inherit;-webkit-tap-highlight-color:transparent}
+button,a{display:inline-flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;background:none;color:inherit;border:none;border-radius:8px;text-decoration:none;font-size:15px;font-weight:600;transition:background .15s,color .15s,transform .15s}
+button:hover{color:var(--lime)}
+button:active,a:active{transform:translateY(1px)}
+:focus-visible{outline:2px solid var(--lime);outline-offset:4px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+#space{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,#362261 0%,#191332 48%,#0c0b18 80%,#090912 100%);z-index:-1}
+header{height:76px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,4.4vw,78px);background:#0d0d18f5;border-bottom:1px solid #252334}
+.brand{display:flex;align-items:center;gap:13px;white-space:nowrap}
+.brand svg{width:41px;height:35px;stroke:none;fill:var(--lime);shape-rendering:crispEdges}
+.brand span{font-family:'Arial Black',Arial,Helvetica,sans-serif;font-weight:1000;letter-spacing:-.25px;font-size:22px;transform:skew(-8deg) scaleX(1.06);transform-origin:left;-webkit-text-stroke:.6px}
+.brand b{color:var(--lime)}
+nav{display:flex;gap:26px;align-items:center}
+nav a{height:41px;background:var(--lime);color:#10160b;padding:0 18px;box-shadow:inset 0 1px #e4ffae,inset 0 -2px #78c929}
+nav a:hover,.primary:hover{background:#caff7f;color:#10160b}
+nav a svg{stroke-width:2.2;width:18px}
+#help{height:40px;color:#dedcec}
+#help:hover{color:var(--lime)}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:30px 0}
+.stage{width:min(960px,calc(100% - 64px),max(570px,calc((100svh - 252px)*1.5 + 28px)))}
+.machine{position:relative;width:100%;border-radius:19px;padding:13px 13px 0;border:1px solid #514b72;background:linear-gradient(145deg,#332e50,#1d1c32 29%,#19182a 85%);box-shadow:0 24px 64px -20px #03030be6,0 4px 0 #12111f,0 0 0 4px #08071099,inset 0 1px #736790}
+#display{width:100%;border-radius:6px;overflow:hidden;background:#09091b;box-shadow:0 0 0 3px #0b0a16,0 1px 1px 3px #4b4366;isolation:isolate;position:relative}
+#game{display:block;width:100%;height:auto;aspect-ratio:3/2;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;user-select:none;-webkit-user-select:none;outline:0}
+#display:after{content:'';pointer-events:none;position:absolute;inset:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(100% / 160 - 1px),#03051b13 calc(100% / 160 - 1px),#03051b13 calc(100% / 160))}
+.bar,.controls,.hints,.hint,.status{display:flex;align-items:center}
+.bar{height:55px;justify-content:space-between;padding:1px 4px 0 9px}
+.status{gap:10px;font:700 12px/1 'Courier New',monospace;letter-spacing:1.55px;color:#d1cce6}
+.led{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px #acff46b0}
+.controls{gap:7px}
+.controls button,dialog .close{padding:8px;color:#d6d3ea}
+.controls button:hover,.close:hover{color:white;background:#ffffff13}
+.controls svg{width:21px;height:21px;stroke-width:2}
+.divider{width:1px;height:18px;background:#46425e;margin:0 5px}
+.grille{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:5px}
+.grille i{height:16px;width:4px;background:#0d0c19;border-radius:6px;box-shadow:0 1px #413b56;transform:skew(-18deg)}
+.hints{justify-content:center;gap:clamp(18px,2.5vw,40px);margin-top:25px;font-size:14px;font-weight:500;color:var(--muted)}
+.hint{gap:9px}
+.hint span{display:flex;gap:3px}
+kbd{background:linear-gradient(#28253c,#1e1c30);border:1px solid #454159;border-bottom:2px solid #55516a;box-shadow:0 2px 2px #080713;border-radius:5px;height:26px;min-width:26px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;font:600 12px/1 'Courier New',monospace;color:#ebe8ff}
+.touch{display:none}
+dialog{width:min(460px,92vw);border:1px solid #554c7c;border-radius:18px;color:#f6f5ff;background:#19172c;padding:28px;box-shadow:0 10px 70px #000c}
+dialog::backdrop{background:#04040bd9;backdrop-filter:blur(5px)}
+dialog h2{font-size:24px;margin:0 0 13px}
+dialog .close{position:absolute;right:18px;top:18px}
+dialog p{line-height:1.52;color:#d2cfe5;font-size:15px;margin:0 0 18px}
+dialog strong{color:var(--lime)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:12px 14px;font-size:14px;align-items:center;border-block:1px solid #393550;padding:19px 0;margin:0 0 18px}
+dt{font-weight:bold;color:#f7f5ff}
+dd{margin:0;color:#d2cfe5}
+.primary{background:var(--lime);color:var(--ink);height:42px;width:100%}
+.machine:fullscreen,.machine.expanded{background:#080810;display:flex;gap:0;flex-direction:column;align-items:center;justify-content:center;padding:0;border:none;box-shadow:none;border-radius:0}
+.machine.expanded{position:fixed;inset:0;z-index:5}
+:is(.machine:fullscreen,.expanded) :is(#display,.bar){width:min(100vw,calc((100dvh - 55px)*1.5));border-radius:0}
+@media(max-height:700px) and (min-width:761px){
+  header{height:62px}main{padding:18px 0}.stage{width:min(90vw,max(520px,calc((100svh - 201px)*1.5 + 28px)))}.hints{margin-top:18px}
+}
+@media(max-width:760px){
+  header{height:64px;padding:0 16px}.brand{gap:8px}.brand svg{width:32px}.brand span{font-size:16px}
+  #help{gap:0}#help span{display:none}#help svg{height:23px;width:23px}
+  nav{gap:10px}nav a{height:36px;padding:0 11px;font-size:13px;gap:6px}
+  .stage{width:calc(100% - 24px)}.machine{padding:8px 8px 0;border-radius:13px}
+  .bar{height:48px;padding:0 0 0 6px}.grille{display:none}
+  .hints{flex-wrap:wrap;font-size:13px;gap:12px 18px}.hint{gap:6px}kbd{min-width:22px;padding:0 5px}
+}
+@media(pointer:coarse),(max-width:540px){
+  .hints{display:none}.touch{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:22px;color:#cbc6e0;font-size:14px}
+  #burst{padding:12px 18px;background:var(--lime);color:var(--ink);touch-action:none}
+  :is(.machine:fullscreen,.expanded) .touch{display:none}
+}
+@media(max-width:380px){.brand span{font-size:14px}.brand svg{width:25px}nav{gap:4px}nav a{padding:0 8px}header{padding:0 10px}}
+</style>
+</head>
+<body>
+<canvas id="space" aria-hidden="true"></canvas>
+<header>
+  <div class="brand" aria-label="Kai Arcade">
+    <svg viewBox="0 0 13 11" aria-hidden="true"><path fill-rule="evenodd" d="M2 0h1v1H2zM10 0h1v1h-1zM3 1h1v1H3zm6 0h1v1H9zM3 2h7v1h1v1h1v1h1v4h-2V7h-1v2H3V7H2v2H0V5h1V4h1V3h1zM3 5v1h2V5zm5 0v1h2V5zM2 9h2v1H2zm7 0h2v1H9zm-8 1h2v1H1zm9 0h2v1h-2z"/></svg>
+    <span>KAI <b>ARCADE</b></span>
+  </div>
+  <nav>
+    <button id="help" aria-label="How to play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1.3 1-1.5 1.2-1.5 2.2M12 16.6h.01"/></svg><span>How to play</span></button>
+    <a download="Pulsebound.gba" href="data:application/octet-stream;base64,__ROM__"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download GBA</a>
+  </nav>
+</header>
+<main>
+ <div class="stage">
+  <section class="machine" aria-label="Pulsebound game player">
+   <div id="display">
+    <canvas id="game" width="240" height="160" aria-label="Pulsebound. Press Enter to start or click Start Run." tabindex="0">Enable Canvas and WebAssembly to play Pulsebound.</canvas>
+   </div>
+   <div class="bar">
+    <div class="status"><i class="led"></i>WEB PLAYER</div>
+    <div class="grille" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="controls">
+     <button id="pause" hidden aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button>
+     <button id="sound" aria-label="Mute sound" title="Mute sound (M)"><svg viewBox="0 0 24 24"><path d="m3 9 4 0 5-4v14l-5-4H3z"/><path id="waves" d="M16 8q3 4 0 8m3-11q5 7 0 14"/></svg></button>
+     <span class="divider"></span>
+     <button id="full" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+    </div>
+   </div>
+  </section>
+  <div class="hints">
+    <div class="hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>Move</div>
+    <div class="hint"><kbd>Space</kbd>Burst</div>
+    <div class="hint"><kbd>Enter</kbd>Select</div>
+    <div class="hint"><kbd>Esc</kbd>Pause</div>
+  </div>
+  <div class="touch"><span id="tip">Tap a menu option to begin</span><button id="burst" hidden>Burst</button></div>
+ </div>
+</main>
+<dialog aria-labelledby="helpTitle">
+ <button class="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+ <h2 id="helpTitle">How to play</h2>
+ <p>Guide the ring over nodes. It fires automatically. Hit the quota, then <strong>break the core</strong> before time runs out. Clear all five sectors to seal the rift.</p>
+ <dl>
+  <dt>Aim</dt><dd>Mouse, drag, WASD or arrow keys</dd>
+  <dt>Burst</dt><dd>Space, click or tap Burst when charged</dd>
+  <dt>Choose / buy</dt><dd>Enter or tap an option</dd>
+  <dt>Pause / back</dt><dd>Esc or P</dd>
+  <dt>Mute</dt><dd>M</dd>
+ </dl>
+ <p>Gold caches give extra bits. Clocks add two seconds. Dodge red mines and warning circles or clear them with a burst. Spend bits on upgrades between attempts. Press Shift to launch from the shop.</p>
+ <button class="primary">Got it</button>
+</dialog>
+<script>
+'use strict';
+const find = selector => document.querySelector(selector);
+const game = find('#game'), machine = find('.machine'), help = find('dialog');
+const screenContext = game.getContext('2d',{alpha:false});
+const picture = screenContext.createImageData(240,160);
+const rgba = new Uint32Array(picture.data.buffer);
+const binary = Uint8Array.from(atob('__WASM__'),c=>c.charCodeAt(0));
+const api = new WebAssembly.Instance(new WebAssembly.Module(binary)).exports;
+const ram = api.memory.buffer;
+const pixels = new Uint8Array(ram,api.buffer(),240*160);
+const save = new Uint8Array(ram,api.storage(),32);
+const palette = Uint32Array.from(new Uint16Array(ram,api.colors(),256), rgb=>{
+    const scale = c=>Math.round((c&31)*255/31);
+    return 0xff000000 | scale(rgb) | (scale(rgb>>5)<<8) | (scale(rgb>>10)<<16);
+});
+const key = 'kai.pulsebound.v1';
+try{
+    const data=JSON.parse(localStorage.getItem(key));
+    if(Array.isArray(data)&&data.length===save.length)save.set(data);
+}catch{}
+api.boot();
+
+function stars(){
+    const sky=find('#space'),s=sky.getContext('2d');
+    sky.width=innerWidth;sky.height=innerHeight;
+    let seed=313;
+    const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+    for(let i=0;i<sky.width*sky.height/2300;i++){
+        const x=Math.floor(rand()*sky.width),y=Math.floor(rand()*sky.height);
+        s.fillStyle=rand()<.75?'#938ad5':'#e3dbff';
+        s.globalAlpha=.17+rand()*.54;
+        const width=rand()<.76?1:2;
+        s.fillRect(x,y,width,width);
+        if(rand()<.045){
+            s.globalAlpha*=.5;
+            s.fillRect(x-2,y,5,1);s.fillRect(x,y-2,1,5);
+        }
+    }
+}
+stars();
+window.addEventListener('resize',stars);
+
+let audio;
+function unlock(){
+    if(!window.AudioContext)return;
+    if(!audio)audio=new AudioContext();
+    if(audio.state==='suspended')audio.resume();
+}
+function note(n,music){
+    if(!n || !audio || api.silent() || audio.state!=='running')return;
+    const time=audio.currentTime,osc=audio.createOscillator(),gain=audio.createGain();
+    osc.type=music?'triangle':'square';
+    osc.frequency.value=130.8128*2**((n-1)/12);
+    const duration=music?.22:n<10?.26:.11;
+    gain.gain.setValueAtTime(.0001,time);
+    gain.gain.linearRampToValueAtTime(music?.048:.038,time+.005);
+    gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
+    osc.connect(gain).connect(audio.destination);
+    osc.start();osc.stop(time+duration);
+}
+const TITLE=0,PLAY=1,PAUSE=2,SHOP=3,REPORT=4,GUIDE=5;
+const A=1,B=2,SELECT=4,START=8,MUTE=256;
+const arrows={ArrowLeft:32,KeyA:32,ArrowRight:16,KeyD:16,ArrowUp:64,KeyW:64,ArrowDown:128,KeyS:128};
+let x=120,y=80,action=0,commands=0,lastState=-1,muted=-1;
+const down=new Set();
+function label(button,value){
+    button.title=value;
+    button.setAttribute('aria-label',value);
+}
+function paint(){
+    for(let i=0;i<rgba.length;i++)rgba[i]=palette[pixels[i]];
+    screenContext.putImageData(picture,0,0);
+    const state=api.state(),isPlaying=state===PLAY;
+    if(lastState!==state){
+        lastState=state;
+        find('#pause').hidden=!(isPlaying||state===PAUSE);
+        find('#pause path').setAttribute('d',isPlaying?'M8 5v14M16 5v14':'M7 5v14l11-7z');
+        label(find('#pause'),isPlaying?'Pause (Esc)':'Resume (Esc)');
+        find('#burst').hidden=!isPlaying;
+        find('#tip').textContent=isPlaying?'Drag to aim · Tap with two fingers to burst':state===TITLE?'Tap a menu option to begin':'Tap to select';
+        game.style.cursor=isPlaying?'none':'default';
+    }
+    if(muted!==api.silent()){
+        muted=api.silent();
+        find('#waves').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q3 4 0 8m3-11q5 7 0 14');
+        label(find('#sound'),muted?'Enable sound (M)':'Mute sound (M)');
+    }
+}
+function step(){
+    let keys=commands;
+    for(const code of down)keys|=arrows[code]||B;
+    const events=api.tick(keys,x,y,action);
+    commands=action=0;
+    if(events&256)try{localStorage.setItem(key,JSON.stringify([...save]))}catch{}
+    note(events&255,false);
+    note(events>>9,true);
+}
+function pause(){
+    down.clear();commands=action=0;
+    if(api.state()===PLAY){
+        commands=START;step();paint();
+    }
+}
+window.addEventListener('blur',pause);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+find('#pause').onclick=()=>{unlock();commands|=START;game.focus({preventScroll:true})};
+find('#sound').onclick=()=>{unlock();commands|=MUTE;game.focus({preventScroll:true})};
+find('#burst').onpointerdown=event=>{event.preventDefault();unlock();commands|=A};
+find('#help').onclick=()=>{pause();help.showModal()};
+find('.close').onclick=find('.primary').onclick=()=>help.close();
+help.onclose=()=>game.focus({preventScroll:true});
+help.onclick=e=>{if(e.target===help && (e.clientX<help.getBoundingClientRect().left || e.clientX>help.getBoundingClientRect().right))help.close()};
+
+async function fullscreen(){
+    game.focus({preventScroll:true});
+    if(document.fullscreenElement)return document.exitFullscreen();
+    if(!machine.classList.contains('expanded')&&machine.requestFullscreen){
+        try{await machine.requestFullscreen();return}catch{}
+    }
+    machine.classList.toggle('expanded');
+    label(find('#full'),machine.classList.contains('expanded')?'Exit fullscreen (F)':'Fullscreen (F)');
+}
+document.addEventListener('fullscreenchange',()=>label(find('#full'),document.fullscreenElement?'Exit fullscreen (F)':'Fullscreen (F)'));
+find('#full').onclick=fullscreen;
+
+window.addEventListener('keydown',e=>{
+    if(help.open||e.ctrlKey||e.metaKey||e.altKey)return;
+    if((e.code==='Enter'||e.code==='Space')&&e.target.closest('button,a'))return;
+    const state=api.state();
+    const keymap={
+        Enter:state===PLAY?START:A,
+        Space:A,KeyZ:A,KeyX:B,KeyM:MUTE,
+        Escape:state===PLAY?START:B, KeyP:state===PLAY||state===PAUSE?START:B,
+        KeyH:SELECT,KeyF:-1,ShiftLeft:state===SHOP?START:B,ShiftRight:state===SHOP?START:B
+    };
+    const bit=arrows[e.code]||keymap[e.code];
+    if(!bit)return;
+    e.preventDefault();
+    if(e.repeat)return;
+    unlock();
+    if(e.code==='Escape'&&machine.classList.contains('expanded')){fullscreen();return}
+    if(bit===-1){fullscreen();return}
+    if(bit===B&&state===PLAY || arrows[e.code])down.add(e.code);
+    commands|=bit;
+});
+window.addEventListener('keyup',e=>down.delete(e.code));
+function point(e){
+    const r=game.getBoundingClientRect();
+    x=Math.max(0,Math.min(239,Math.floor((e.clientX-r.left)*240/r.width)));
+    y=Math.max(0,Math.min(159,Math.floor((e.clientY-r.top)*160/r.height)));
+    action|=1;
+}
+game.onpointermove=e=>{
+    if(!e.isPrimary)return;
+    if(e.pointerType==='touch'&&api.state()!==PLAY)return;
+    point(e);
+    if(api.state()!==PLAY){
+        const s=api.state();
+        const active=s===GUIDE || s===SHOP && (y>135 || y>=25&&y<110) ||
+            s===TITLE && ((x>70&&x<170&&y>95&&y<139)||(x<82&&y>142)) ||
+            s===REPORT && x>61&&x<180&&y>81&&y<146 ||
+            s===PAUSE && x>65&&x<175&&y>55&&y<122;
+        game.style.cursor=active?'pointer':'default';
+    }
+};
+game.onpointerdown=e=>{
+    if(e.button!==0)return;
+    e.preventDefault();
+    unlock();
+    game.focus({preventScroll:true});
+    if(!e.isPrimary){if(api.state()===PLAY)commands|=A;return}
+    game.setPointerCapture(e.pointerId);
+    point(e);
+    if(api.state()!==PLAY)action|=2;
+    else if(e.pointerType==='mouse')commands|=A;
+};
+let prev=performance.now(),debt=0;
+function animate(now){
+    debt+=Math.min(120,now-prev);
+    prev=now;
+    if(help.open||document.hidden)debt=0;
+    if(debt>=1000/30){
+        while(debt>=1000/30){step();debt-=1000/30}
+        paint();
+    }
+    requestAnimationFrame(animate);
+}
+paint();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

@@ -25,6 +25,8 @@ It includes:
 - Real mesh gun models from an imported model pack (the Glock so far), with a working slide and a magazine that drops out on reloads.
 - Bandages (K) and loot in the buildings: ammo, bandages, bottles, rocks, molotovs, grenades.
 
+**Also in this repository** — [Pulsebound](games/pulsebound/README.md) is a standalone arcade game for Game Boy Advance and web browsers. The [ROM](games/pulsebound/Pulsebound.gba) and [offline web edition](games/pulsebound/Pulsebound.html) are ready to download.
+
 ## Loading updates without a new place every time (Rojo)
 
 This folder is a **Rojo project**. Rojo syncs the scripts from this folder into an open Studio session live. Each update then means replacing the files, and Studio picks them up within a second.

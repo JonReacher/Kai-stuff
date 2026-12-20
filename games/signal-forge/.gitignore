@@ -1,0 +1,8 @@
+/build/
+*.sav
+*.ss[0-9]
+*.srm
+*.elf
+__pycache__/
+
+.venv/

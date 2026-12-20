@@ -8,7 +8,9 @@ A Deadline-style combat framework for Roblox, built as a **reusable core** that 
 - **A new game** = a new `games/<name>/` folder (its `GameConfig.lua` and a server folder whose Script calls `Combat.Start()`), plus a project file mapping `core/` and that folder. Levels are built in Studio and tagged (`Door`, `LootSpot`, `GuardSpawn`, `EnemyArea`, `ObjectiveSpot`, `ExfilZone`).
 - Plays with **keyboard + mouse or an Xbox controller** (see Controls).
 
-It includes:
+There is also a separate Game Boy Advance game in [games/signal-forge](games/signal-forge/README.md). **Signal Forge** lets you build an AI company in Port Ember. [Download the ROM](games/signal-forge/SignalForge.gba?raw=1) to play it in a GBA emulator.
+
+The Roblox framework includes:
 
 - Projectile guns: bullet drop, drag, wall penetration and scope sway with hold-breath.
 - Organ, artery and bone injuries.

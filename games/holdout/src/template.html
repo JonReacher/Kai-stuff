@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>HOLDOUT — Home Defense</title>
+<style>/* styles */</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="home">
+ <div id="cover"></div><div class="shade"></div>
+ <div class="topbar">
+  <button class="icon" id="audio" title="Mute sound" aria-label="Mute sound"></button>
+  <button class="icon" data-icon="settings" data-page="settings" title="Settings" aria-label="Settings"></button>
+  <button class="icon" id="full" data-icon="full" title="Fullscreen" aria-label="Fullscreen"></button>
+ </div>
+ <main>
+  <div class="kicker"><i class="slashes"></i>Home Defense</div>
+  <h1>HOLDOUT</h1>
+  <nav>
+   <button class="navbtn primary" data-mode="Defense"><span data-icon="shield"></span>Play Defense<span class="arrow" data-icon="go"></span></button>
+   <button class="navbtn" data-mode="Sandbox"><span data-icon="box"></span>Sandbox<span class="arrow" data-icon="go"></span></button>
+   <button class="navbtn" data-page="armory"><span data-icon="gun"></span>Armory<span class="arrow" data-icon="go"></span></button>
+  </nav>
+ </main>
+ <footer>
+  <button class="quiet" data-icon="keyboard" data-page="controls">Controls</button>
+  <div class="location"><span data-icon="pin"></span>Cedar Ridge <i></i>19:42</div>
+ </footer>
+</div>
+<div id="hud" hidden>
+ <div id="injured"></div><div id="direction"></div>
+ <div id="scope"></div>
+ <div id="aim"><span></span><span></span><span></span><span></span></div>
+ <div id="dot"></div><div id="hit"></div>
+ <div id="names"></div>
+ <div class="hudtop">
+  <canvas id="radar" width="184" height="184"></canvas>
+  <div><div id="mission"></div><div id="status"></div><div id="fps"></div></div>
+ </div>
+ <div id="feed"></div>
+ <div id="notice"></div>
+ <div id="action"></div>
+ <div id="condition">
+  <div class="row"><b data-icon="cross"></b><strong id="hp"></strong><small id="armor"></small></div>
+  <div class="track"><div id="hpbar"></div></div>
+  <div class="track thin"><div id="stamina"></div></div>
+  <div id="blood"></div>
+ </div>
+ <div id="shortcuts"></div>
+ <div id="ammo">
+  <div id="gunname"></div>
+  <div class="row"><strong id="mag"></strong><span id="spare"></span><span id="selector"></span></div>
+  <div id="caliber"></div>
+ </div>
+</div>
+<div id="overlay" hidden><section id="panel"></section></div>
+<div id="message" role="status"></div>
+<noscript>Enable JavaScript in your browser to play Holdout.</noscript>
+<script>/* script */</script>
+<!-- licenses -->
+</body></html>

@@ -1,5 +1,7 @@
 # GunSystem: Phase 1.2 (combat sandbox)
 
+> **Game Boy Advance** · [Play Ghostlink](games/ghostlink/README.md) · [Download the ROM](games/ghostlink/release/Ghostlink.gba?raw=true) · A standalone console hacking game with circuit puzzles and programmable loops.
+
 A Deadline-style combat framework for Roblox, built as a **reusable core** that several games can share, plus the games built on it: the **Test Range**, which exercises everything, and **Treadstone**, the first real game. Repository: `JonReacher/Kai-stuff`.
 
 - **`core/`**: the framework (guns, damage, AI, stealth, loot, extraction, input, controller support). It never mentions a map. See **`core/README.md`** for the API: `Combat.Start`, GameConfig, Hooks events, map tags and input actions.
@@ -8,7 +10,9 @@ A Deadline-style combat framework for Roblox, built as a **reusable core** that 
 - **A new game** = a new `games/<name>/` folder (its `GameConfig.lua` and a server folder whose Script calls `Combat.Start()`), plus a project file mapping `core/` and that folder. Levels are built in Studio and tagged (`Door`, `LootSpot`, `GuardSpawn`, `EnemyArea`, `ObjectiveSpot`, `ExfilZone`).
 - Plays with **keyboard + mouse or an Xbox controller** (see Controls).
 
-It includes:
+There is also a separate Game Boy Advance game in [games/signal-forge](games/signal-forge/README.md). **Signal Forge** lets you build an AI company in Port Ember. [Download the ROM](games/signal-forge/SignalForge.gba?raw=1) to play it in a GBA emulator.
+
+The Roblox framework includes:
 
 - Projectile guns: bullet drop, drag, wall penetration and scope sway with hold-breath.
 - Organ, artery and bone injuries.
@@ -24,6 +28,8 @@ It includes:
 - A Deadline-style loadout: pick your primary, secondary, melee and throwables and fit attachments (sights, muzzle devices, grips). Nothing is free.
 - Real mesh gun models from an imported model pack (the Glock so far), with a working slide and a magazine that drops out on reloads.
 - Bandages (K) and loot in the buildings: ammo, bandages, bottles, rocks, molotovs, grenades.
+
+**Also in this repository** — [Pulsebound](games/pulsebound/README.md) is a standalone arcade game for Game Boy Advance and web browsers. The [ROM](games/pulsebound/Pulsebound.gba) and [offline web edition](games/pulsebound/Pulsebound.html) are ready to download.
 
 ## Loading updates without a new place every time (Rojo)
 

@@ -1,29 +1,24 @@
 // Hand-drawn on a small grid so the stepped corners stay sharp at any scale.
 const glyphs = {
-  N: 'M0 46V0H13V4H16V10H19V16H22V22H24V0H37V46H24V42H21V36H18V30H15V24H13V46Z',
-  I: 'M0 0H22V9H18V37H22V46H0V37H4V9H0Z',
-  G: 'M7 0H33V3H37V7H40V15H26V10H14V36H26V28H20V19H40V39H37V43H33V46H7V43H3V39H0V7H3V3H7Z',
-  H: 'M0 0H14V17H25V0H39V46H25V28H14V46H0Z',
-  T: 'M0 0H40V11H27V46H13V11H0Z',
-  S: 'M7 0H33V3H37V7H40V14H26V10H14V17H33V20H37V24H40V39H37V43H33V46H7V43H3V39H0V32H14V36H26V29H7V26H3V22H0V7H3V3H7Z',
-  F: 'M0 0H37V11H14V19H33V29H14V46H0Z',
+  '1': 'M0 12H5V8H10V4H14V0H28V61H32V76H0V61H10V24H0Z',
+  '0': 'M9 0H36V4H41V9H45V67H41V72H36V76H9V72H4V67H0V9H4V4H9ZM17 15V61H28V15Z',
+  '-': 'M0 31H23V45H0Z',
+  '3': 'M0 0H35V4H40V9H44V30H40V35H35V41H40V46H44V67H40V72H35V76H0V60H26V46H6V30H26V16H0Z',
 }
 
 export function drawLogo() {
-  const words = [
-    ['NIGHT', [0, 42, 69, 114, 158], 'ice', '#4856a3'],
-    ['SHIFT', [0, 45, 89, 116, 158], 'fire', '#790d37'],
-  ]
-  for (const [row, [word, offsets, fill, edge]] of words.entries()) {
-    const id = 'row' + row
-    const paths = Array.from(word, (c, i) =>
-      `<path transform="translate(${offsets[i]} 0)" d="${glyphs[c]}"/>`).join('')
-    document.querySelector('#letters').insertAdjacentHTML('beforeend', `
-      <g transform="translate(0 ${row * 51})">
-        <defs><g id="${id}">${paths}</g></defs>
-        <use href="#${id}" y="3" stroke="#070924" stroke-width="7"/>
+  const letters = document.querySelector('#letters')
+  const title = letters.closest('svg').getAttribute('aria-label')
+  const offsets = [0, 38, 89, 118, 168]
+  for (const [i, digit] of Array.from(title).entries()) {
+    const id = 'digit-' + i
+    const [fill, edge] = i < 3 ? ['ice', '#4856a3'] : ['fire', '#790d37']
+    letters.insertAdjacentHTML('beforeend', `
+      <g transform="translate(${offsets[i]} 0)">
+        <defs><path id="${id}" d="${glyphs[digit]}" fill-rule="evenodd"/></defs>
+        <use href="#${id}" y="4" stroke="#070924" stroke-width="7"/>
         <use href="#${id}" stroke="#070924" stroke-width="6"/>
-        <use href="#${id}" y="3" fill="${edge}"/>
+        <use href="#${id}" y="4" fill="${edge}"/>
         <use href="#${id}" fill="url(#${fill})"/>
       </g>`)
   }

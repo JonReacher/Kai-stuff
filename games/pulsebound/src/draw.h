@@ -49,14 +49,25 @@ static void circle(int u,int v,int r,int c,int dashed) {
         else { x--; e+=2*(y-x)+1; }
     }
 }
-static void bevel(int x,int y,int w,int h,int c) {
-    rect(x+2,y,w-4,h,c);
-    rect(x,y+2,w,h-4,c);
-    rect(x+1,y+1,w-2,1,c);
-    rect(x+1,y+h-2,w-2,1,c);
+static void outline(int x,int y,int w,int h,int c) {
+    rect(x,y,w,1,c);
+    rect(x,y+h-1,w,1,c);
+    rect(x,y,1,h,c);
+    rect(x+w-1,y,1,h,c);
 }
-static void star(int x,int y,int c) {
-    rect(x-1,y,3,1,c); rect(x,y-2,1,5,c); dot(x,y,WHITE);
+static void diamond(int x,int y,int r,int c) {
+    for(int i=0;i<=r;i++) {
+        int width=1+(r-i)*2;
+        rect(x-r+i,y-i,width,1,c);
+        if(i) rect(x-r+i,y+i,width,1,c);
+    }
+}
+// Four square corner marks around a sight or a selected menu cell.
+static void brackets(int x,int y,int w,int h,int size,int c) {
+    for(int i=0;i<=1;i++) for(int j=0;j<=1;j++) {
+        rect(x+i*(w-size),y+j*(h-1),size,1,c);
+        rect(x+i*(w-1),y+j*(h-size),1,size,c);
+    }
 }
 // Five columns per glyph, low bit at the top of the character.
 static const u8 glyph[59][5]={

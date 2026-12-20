@@ -6,7 +6,7 @@ typedef unsigned int u32;
 
 enum { A=1, B=2, SELECT=4, START=8, RIGHT=16, LEFT=32, UP=64, DOWN=128, R=256, L=512 };
 enum { TITLE, PLAY, PAUSE, SHOP, REPORT, GUIDE };
-enum { GREEN, ARMOR, SPLIT, CACHE, CLOCK, MINE, CORE, TYPES };
+enum { BASIC, ARMOR, SPLIT, CACHE, CLOCK, MINE, CORE, TYPES };
 enum { FORCE, RANGE, SPEED, LINK, TIME, BURST, PERKS };
 enum { MOVE=1, BUY, DENIED, LAUNCH, HIT, CRACK, LOOT, SHOCK, HURT, WIN, LOSS, READY };
 enum { CAP=32, DUST=52, RAYS=10, LAST=4, TICKS=30, CHARGE=14 };
@@ -149,7 +149,7 @@ static void replenish(void) {
     }
     if(count>=16+sector*2) return;
     int t=randomN(100);
-    int kind=GREEN;
+    int kind=BASIC;
     if(t<5 && !clocks && ticks>90) kind=CLOCK;
     else if(t<12) kind=CACHE;
     else if(t<21 && mines<sector+1 && ticks>70) kind=MINE;
@@ -168,7 +168,7 @@ static void launch(void) {
     for(int i=0;i<DUST;i++) dust[i].life=0;
     for(int i=0;i<RAYS;i++) rays[i].life=0;
     for(int i=0;i<10;i++) labels[i].life=0;
-    spawn(GREEN,118,81);
+    spawn(BASIC,118,81);
     spawn(CACHE,96,62);
     for(int i=0;i<12+sector*2;i++) replenish();
     hint=0;
@@ -183,7 +183,7 @@ static void damage(Node *n,int amount) {
         return;
     }
     int kind=n->kind;
-    const int colors[]={LIME,LILAC,CYAN,GOLD,ICE,RED,WHITE};
+    const int colors[]={CORAL,PEACH,CYAN,GOLD,ICE,RED,WHITE};
     particles(x,y,colors[kind],kind==CORE?26:8);
     if(kind==MINE) return;
     kills++;
@@ -198,8 +198,8 @@ static void damage(Node *n,int amount) {
     cue(kind==CACHE||kind==CLOCK?LOOT:CRACK);
     if(kind==CORE) cleared=1;
     if(kind==SPLIT) {
-        spawn(GREEN,clamp(x-9,10,229),y);
-        spawn(GREEN,clamp(x+9,10,229),y);
+        spawn(BASIC,clamp(x-9,10,229),y);
+        spawn(BASIC,clamp(x+9,10,229),y);
     }
 }
 static void fire(int shock) {
@@ -252,7 +252,7 @@ static void finish(void) {
 }
 static void penalty(int x,int y) {
     stun=28; timer-=2*TICKS;
-    particles(x,y,ROSE,12);
+    particles(x,y,CORAL,12);
     pop(x,y,MINE,-2);
     chain=streak=0;
     cue(HURT);

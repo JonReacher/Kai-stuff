@@ -11,7 +11,7 @@ An original arcade game for Game Boy Advance and modern browsers. Break drifting
 
 ## First run
 
-Move the ring over a group of green nodes. Your sight fires at regular intervals, hitting everything in reach. Keep breaking nodes to build a score multiplier. The count at the top left shows how many you need to reveal the core. Destroy its red eye before the timer hits zero.
+Move the ring over a group of red squares. Your sight fires at regular intervals, hitting everything in reach. Keep breaking nodes to build a score multiplier. The count at the top left shows how many you need to reveal the core. Destroy its red eye before the timer hits zero.
 
 After 14 kills, fire a burst to hit the whole field. It also clears mines and cancels an incoming strike. From the second sector onward, watch for a red warning circle. Get the **center** of your sight outside it before it detonates.
 
@@ -28,7 +28,7 @@ After 14 kills, fire a burst to hit the whole field. It also clears mines and ca
 | Sound | R | M or the speaker button |
 | Fullscreen | — | F or the fullscreen button |
 
-Purple armor takes extra hits. Blue diamonds split into two green nodes. Gold caches pay six bits, clocks add two seconds, and touching a red mine costs two seconds. The field guide lists the shapes and rewards.
+Red squares with an extra outline have armor and take more hits. Cyan diamonds split into two smaller squares. Gold caches pay six bits, clocks add two seconds, and touching a red X costs two seconds. The field guide lists the shapes and rewards.
 
 The shop sells power, radius, faster pulses, chain lightning, extra time and stronger bursts. If you run out of time, you keep your bits and can retry the same sector. Quitting to the title mid-sector forfeits that attempt's earnings. Clear the fifth core to begin another run with your gear. Difficulty increases for the first three clears.
 
@@ -36,7 +36,7 @@ The game saves your unlocked sector, upgrades, bits, best sector score, complete
 
 ## Rebuild
 
-This game runs independently of the Roblox projects in Kai-stuff. Use GNU Make, Zig 0.14.1, Python 3.10+ and Pillow. With Zig on your path, run the following from the repository root.
+This game runs independently of the Roblox projects in Kai-stuff. Use GNU Make, Zig 0.14.1 and Python 3.10+. With Zig on your path, run the following from the repository root.
 
 ```sh
 cd games/pulsebound

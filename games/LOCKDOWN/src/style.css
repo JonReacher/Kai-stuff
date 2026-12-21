@@ -92,3 +92,6 @@ article .primary{margin-top:24px;height:55px;font-size:21px}
 #threshold{display:grid;place-items:center;font:600 15px Mono;letter-spacing:.08em;text-transform:uppercase}
 
 #fps{position:absolute;right:3vw;top:calc(4vh + 44px);font:500 10px Mono;color:#fffd;letter-spacing:.5px}
+
+#view,#view canvas{cursor:none;outline:none}
+#capture{position:absolute;top:55%;left:50%;transform:translateX(-50%);font:600 17px Barlow;color:#fff;background:#090b0fdf;padding:.48em .85em;white-space:nowrap}

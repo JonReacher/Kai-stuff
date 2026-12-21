@@ -192,7 +192,11 @@ export function mall(scene,renderer){
   box(x,H+.075,z,w,.14,d,steel)
   let length=Math.max(w,d),n=Math.ceil(length/2)
   for(let i=0;i<=n;i++)box(x+(along?length*(i/n-.5):0),H+.56,z+(along?0:length*(i/n-.5)),.055,1.12,.055,steel)
-  space.add(x,H+.57,z,w,1.14,d,'rail')
+  // The transparent panel still blocks walking. Keep the steel handrail
+  // and sill solid for line of sight and shots.
+  space.add(x,H+.57,z,w,1.07,d,'glass')
+  space.add(x,H+1.12,z,w+.044,.085,d+.044,'rail')
+  space.add(x,H+.075,z,w,.14,d,'rail')
  }
  const storeColors=[0x342b28,0x182533,0x80543f,0x202224,0x134944,0x4a643b,0xa43320,0x99623f,0x294150,0x202631,0x89514a,0x203727]
  function shop(s,z,y,k){

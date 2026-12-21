@@ -51,9 +51,31 @@ export class Routes{
    this.spawns[+(n.y===H)].push(n)
   }
  }
- escape(actor,index){
-  const start=this.near(actor),exit=this.exits[index],tree=this.trees[index]
-  if(!start||tree[start.i]<0)return []
+ // Compare the existing exit trees. Penalize routes that cut back toward
+ // the suspect, including the first few metres after leaving shelter.
+ escape(actor,index,threat){
+  const start=this.near(actor)
+  if(!start)return []
+  if(threat){
+   let best=Infinity,choice=index
+   const current=Math.hypot(start.x-threat.x,start.z-threat.z,start.y-threat.y)
+   for(let k=0;k<this.trees.length;k++){
+    const tree=this.trees[k]
+    if(tree[start.i]<0)continue
+    let risk=0,i=start.i
+    for(let n=1;n<=38&&i!==this.exits[k].i;n++){
+     i=tree[i]
+     const q=this.nodes[i],d=Math.hypot(q.x-threat.x,q.z-threat.z,q.y-threat.y)
+     risk+=Math.max(0,Math.min(current,12)-d)*.75+Math.max(0,6-d)
+     if(n===6&&current<10)risk+=Math.max(0,current+2.2-d)*8
+    }
+    const score=risk+(k===index?0:8)+Math.abs(this.exits[k].z-start.z)*.025
+    if(score<best){best=score;choice=k}
+   }
+   index=choice
+  }
+  const tree=this.trees[index],exit=this.exits[index]
+  if(tree[start.i]<0)return []
   const path=[start]
   for(let i=start.i;i!==exit.i;){
    i=tree[i];path.push(this.nodes[i])
@@ -114,9 +136,10 @@ export class Routes{
   for(let j=1;j<size;j+=subject?1:4){
    const c=this.nodes[this.queue[j]],d=dist(c,a)
    if(c.ramp||Math.abs(c.y-a.y)>1||d<2.15||d>(subject?13:10)||dist(c,threat)<3)continue
+   if(!subject&&dist(c,threat)<Math.min(8,dist(a,threat)+2))continue
    const cost=d+Math.max(0,dist(a,threat)-dist(c,threat))*.8+Math.random()
    if(cost>=score||crowd.some(p=>p!==a&&p.goal&&Math.abs(p.goal.y-c.y)<1&&dist(p.goal,c)<1.15))continue
-   if(this.space.clear(threat,c,1.32,.79))continue
+   if(this.space.clear(threat,c,1.32,subject?.79:1.11))continue
    best=c;score=cost
   }
   return best?this.trace(n,best):null
@@ -150,7 +173,8 @@ export class Routes{
    }
   }
   const goal=Math.atan2(dx,dz)
-  a.yaw+=clamp(wrap(goal-a.yaw),-dt*8,dt*8)
+  const turn=dt*(a.role==='subject'?4.8:8)
+  a.yaw+=clamp(wrap(goal-a.yaw),-turn,turn)
   a.speed+=(pace-a.speed)*(1-Math.exp(-8*dt))
   let length=Math.min(a.speed*dt,d)
   const x=a.x,z=a.z

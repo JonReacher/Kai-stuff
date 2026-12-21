@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {H,dist,wrap,clamp,lerp,zone} from './space.js'
 import {crowd} from './crowd.js'
+import {profiles,reaction,face,nextShot} from './encounter.js'
 import {Person} from './actors.js'
 import {V,library,geo} from './assets.js'
 import {Routes} from './routes.js'
@@ -114,7 +115,7 @@ export class Session{
   const id=pick(ids.filter(k=>k!==this.previous?.id)),gun=this.nextGun
   this.previous={x:start.x,z:start.z,id,gun}
   const e=this.enemy=place(id,start,'subject',gun)
-  Object.assign(e,{hp:2,cool:2.6,rounds:4,see:0,timer:0,danger:this.timer+26,rest:0,route:'',coverCooldown:0,exposed:0,alarmed:false})
+  Object.assign(e,{hp:2,cool:0,rounds:profiles[gun].capacity,burst:0,reloadTime:0,ambientWait:rand(.45,.95),target:null,see:0,timer:0,danger:this.timer+26,rest:0,route:'',coverCooldown:0,exposed:0,alarmed:false})
   this.roam()
   e.animate(.02,true)
   const pool=ids.filter(k=>k!==id)
@@ -123,16 +124,20 @@ export class Session{
    const n=i<entry.length?this.routes.near({x:entry[i][0],z:entry[i][1],y:0}):
     this.routes.random(+upper,v=>Math.abs(v.x)<15.35&&this.actors.every(a=>floor(a)!==+upper||dist(a,v)>1.7))
    const a=place(pool[i%pool.length],n,'civilian')
-   a.pace=rand(2.71,4.39);a.react=i<3?0:rand(.12,2.3);a.foot=rand(.18,.6)
+   a.pace=rand(2.71,4.39);a.react=i<3?0:rand(.12,1.25);a.foot=rand(.18,.6)
+   a.scan=rand(0,.19);a.panic=0;a.reroute=0
+   const exposed=this.unsafe(a)
+   if(exposed){a.react=0;a.panic=2.5}
    a.evade=n.z>e.z?1:-1
    if(Math.abs(n.z-e.z)<6||Math.abs(n.z)>38)a.evade=Math.sign(n.z)||1
    // Some civilians use gallery exits. The rest descend and continue to street level.
    a.exitLevel=upper&&Math.abs(n.z)>32?1:0
-   if(i===3||i===2||i%5===2){
-    a.state='hide';a.yaw=to(a,e);a.goal=n
+   if(exposed)this.evacuate(a)
+   else if((i===3||i===2||i%5===2)&&!this.space.clear(e,a,1.39,1.1)){
+    a.state='hide';a.yaw=to(a,e);a.goal=n;a.hold=rand(2.5,6)
    }else if(i%3===1&&i>5){
     const path=this.routes.cover(a,e,this.actors)
-    if(path){this.routes.assign(a,path);a.state='sheltering';a.hold=rand(3,9)}
+    if(path){this.routes.assign(a,path);a.state='sheltering';a.hold=rand(1.8,4.5)}
     else this.evacuate(a)
    }else this.evacuate(a)
    if(a.path?.length>1)a.yaw=to(a,a.path[1])
@@ -144,10 +149,19 @@ export class Session{
   if(!this.world.cpu)this.crowd=crowd(this.actors,this.scene,this.camera)
   this.shadows()
  }
+ unsafe(a){
+  const e=this.enemy
+  if(!e||e.state==='down'||e.state==='safe')return false
+  const r=Math.hypot(a.x-e.x,a.z-e.z,a.y-e.y)
+  if(r<5)return true
+  if(r>38)return false
+  return this.space.clear(e,a,1.39-e.low*.53,a.height*(.81-a.low*.21))
+ }
  evacuate(a){
   let exit=a.exitLevel*2+ +(a.evade>0)
   a.state='flee';a.hold=0
-  this.routes.assign(a,this.routes.escape(a,exit))
+  this.routes.assign(a,this.routes.escape(a,exit,this.enemy))
+  a.reroute=.65
  }
  roam(){
   const a=this.enemy
@@ -233,7 +247,7 @@ export class Session{
   this.sound.shot()
   if(this.lot)return
   const ray=this.raycaster;ray.set(o,d)
-  let length=this.space.ray(o.x,o.y,o.z,d.x,d.y,d.z),hit,part
+  let length=this.space.ray(o.x,o.y,o.z,d.x,d.y,d.z,160,true),hit,part
   for(const a of this.actors){
    if(!a.root.visible||a.state==='down')continue
    if(ray.ray.distanceSqToPoint(V(a.x,a.y+a.height*.5,a.z))>1.8)continue
@@ -248,7 +262,7 @@ export class Session{
     this.radio('Control','Cease fire. A civilian was hit.',2);return
    }
    p.hits++;this.hit=.22;this.firedAtHead=isHeadHit(hit,part)
-   hit.hp=this.firedAtHead?0:hit.hp-1;hit.cool+=.47
+   hit.hp=this.firedAtHead?0:hit.hp-1;hit.cool=Math.max(hit.cool,.15)
    if(!hit.hp){this.resolve(false,d);return}
   }else if(length<130){
    const batch=this.impacts
@@ -287,17 +301,32 @@ export class Session{
   const p=this.p
   for(const a of this.actors){
    if(!a.root.visible||a.role!=='civilian'||a.state==='down')continue
-   if(a.state==='hide'){
-    if(a.hold>0){
-     a.hold-=dt
-     if(a.hold<=0)this.evacuate(a)
+   a.scan-=dt;a.panic-=dt;a.reroute-=dt
+   if(a.scan<=0){
+    // Stagger sight checks across the crowd. A gunman approaching a
+    // hiding place or an escape corridor invalidates the old plan.
+    a.scan=rand(.12,.26)
+    const e=this.enemy
+    const distance=Math.hypot(a.x-e.x,a.z-e.z,a.y-e.y)
+    if((a.state!=='flee'||distance<16)&&this.unsafe(a)){
+     a.react=0;a.panic=2.4
+     const next=a.path?.[Math.min(a.cursor+10,a.path.length-1)]
+     const closing=next&&Math.hypot(next.x-e.x,next.z-e.z,next.y-e.y)<distance-.7
+     if(a.state!=='flee'||a.reroute<=0&&(closing||distance<4))this.evacuate(a)
     }
-    continue
+   }
+   if(a.state==='hide'){
+    a.hold-=dt
+    if(a.hold>0)continue
+    this.evacuate(a);a.react=0
    }
    a.react-=dt
    if(a.react>0)continue
-   if(this.routes.follow(a,dt,a.pace,this.actors)){
-    if(a.state==='sheltering'){a.state='hide';a.speed=0;continue}
+   const speed=a.panic>0?Math.max(a.pace,4.45):a.pace
+   if(this.routes.follow(a,dt,speed,this.actors)){
+    if(a.state==='sheltering'&&!this.unsafe(a)&&!this.space.clear(this.enemy,a,1.39,1.1)){
+     a.state='hide';a.speed=0;continue
+    }
     if(Math.abs(a.z)>56&&Math.abs(a.x)<4){a.root.visible=false;a.root.removeFromParent();a.model.skeleton.dispose();a.path=null;this.evacuated++;continue}
     this.evacuate(a);continue
    }
@@ -316,60 +345,89 @@ export class Session{
   this.routes.assign(a,path);a.route='cover';a.timer=6;a.state='moving'
   return true
  }
+ // Pick from visible, living actors only when a new contact is needed.
+ nearbyCivilian(a){
+  let closest=null,range=20
+  for(const c of this.actors){
+   if(c.role!=='civilian'||!c.root.visible||c.state==='down')continue
+   const r=Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z)
+   if(r<range&&this.space.clear(a,c,1.39,c.low>.5?.81:1.3)){closest=c;range=r}
+  }
+  return closest
+ }
  hostile(dt){
-  const a=this.enemy,p=this.p,view=this.camera.position,r=Math.hypot(dist(view,a),a.y-view.y),bearing=to(a,view)
-  a.cool-=dt;a.alert-=dt;a.timer-=dt;a.rest-=dt;a.coverCooldown-=dt
+  const a=this.enemy,p=this.p,view=this.camera.position
+  const r=Math.hypot(dist(view,a),a.y-view.y),bearing=to(a,view)
+  a.late=a.cool>0?Math.max(0,dt-a.cool):0
+  a.cool=Math.max(0,a.cool-dt);a.reloadTime=Math.max(0,a.reloadTime-dt)
+  a.ambientWait-=dt;a.alert-=dt;a.timer-=dt;a.rest-=dt;a.coverCooldown-=dt
   a.flashTime=Math.max(0,a.flashTime-dt)
-  const visible=this.space.clear(a,view,1.39-a.low*.53,0)&&r<38
+  const visible=r<38&&this.space.clear(a,view,1.39-a.low*.53,0)
   if(visible&&(Math.abs(wrap(a.yaw-bearing))<1.47||r<9||a.alert>0||p.run>.6&&r<20||this.command>0))a.alert=4
   const engaged=a.alert>0&&visible
-  a.see=engaged?a.see+dt:Math.max(0,a.see-2*dt)
   a.exposed=engaged?a.exposed+dt:Math.max(0,a.exposed-dt)
-  a.aimAngle=engaged?Math.atan2(a.y+1.39-view.y,dist(a,view)):0
+  let target=engaged?view:null
+  // Only a real reload carries over from background gunfire into contact
+  // with the officer. Recheck visibility during every burst.
+  if(!engaged&&a.route!=='cover'&&a.state!=='cover'&&!this.command&&a.ambientWait<=0){
+   const c=a.target
+   if(c&&c!==view&&c.root.visible&&c.state!=='down'&&dist(a,c)<21&&this.space.clear(a,c,1.39,c.low>.5?.81:1.3))target=c
+   else target=this.nearbyCivilian(a)
+   if(!target)a.ambientWait=.32
+  }
+  if(a.target!==target){
+   if(engaged)a.cool=Math.min(a.cool,Math.max(0,reaction-dt))
+   // A new sighting interrupts a long dash to cover. Complete the
+   // existing route after one trigger cycle or when sight is lost.
+   a.interruptRun=engaged&&a.route==='cover'&&a.reloadTime===0
+   a.target=target;a.see=0;a.burst=0;a.late=0
+  }
+  a.see=target?a.see+dt:0
+  a.aimAngle=target?Math.atan2(a.y+1.39-target.y-(engaged?0:target.low>.5?.81:1.3),dist(a,target)):0
   if(a.state==='cover'){
-   a.yaw+=clamp(wrap(bearing-a.yaw),-dt*5,dt*5)
-   if(a.timer>0&&!this.command)return
+   if(!engaged&&a.timer>0&&!this.command){face(a,bearing,dt);return}
    a.state='stand';a.route='';a.timer=.58
   }
-  if(a.route!=='cover'&&a.coverCooldown<=0&&this.command<=0&&(a.alarmed||a.exposed>2.3))this.seekCover(a)
-  if(a.route==='cover'&&!this.command){
+  if(a.route!=='cover'&&a.coverCooldown<=0&&!this.command&&!a.burst&&
+    (a.alarmed&&(!engaged||a.see>.87)||a.exposed>2.3))this.seekCover(a)
+  if(a.route==='cover'&&!this.command&&!a.interruptRun){
    if(a.timer<=0||this.routes.follow(a,dt,3.96)){
-    a.state='cover';a.route='';a.speed=0;a.timer=rand(.75,1.66);a.see=0
+    a.state='cover';a.route='';a.speed=0;a.timer=rand(.65,1.25);a.see=0
    }
    return
   }
-  if(engaged||this.command>0){
-   a.yaw+=clamp(wrap(bearing-a.yaw),-dt*5,dt*5)
-   a.speed=0;a.state='stand'
-  }else if(a.rest<=0){
-   if(a.timer<=0||!a.path)this.roam()
-   if(this.routes.follow(a,dt,3.34)){a.timer=0;a.rest=.6}
-  }else a.speed=0
-  if(a.cool>0||engaged&&a.see<.95||this.command>=.25)return
+  if(!target&&!this.command){
+   if(a.rest<=0){
+    if(a.timer<=0||!a.path)this.roam()
+    if(this.routes.follow(a,dt,3.34)){a.timer=0;a.rest=.6}
+   }else a.speed=0
+   return
+  }
+  a.speed=0;a.state='stand'
+  const aligned=face(a,engaged||!target?bearing:to(a,target),dt)
+  if(!target||!aligned||a.see+1e-7<reaction||a.cool>1e-7||a.reloadTime>0||this.command>0)return
+  const shot=nextShot(a)
+  if(!a.burst)a.interruptRun=false
   const direction=wrap(Math.atan2(a.x-p.x,p.z-a.z)+p.yaw)
-  this.sound.shot(r,Math.sin(direction));a.flashTime=.11
+  this.sound.shot(r,Math.sin(direction));a.flashTime=.062
   this.heard={x:a.x,y:a.y,z:a.z,time:this.timer}
   this.eject(a)
   if(!engaged){
-   a.cool=rand(3.4,6.7)
-   const victim=this.actors.filter(c=>c.role==='civilian'&&c.root.visible&&c.state!=='down'&&dist(a,c)<20&&this.space.clear(a,c,1.39,c.low>.5?.81:1.3)).sort((c,d)=>dist(a,c)-dist(a,d))[0]
-   if(!victim)return
-   a.yaw=to(a,victim);a.rest=.44
+   if(!a.burst)a.ambientWait=rand(.85,1.65)
    if(this.timer<a.danger)return
-   victim.fall(this.space,V(victim.x-a.x,victim.y-a.y,victim.z-a.z));this.losses++
+   target.fall(this.space,V(target.x-a.x,target.y-a.y,target.z-a.z));this.losses++
    this.radio('Dispatch','Civilian down. Last shot in '+location(a)+'.')
-   a.danger=this.timer+19
+   a.danger=this.timer+19;a.ambientWait=1
    if(this.losses>=3){this.ending=2;this.result='Civilians lost'}
-  }else{
-   a.cool=rand(.63,.93);a.rounds--
-   if(!a.rounds){a.cool=2.9;a.rounds=4}
-   const chance=clamp(.9-r*.014-p.run*.13-(p.low?.1:0),.32,.93)
-   if(Math.random()<chance){
-    p.hp=Math.max(0,p.hp-(this.settings.difficulty==='Tactical'?28:17));p.damage=1
-    p.pitch+=.032
-    if(!p.hp)this.end('Officer down')
-   }else this.sound.sound('noise',.32,6500,1170,.29,Math.random()>.5?1:-1,.12)
+   return
   }
+  const chance=clamp(.86-r*.014-p.run*.13-(p.low?.1:0)-shot*.13,.1,.9)
+  if(Math.random()<chance){
+   const damage=profiles[a.gunId].damage*(this.settings.difficulty==='Tactical'?1:.6)
+   p.hp=Math.max(0,p.hp-Math.round(damage));p.damage=1
+   p.pitch+=.032
+   if(!p.hp)this.end('Officer down')
+  }else this.sound.sound('noise',.32,6500,1170,.29,Math.random()>.5?1:-1,.12)
  }
  eject(a){
   let m
@@ -379,6 +437,9 @@ export class Session{
   }else m=this.shells.shift()
   m.position.set(a.x,a.y+1.31,a.z);m.userData.v=V(Math.cos(a.yaw)*1.46,.78,-Math.sin(a.yaw)*1.46)
   m.userData.ground=a.y+.014;this.shells.push(m)
+ }
+ canDirect(){
+  return !this.lot&&(this.focus()===this.enemy||this.actors.some(c=>c.role==='civilian'&&c.state==='hide'&&dist(c,this.p)<11&&this.visible(c)))
  }
  action(dt,input){
   const a=this.focus(),p=this.p

@@ -10,11 +10,11 @@ Download [Lockdown.html](Lockdown.html?raw=true) and open it in a current deskto
 
 **Original** uses WebGL 2 and works best with hardware acceleration. To use the original lighting, anti-aliasing and native resolution, choose Settings → Video → Renderer → Original and set Max render scale to Native. Renderer changes take effect on deployment or restart. Floor reflections and the scale limit can be adjusted during a mission.
 
-You start in the south parking lot. Walk straight ahead across the crosswalk and press **F** on the keyboard or **A** on the controller at the sliding doors. Entry is one-way. The game releases the parking scene, its collision data and its dedicated graphics resources. Restart to return outside.
+You start in the south parking lot. Walk straight ahead across the crosswalk and press **F** on the keyboard or **X** on the controller at the sliding doors. Entry is one-way. The game releases the parking scene, its collision data and its dedicated graphics resources. Restart to return outside.
 
 ## Controls
 
-Use **Enter** or **Space** to select an item with the keyboard. Keyboard **A** only moves left during play. The title and pause menus both have a Controls guide. Settings contains Video, Sound, Language and Gameplay.
+Use **Enter** or **Space** to select an item with the keyboard. Keyboard **A** only moves left during play. Open **Controls** in the title or pause menu. Choose **Keyboard & mouse** or **Xbox**, then select an action and press the new input. Assigning a button already in use swaps its two actions. The game saves changes in browser storage when available. Restore defaults resets the selected device. Settings contains Video, Sound, Language and Gameplay.
 
 For a standard browser gamepad, press a button to let the browser detect it. Use the D-pad or left stick to navigate, **A** to select, **B** to go back and left or right to adjust settings. The A badge and controller instructions appear while using a detected controller. Switching to a keyboard, mouse or touchscreen hides them. Disconnecting the active controller pauses play.
 
@@ -24,13 +24,17 @@ For a standard browser gamepad, press a button to let the browser detect it. Use
 | Sprint | Hold Shift while moving | Click the left stick while moving |
 | Look | Mouse or arrows | Right stick |
 | Aim / fire | Right click / left click | LT / RT |
-| Crouch | C toggles, Ctrl holds | B or click the right stick |
-| Lean | Q / E | LB / RB |
-| Reload | R | X |
-| Open doors, direct civilians or refill reserve | F | A |
-| Request surrender within 15 m | Hold F | Hold A |
-| Tactical map | M | Y or View |
-| Pause / resume | P or Escape | Menu or Start |
+| Crouch | C toggles, Ctrl holds | B toggles |
+| Lean | Hold Q / E | Toggle L5 / R5 (see GameSir setup) |
+| Reload | R | X when no interaction is available |
+| Open doors, direct civilians or refill reserve | F | X |
+| Request surrender within 15 m | Hold F | Hold X |
+| Tactical map | M | View |
+| Pause / resume | Backtick (&#96;) | Menu |
+
+**GameSir G7 Pro** · L5 and R5 are the extra buttons on top by the triggers. If your browser reports them as separate buttons, choose **Controls → Xbox**, select Lean left and press L5, then select Lean right and press R5. Standard Xbox input often hides these extra buttons. In GameSir Nexus, assign **L5 → D-pad left** and **R5 → D-pad right** to use the default bindings. Tap the same button again to stand straight. The physical D-pad also works. Xbox A is reserved for menus.
+
+**Esc** exits fullscreen and can release mouse capture. Backtick is the default keyboard pause key. Resume requests mouse capture again. If prompted, click once to regain control without firing.
 
 If the browser restricts mouse capture, drag to look and click to fire. On touchscreens use landscape orientation, the left stick to move, and swipes to turn. Tap OPEN at the entrance. Inside, tap CALL to direct civilians or hold it to demand surrender.
 
@@ -38,7 +42,9 @@ If the browser restricts mouse capture, drag to look and click to fire. On touch
 
 The mall is 120 m long. You and the NPCs can use the central escalators to travel between the ground floor and upper gallery. The steps are stationary. The orange compass marker points toward recent gunfire for a few seconds. The map keeps a marker on the floor where the last shot was heard.
 
-The suspect starts at a reachable random position on either floor. Redeploying in the same session changes the location, character model and firearm. The suspect can roam, change floors and run to cover. Civilians can shelter before running, head for exits immediately, or wait for your command.
+The suspect starts at a reachable random position on either floor. Redeploying in the same session changes the location, character model and firearm. The suspect can roam, change floors and run to cover. After spotting the player, the suspect takes about 230 ms to react and must turn to face the target before firing. Automatic weapons fire short bursts. Breaking the line of sight interrupts a burst. Civilians look for solid cover, abandon exposed hiding places, and choose escape routes that take them away from danger. They will evacuate on their own.
+
+Shots can pass through glass storefronts and balcony panes in either direction. Glass still blocks movement. Solid walls and metal handrails still stop shots.
 
 Your Glock starts with 17 rounds and 68 in reserve. A hit to the suspect's animated head ends the encounter in one shot. Two other hits stop the suspect. The player uses a health meter. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
 
@@ -80,6 +86,8 @@ You can set the ZIG environment variable to the Zig executable if needed.
 - **src/ragdoll.js** takes the current skeletal pose into a 23-point physics simulation.
 - **src/session.js** manages the encounter, crowd behavior, hit detection and mission results.
 - **src/equipment.js** and **src/weapon.js** handle the nine suspect weapons, Glock 17 and first-person arms.
+- **src/encounter.js** defines reaction timing, turn speed and firing patterns.
+- **src/bindings.js** handles key and button assignments and the Controls editor.
 - **src/gamepad.js** reads analog sticks, triggers, button presses and menu repeats.
 - **src/menu.js** manages the title and pause menus.
 - **src/main.js** manages controls, game states, map and HUD.

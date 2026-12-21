@@ -20,7 +20,7 @@
 <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5"/><circle cx="12" cy="12" r="1"/></symbol>
 <symbol id="map" viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></symbol>
 </defs></svg>
-<div id="view"></div>
+<div id="view" tabindex="-1"></div>
 <section id="hud" hidden>
  <div id="fps" hidden></div>
  <div id="threshold"></div><div id="hurt"></div><div id="shade"></div>
@@ -28,13 +28,25 @@
  <div id="compass"><div id="tape"></div><div id="soundMark"></div></div>
  <div id="topBtns"><button id="mapBtn" aria-label="Tactical map"><svg><use href="#map"/></svg></button><button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path stroke-width="3" d="M9 5v14m6-14v14"/></svg></button></div>
  <div id="reticle"><i></i><i></i><i></i><i></i></div><div id="hit"></div><div id="dot"></div>
- <div id="prompt"></div><div id="radio"></div>
+ <div id="capture" hidden>Click to recapture mouse</div><div id="prompt"></div><div id="radio"></div>
  <div id="vitals"><span class="plus">✚</span> <b id="hp"></b><span id="health"><i></i></span><span id="stance"></span></div>
  <div id="weapon"><span id="weaponName">GLOCK 17 &nbsp; / &nbsp; SEMI</span><div><b id="mag"></b><span id="reserve"></span></div></div>
  <div id="touch"><div id="stick"><div></div></div><button id="use" data-key="KeyF">CALL</button><button data-key="KeyR">R</button><button data-key="KeyC">LOW</button><button data-key="aim">AIM</button><button data-key="fire">FIRE</button></div>
 </section>
 <section id="menu" aria-label="Lockdown">
  <div id="art" aria-hidden="true"></div>
+ <h1 id="gameTitle" aria-label="[LOCKDOWN]">
+  <svg viewBox="0 0 403 72" aria-hidden="true" fill-rule="evenodd">
+   <path d="M1 1H20V10H10V62H20V71H1Z M402 1H383V10H393V62H383V71H402Z"/>
+   <path d="M27 14H39V48H58V58H27Z"/>
+   <path id="logoO" d="M82 13C68 13 60 22 60 36S68 59 82 59S104 50 104 36S96 13 82 13ZM82 23C88.8 23 92 28.2 92 36S88.8 49 82 49S72 43.8 72 36S75.2 23 82 23Z"/>
+   <path d="M149 31H137C136 26 132.5 23.5 128 23.5C121.5 23.5 118.5 29 118.5 36S121.5 48.5 128 48.5C133 48.5 136 46 137 41H149C148 52 139 59 128 59C114 59 106.5 50 106.5 36S114 13 128 13C139 13 148 20 149 31Z"/>
+   <path d="M153 14H165V31L179 14H193L177 33L194 58H180L169 41L165 46V58H153Z"/>
+   <path d="M197 14H215C229 14 237 22 237 36S229 58 215 58H197ZM209 24V48H214C221 48 225 44 225 36S221 24 214 24Z"/>
+   <use href="#logoO" x="180"/>
+   <path d="M285 14H297.5L303 42L310 14H321L328 42L334 14H346L334 58H322L315 32L309 58H297Z M349 14H360L377 39V14H388V58H377L360 33V58H349Z" transform="translate(26 0) scale(.91 1)"/>
+  </svg>
+ </h1>
  <main id="actions" aria-label="Main menu">
   <button id="deploy" data-item="deploy">Deploy</button>
   <button data-page="brief" data-item="brief">Briefing</button>

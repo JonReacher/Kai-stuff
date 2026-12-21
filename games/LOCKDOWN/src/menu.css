@@ -154,3 +154,28 @@
  #menu #actions,#menu #pauseList{transform:translateY(5vh)}
  #menu #categories{transform:translateY(10vh)}
 }
+
+#gameTitle{
+ position:absolute;left:50%;top:calc(50% - 432 * var(--u));transform:translate(-50%,-50%);
+ width:calc(642 * var(--u));margin:0;padding:calc(15 * var(--u)) calc(28 * var(--u));
+ background:#000;pointer-events:none;line-height:0;
+}
+#gameTitle svg{display:block;width:100%;height:auto;fill:#fff;stroke:none}
+#menu:has(#actions[hidden]) #gameTitle{display:none}
+@media(max-aspect-ratio:6/5){
+ #gameTitle{top:11%;width:min(76vw,64vh);padding:1.2vh 3vw}
+}
+
+#details .sheet:has(.mapping){width:min(94vw,840px);padding:clamp(12px,3vh,36px) clamp(16px,3vw,50px)}
+#details .mapping{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.65em;row-gap:.16em;padding:.25em .4em}
+#details .mapping>*:not(.mrow){grid-column:1/-1}
+#details .mapping .mrow{width:100%;min-height:2em;font-size:.9em;padding:.32em .4em;text-align:left}
+#details .mapping .mrow strong{font:500 .78em Mono;color:#fff}
+#details .bindingTabs{display:flex;gap:.4em;margin:.15em 0 .4em}
+#details .bindingTabs button,#details .resetBindings{background:#29262b;padding:.42em .85em;font-size:.86em}
+#details .bindingTabs [aria-pressed=true]{color:#18151a;background:#eeeae9}
+#details .mapping button:hover,#details .mapping button:focus-visible,#menu.with-pad #details .mapping button:focus{outline:1px solid #dd645d;outline-offset:-1px;background:#712b2a;color:white}
+#details .mapping .listening{background:#a03d37;color:white}
+#details .mapping p{margin:.25em 0 .5em;font-size:clamp(13px,.76em,18px)}
+#details .resetBindings{justify-self:start;margin-top:.35em}
+@media(max-width:620px){#details .mapping{grid-template-columns:1fr}}

@@ -1,4 +1,5 @@
-import {Controller,START,VIEW,Y} from './gamepad.js'
+import {Controller} from './gamepad.js'
+import {Bindings} from './bindings.js'
 import {createMenu} from './menu.js'
 import {fastRenderer} from './fast.js'
 import * as T from 'three'
@@ -15,7 +16,7 @@ const $=s=>document.getElementById(s),menu=$('menu'),hud=$('hud'),panel=$('panel
 let scene,camera,renderer,world,session,gun,prev=0,state='menu',page='',input={},loading=null,drag=null,touchLook=null,frame=0,locked=false
 let epoch=0,recovery=null,lastWidth=0,lastHeight=0,lastRatio=0
 let pixelBudget=430000,monitorStart=0,monitorFrames=0,slowSamples=0,fastSamples=0
-let settings={engine:'Fast',stats:true,sensitivity:95,fov:72,quality:'Native',reflections:true,invert:false,sound:true,difficulty:'Tactical'}
+let settings={engine:'Fast',stats:true,sensitivity:95,padSensitivity:100,fov:72,quality:'Native',reflections:true,invert:false,sound:true,difficulty:'Tactical'}
 try{Object.assign(settings,JSON.parse(localStorage.lockdownSettings||'{}'))}catch{}
 if(!['Fast','Original'].includes(settings.engine))settings.engine='Fast'
 const sound=new Sound(),coarse=matchMedia('(pointer:coarse)').matches
@@ -23,25 +24,28 @@ const rows=list=>list.map(([a,b])=>'<div class="row"><label>'+a+'</label><span>'
 const btn=(id,text,main)=>'<button class="'+(main?'primary':'sub')+'" id="'+id+'">'+text+(main?'<svg><use href="#arrows"/></svg>':'')+'</button>'
 const title=(a,b)=>'<div class="eyebrow"><i class="stripes"></i>'+a+'</div><h2>'+b+'</h2>'
 const timer=t=>String(Math.floor(t/60)).padStart(2,0)+':'+String(Math.floor(t%60)).padStart(2,0)
+const binds=new Bindings()
 let mapFromPause=false
 const front=createMenu(menu,settings,apply,()=>!menu.hidden&&panel.hidden&&(state==='menu'||state==='pause'),coarse,{
  resume,quit,retry:deploy,tacmap:()=>showPage('map',true)
-})
+},binds)
 const pad=new Controller(enabled=>{
  front.setPad(enabled)
  $('touch').hidden=enabled
  if(page==='map'&&session?.lot)mapHint(enabled)
  const surrender=$('surrenderButton')
- if(surrender)surrender.textContent=enabled?'A':'F'
+ if(surrender)surrender.textContent=binds.name('use',enabled)
+ if(enabled){input={};drag=null;captureHint(false)}
  panel.classList.toggle('pad-ui',enabled)
  if(enabled&&!panel.hidden)panelAction()
 })
+pad.bindings=binds
 // Switch hints immediately on real input. Resting sticks do not steal focus.
 window.addEventListener('keydown',()=>pad.manual(),true)
 window.addEventListener('pointerdown',()=>pad.manual(),true)
-window.addEventListener('pointermove',e=>{if(e.movementX||e.movementY)pad.manual()},true)
+window.addEventListener('pointermove',e=>{if(Math.abs(e.movementX)+Math.abs(e.movementY)>2)pad.manual()},true)
 window.addEventListener('focus',()=>{pad.suspended=false})
-window.addEventListener('blur',()=>{pad.suspended=true;pad.running=false})
+window.addEventListener('blur',()=>{pad.suspended=true;pad.clear();input={}})
 
 function apply(){
  try{localStorage.lockdownSettings=JSON.stringify(settings)}catch{}
@@ -58,11 +62,11 @@ $('full').onclick=()=>{
  else warn()
 }
 function unlock(){
- input={};drag=null;touchLook=null;locked=false;pad.running=false
+ clearCapture();input={};drag=null;touchLook=null;locked=false;pad.running=false
  if(document.pointerLockElement)document.exitPointerLock()
 }
 function mapHint(controller){
-  content.querySelector('.hint').textContent='▲ Officer    •    Approach the south doors and '+(controller?'press A.':coarse?'tap OPEN.':'press F.')
+  content.querySelector('.hint').textContent='▲ Officer    •    Approach the south doors and '+(!controller&&coarse?'tap OPEN.':'press '+binds.name('use',controller)+'.')
 }
 function showPage(next,fromPause=false){
  page=next;panel.hidden=false;$('back').hidden=false
@@ -82,7 +86,7 @@ function showPage(next,fromPause=false){
   pad.enterMenu()
   $('back').hidden=true
   const success=['Suspect surrendered','Threat stopped'].includes(a.result)
-  content.innerHTML=title(success?'Mission complete':'Mission failed',a.result)+rows([['Time',timer(a.timer)],['Civilians evacuated',a.evacuated+' / 37'],['Directed to safety',a.called],['Civilian casualties',a.losses],['Shots fired',p.shot],['Officer health',p.hp+'%']])+'<p>'+(success?'The scene has been handed over to the evacuation team.':a.result==='Friendly fire'?'A non-hostile was hit. Confirm a clear line of sight before firing.':'Use cover to break sightlines. Aim at the suspect and hold <span id="surrenderButton">'+(pad.using?'A':'F')+'</span> within 15 m to call for surrender.')+'</p>'+btn('retry','Redeploy',true)+btn('quit','Main menu')
+  content.innerHTML=title(success?'Mission complete':'Mission failed',a.result)+rows([['Time',timer(a.timer)],['Civilians evacuated',a.evacuated+' / 37'],['Directed to safety',a.called],['Civilian casualties',a.losses],['Shots fired',p.shot],['Officer health',p.hp+'%']])+'<p>'+(success?'The scene has been handed over to the evacuation team.':a.result==='Friendly fire'?'A non-hostile was hit. Confirm a clear line of sight before firing.':'Use cover to break sightlines. Aim at the suspect and hold <span id="surrenderButton">'+binds.name('use',pad.using)+'</span> within 15 m to call for surrender.')+'</p>'+btn('retry','Redeploy',true)+btn('quit','Main menu')
  }else if(next==='loading'){
   $('back').hidden=true;content.innerHTML=title('Westbridge Mall','Deploying')+'<p id="loadText">Preparing the scene…</p>'
  }
@@ -183,9 +187,28 @@ async function mountEngine(){
  session=new Session(world,scene,camera,sound,settings,()=>{state='end';unlock();showPage('end')})
  session.loadInterior=enterMall
 }
+// Browsers may temporarily reject capture after an Escape unlock. Retry
+// on resume and on the next real mouse gesture, without firing that click.
+let captureTimer=0,hadCapture=false,recapture=false
+function captureHint(show){
+ recapture=show
+ $('capture').hidden=!show
+}
+function clearCapture(){
+ clearTimeout(captureTimer)
+ captureHint(false)
+}
 function lock(){
- if(pad.using||coarse||!view.requestPointerLock)return
+ clearCapture()
+ if(pad.using||coarse||!view.requestPointerLock||document.pointerLockElement===view)return
  try{view.requestPointerLock()?.catch(()=>{})}catch{}
+ captureTimer=setTimeout(()=>{
+  if(state==='play'&&hadCapture&&!document.pointerLockElement&&!pad.using)captureHint(true)
+ },280)
+}
+function inputGuide(){
+ return pad.using?'Move with LS, look with RS. Press '+binds.name('map',true)+' for the map.':
+  'Drag to look, click to fire. Press '+binds.name('map',false)+' for the map.'
 }
 function loadError(e){
  console.error(e)
@@ -213,8 +236,7 @@ async function deploy(){
   render();await waitFrame()
   if(epoch!==id)return
   front.hide();hud.hidden=false;page='';panel.hidden=true;state='play';resetMonitor()
-  if(pad.using)session.radio('Controls','Left stick to move, right stick to look. Press Y for the map.',5)
-  else if(!document.pointerLockElement&&!coarse)session.radio('Controls','Drag to look, click to fire. Press M for the map.',5)
+  if(pad.using||!document.pointerLockElement&&!coarse)session.radio('Controls',inputGuide(),5)
  }catch(e){if(epoch===id)loadError(e)}
 }
 async function indoorTextures(){
@@ -288,49 +310,78 @@ async function restoreGraphics(){
 }
 $('deploy').onclick=deploy
 function resume(){
- front.hide();hud.hidden=false;panel.hidden=true;state='play';page='';resetMonitor();sound.start();lock()
+ front.hide();hud.hidden=false;panel.hidden=true;state='play';page=''
+ view.focus({preventScroll:true});lock();resetMonitor();sound.start()
 }
 document.addEventListener('pointerlockchange',()=>{
- if(document.pointerLockElement===view){locked=true;if(state!=='play'&&state!=='loading'&&state!=='entering')unlock()}
- else if(locked){locked=false;if(state==='play')showPage('pause')}
+ const wasLocked=locked
+ locked=document.pointerLockElement===view
+ if(locked){
+  clearCapture();hadCapture=true;drag=null
+  if(!['play','loading','entering'].includes(state))unlock()
+ }else if(wasLocked&&state==='play'&&!pad.using){
+  // Escape is reserved for the browser. Never turn an unlock into Pause.
+  captureHint(true)
+ }
 })
 document.addEventListener('contextmenu',e=>e.preventDefault())
-window.addEventListener('blur',()=>{if(state==='play')showPage('pause')})
+window.addEventListener('blur',()=>{if(state==='play'&&document.hidden)showPage('pause')})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')showPage('pause')})
+const holds={forward:'KeyW',backward:'KeyS',left:'KeyA',right:'KeyD',leanLeft:'KeyQ',leanRight:'KeyE',sprint:'ShiftLeft',low:'ControlLeft',aim:'aim',use:'KeyF'}
+function action(code,down){
+ const name=binds.action(code)
+ if(!name)return false
+ if(down&&state==='pause'&&page==='map'&&(name==='map'||name==='pause')){back();return true}
+ if(state!=='play')return false
+ if(holds[name])input[holds[name]]=down
+ if(!down)return true
+ if(name==='pause')showPage('pause')
+ if(name==='map')showPage('map')
+ if(name==='use')input.tapF=true
+ if(name==='reload')session.reload()
+ if(name==='crouch')session.p.low=!session.p.low
+ if(name==='fire')session.shoot()
+ return true
+}
 window.addEventListener('keydown',e=>{
  if(e.repeat)return
- if(e.code==='Escape'||e.code==='KeyP'){
-  if(state==='play')showPage('pause');else if(!panel.hidden)back()
+ if(e.code==='Escape'){
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
   return
  }
- if(e.code==='KeyM'&&page==='map'){resume();return}
+ if(action(e.code,true)){e.preventDefault();return}
  if(state!=='play')return
- input[e.code]=true
- if(e.code==='KeyF')input.tapF=true
- if(e.code==='KeyM')showPage('map')
- if(e.code==='KeyR')session.reload()
- if(e.code==='KeyC')session.p.low=!session.p.low
- if(e.code==='Space')session.shoot()
+ if(e.code.startsWith('Arrow'))input[e.code]=true
 })
-window.addEventListener('keyup',e=>{input[e.code]=false})
+window.addEventListener('keyup',e=>{
+ if(!action(e.code,false)&&e.code.startsWith('Arrow'))input[e.code]=false
+})
 view.addEventListener('mousedown',e=>{
  if(state!=='play')return
- if(e.button===2)input.aim=true
- else if(e.button===0){
-  if(document.pointerLockElement)session.shoot()
-  else drag={x:e.clientX,y:e.clientY,moved:0}
+ e.preventDefault()
+ if(!document.pointerLockElement&&!coarse&&view.requestPointerLock){
+  const captureOnly=recapture||hadCapture
+  lock()
+  if(captureOnly)return
  }
+ const code='Mouse'+e.button
+ if(!document.pointerLockElement&&binds.action(code)==='fire')drag={button:e.button,moved:0}
+ else action(code,true)
 })
 document.addEventListener('mousemove',e=>{
- if(state!=='play')return
- if(document.pointerLockElement)session.look(e.movementX,e.movementY)
+ if(state!=='play'||pad.using)return
+ if(document.pointerLockElement===view)session.look(e.movementX,e.movementY)
  else if(drag||input.aim){
   if(drag)drag.moved+=Math.abs(e.movementX)+Math.abs(e.movementY)
   session.look(e.movementX*1.6,e.movementY*1.6)
  }
 })
 document.addEventListener('mouseup',e=>{
- if(e.button===2)input.aim=false
- if(e.button===0){if(drag&&drag.moved<5&&state==='play')session.shoot();drag=null}
+ action('Mouse'+e.button,false)
+ if(drag?.button===e.button){
+  if(drag.moved<5&&state==='play')session.shoot()
+  drag=null
+ }
 })
 view.addEventListener('touchstart',e=>{
  e.preventDefault()
@@ -392,13 +443,15 @@ function updateHud(){
   mark.style.left='calc(50% + '+clamp(d*376/Math.PI,-x,x)+'px)'
   mark.style.opacity=clamp(3.5-session.timer+h.time)
  }
- const prompt=pad.using?session.prompt.replace(/\[(F|OPEN|CALL)\]/g,'[A]').replace('[R]','[X]'):session.prompt
+ const use=binds.name('use',pad.using)
+ const reload=binds.name(pad.using?'use':'reload',pad.using)
+ const prompt=session.prompt.replace(pad.using?/\[(F|OPEN|CALL)\]/g:/\[F\]/g,'['+use+']').replace('[R]','['+reload+']')
  txt('prompt',prompt)
  let message=m?.text
- if(m&&pad.using){
-  if(m.from==='Controls')message='Left stick to move, right stick to look. Press Y for the map.'
-  if(m.from==='Control')message='Tap A to direct civilians. Hold A for surrender. Press Y for the map.'
- }else if(m?.from==='Controls'&&message.startsWith('Left stick'))message='Drag to look, click to fire. Press M for the map.'
+ if(m?.from==='Controls')message=inputGuide()
+ if(m?.from==='Control'&&message.includes('surrender.')&&(pad.using||!coarse)){
+  message='Tap '+use+' to direct civilians. Hold '+use+' for surrender. Press '+binds.name('map',pad.using)+' for the map.'
+ }
  const line=m&&m.until>session.timer?'<strong>'+m.from.toUpperCase()+'</strong>'+message:''
  if($('radio').innerHTML!==line)$('radio').innerHTML=line
 }
@@ -456,12 +509,13 @@ function panelAction(dir){
 function controllerInput(){
  if(pad.poll()&&state==='play'){showPage('pause');return}
  if(!pad.using||pad.suspended)return
+ if(!menu.hidden&&front.bindPad(pad.edges))return
  if(state==='play'){
-  if(pad.pressed(START))showPage('pause')
-  else if(pad.pressed(VIEW)||pad.pressed(Y))showPage('map')
+  if(pad.action('pause'))showPage('pause')
+  else if(pad.action('map'))showPage('map')
   return
  }
- if(state==='pause'&&(pad.pressed(START)||(page==='map'&&(pad.pressed(Y)||pad.pressed(VIEW))))){
+ if(state==='pause'&&(pad.action('pause')||(page==='map'&&pad.action('map')))){
   resume();return
  }
  if(!['pause','menu','end','error'].includes(state))return

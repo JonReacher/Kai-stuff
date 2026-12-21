@@ -1,7 +1,8 @@
+import {controlsSheet} from './bindings.js'
 import {ink,barcode,marker} from './lettering.js'
 
 // The title and pause screens share a single menu and the same settings.
-export function createMenu(root,options,apply,active,coarse,actions){
+export function createMenu(root,options,apply,active,coarse,actions,binds){
  const find=id=>root.querySelector('#'+id)
  const home=find('actions'),pause=find('pauseList'),settings=find('categories'),detail=find('details'),tag=find('ticket')
  const pages=['video','sound','language','gameplay','back']
@@ -11,6 +12,7 @@ export function createMenu(root,options,apply,active,coarse,actions){
  try{spanish=localStorage.lockdownMenuLanguage==='es'}catch{}
  let l=spanish?es:en
  const tr=(a,b)=>spanish?b:a
+ let editing=null,device='keys'
  let current='home',parent=home,list=home,base=home,usingPad=false
  const stack=()=>Array.from(list.querySelectorAll('button'))
  function select(button,focus=false){
@@ -41,7 +43,7 @@ export function createMenu(root,options,apply,active,coarse,actions){
   sync()
  }
  function openList(next,selected,focus=false){
-  detail.hidden=true;detail.replaceChildren()
+  editing=null;detail.hidden=true;detail.replaceChildren()
   list=parent=next;home.hidden=next!==home;pause.hidden=next!==pause;settings.hidden=next!==settings
   current=next===home?'home':next===pause?'pause':'settings'
   tag.innerHTML=barcode(l[current])
@@ -71,28 +73,13 @@ export function createMenu(root,options,apply,active,coarse,actions){
  const para=text=>'<p>'+text+'</p>'
  function fields(id){
   switch(id){
-   case 'brief':return info([['Westbridge Mall',tr('17:42 local','17:42 hora local')]])+
-    para(tr('Active shooter reported inside the mall. Stop the threat and protect civilians.','Se ha reportado un tirador en el centro comercial. Detén la amenaza y protege a los civiles.'))+
-    para(usingPad?tr('Press A at the south doors. Tap A to direct civilians to an exit. Hold A within 15 m of the suspect to order surrender.','Pulsa A en la entrada sur o para guiar a los civiles. Mantén A a menos de 15 m del sospechoso para exigir su rendición.'):tr('Approach the south doors and press F. Find the shooter on either floor. Hold F within 15 m to demand surrender, or tap F to direct nearby civilians to an exit.','Ve a la entrada sur y pulsa F. Busca al tirador en ambas plantas. Mantén F a menos de 15 m para exigir su rendición o pulsa F para dirigir a los civiles a una salida.'))
-   case 'controls':if(usingPad)return info([
-    [tr('Move / sprint','Moverse / correr'),tr('Left stick / Click LS','Stick izq. / Pulsar LS')],
-    [tr('Look','Mirar'),tr('Right stick','Stick derecho')],
-    [tr('Aim / fire','Apuntar / disparar'),'LT / RT'],
-    [tr('Lean left / right','Inclinarse'),'LB / RB'],
-    [tr('Crouch','Agacharse'),'B'],[tr('Reload','Recargar'),'X'],
-    [tr('Open / direct / refill','Abrir / guiar / reponer'),'A'],
-    [tr('Order surrender','Exigir rendición'),tr('Hold A','Mantén A')],
-    [tr('Tactical map','Mapa táctico'),'Y / View'],[tr('Pause','Pausa'),'Menu / Start']
-   ])+para(tr('Use the D-pad or left stick to navigate. Press A to select and B to go back. Move left or right to adjust settings.','Usa la cruceta o el stick izquierdo para navegar. Pulsa A para seleccionar y B para volver. Ajusta las opciones con izquierda y derecha.'))
-   return info([
-    [tr('Move / sprint','Moverse / correr'),'W A S D  /  Shift'],
-    [tr('Look / fire','Mirar / disparar'),tr('Mouse / Left click','Ratón / Clic izquierdo')],
-    [tr('Aim down sight','Apuntar'),tr('Right click','Clic derecho')],
-    [tr('Lean left / right','Inclinarse'),'Q / E'],[tr('Crouch','Agacharse'),tr('C or Ctrl','C o Ctrl')],
-    [tr('Reload','Recargar'),'R'],[tr('Open entrance / direct civilians','Abrir / guiar a civiles'),'F'],
-    [tr('Order surrender','Exigir rendición'),tr('Hold F','Mantén F')],
-    [tr('Tactical map','Mapa táctico'),'M'],[tr('Pause','Pausa'),'Esc / P']
-   ])+para(coarse?tr('Use the left stick to move, swipe to look, and hold CALL to order surrender.','Usa el mando izquierdo para moverte, desliza para mirar y mantén CALL para exigir la rendición.'):tr('If mouse lock is unavailable, drag to look and click to fire. Arrow keys also turn the camera.','Si no puedes bloquear el ratón, arrastra para mirar y haz clic para disparar. También puedes girar con las flechas.'))
+   case 'brief':{
+    const key=binds.name('use',usingPad)
+    return info([['Westbridge Mall',tr('17:42 local','17:42 hora local')]])+
+     para(tr('Active shooter reported inside the mall. Stop the threat and protect civilians.','Se ha reportado un tirador en el centro comercial. Detén la amenaza y protege a los civiles.'))+
+     para(tr('Press '+key+' at the south doors. Tap '+key+' to direct civilians to an exit. Hold '+key+' within 15 m of the suspect to order surrender.','Pulsa '+key+' en la entrada sur o para guiar a los civiles. Mantén '+key+' a menos de 15 m del sospechoso para exigir su rendición.'))
+   }
+   case 'controls':return controlsSheet(binds,device,tr)
    case 'video':return choice('engine',tr('Renderer','Motor gráfico'),[['Fast',tr('Fast','Rápido')],['Original','Original']])+
     choice('quality',tr('Max render scale','Escala máxima'),[['Native',tr('Native','Nativa')],['85%','85%'],['70%','70%']])+
     range('fov',tr('Field of view','Campo de visión'),60,95)+check('reflections',tr('Floor reflections','Reflejos del suelo'))+check('stats',tr('Show FPS','Mostrar FPS'))+
@@ -100,7 +87,7 @@ export function createMenu(root,options,apply,active,coarse,actions){
    case 'sound':return check('sound',l.sound)
    case 'language':return row(tr('Menu language','Idioma del menú'),'<select id="menuLanguage"><option value="en">English</option><option value="es" '+(spanish?'selected':'')+'>Español</option></select>','menuLanguage')+para(tr('Mission text and radio messages stay in English.','El texto de la misión y los mensajes de radio se mantienen en inglés.'))
    case 'gameplay':return choice('difficulty',tr('Difficulty','Dificultad'),[['Tactical',tr('Tactical','Táctica')],['Assisted',tr('Assisted','Asistida')]])+
-    range('sensitivity',tr('Look sensitivity','Sensibilidad'),25,180)+check('invert',tr('Invert vertical look','Invertir eje vertical'))
+    range('sensitivity',tr('Mouse sensitivity','Sensibilidad del ratón'),25,180)+range('padSensitivity',tr('Xbox sensitivity','Sensibilidad de Xbox'),25,180)+check('invert',tr('Invert vertical look','Invertir eje vertical'))
    case 'credits':return info([
     [tr('Weapon pack','Armas'),'<a href="https://radint.itch.io/" target="_blank" rel="noopener">Radint ↗</a>'],
     [tr('Vehicles','Vehículos'),'GGBot'],[tr('Motion','Animación'),'Microsoft Rocketbox'],
@@ -110,13 +97,69 @@ export function createMenu(root,options,apply,active,coarse,actions){
   }
  }
  function showDetails(id,byKey){
+  editing=null
+  if(id==='controls')device=usingPad?'pad':'keys'
   current=id;home.hidden=pause.hidden=settings.hidden=true
   tag.innerHTML=barcode(l[id])
   detail.innerHTML='<div class="sheet" role="region" aria-label="'+l[id]+'"><h2 aria-label="'+l[id]+'">'+ink(l[id])+'</h2><div class="fields'+(id==='controls'?' mapping':'')+'">'+fields(id)+'</div><button id="done" aria-label="'+l.back+'">'+ink(l.back)+'</button></div>'
   detail.hidden=false
   find('done').onclick=e=>goBack(!e.detail)
-  if(byKey||usingPad)detail.querySelector('input,select,a,button').focus({preventScroll:true})
+  if(byKey||usingPad)(detail.querySelector('[data-bind]')||detail.querySelector('input,select,a,button')).focus({preventScroll:true})
  }
+ function redrawBinds(focus){
+  const box=detail.querySelector('.mapping')
+  if(!box)return
+  const scroll=box.scrollTop
+  box.innerHTML=controlsSheet(binds,device,tr)
+  box.scrollTop=scroll
+  const target=box.querySelector(focus?'[data-bind="'+focus+'"]':'[data-device="'+device+'"]')
+  target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'})
+ }
+ function capture(code){
+  if(!editing)return
+  const action=editing
+  if(code!==null&&!binds.assign(device,action,code))return
+  editing=null
+  redrawBinds(action)
+ }
+ detail.addEventListener('click',event=>{
+  const b=event.target.closest('button')
+  if(!b||current!=='controls')return
+  if(b.dataset.device){
+   editing=null;device=b.dataset.device;redrawBinds()
+  }else if(b.classList.contains('resetBindings')){
+   editing=null;binds.reset(device);redrawBinds()
+  }else if(b.dataset.bind){
+   if(editing){capture(null);return}
+   editing=b.dataset.bind;b.classList.add('listening')
+   b.querySelector('strong').textContent=device==='pad'?tr('Press a button…','Pulsa un botón…'):tr('Press a key…','Pulsa una tecla…')
+   detail.querySelector('.bindHelp').textContent=device==='pad'?tr('Press a controller button. A cancels.','Pulsa un botón. A cancela.'):tr('Press a key or mouse button. Backspace cancels.','Pulsa una tecla o un botón del ratón. Retroceso cancela.')
+  }
+ })
+ function bindPad(bits){
+  if(!editing)return false
+  if(device==='keys'&&(bits&3))capture(null)
+  else if(device==='pad'&&bits){
+   const pressed=31-Math.clz32(bits&-bits)
+   capture(pressed===0?null:pressed)
+  }
+  return true
+ }
+ window.addEventListener('keydown',e=>{
+  if(!editing||!active())return
+  if(e.code==='Escape'){capture(null);return}
+  e.preventDefault();e.stopImmediatePropagation()
+  if(!e.repeat){
+   if(e.code==='Backspace')capture(null)
+   else if(device==='keys')capture(e.code)
+  }
+ },true)
+ window.addEventListener('pointerdown',e=>{
+  if(!editing||device!=='keys'||e.pointerType!=='mouse'||!active())return
+  if(e.target.closest('#done,.resetBindings,[data-device]')){editing=null;return}
+  e.preventDefault();e.stopImmediatePropagation()
+  capture('Mouse'+e.button)
+ },true)
  detail.addEventListener('input',e=>{
   const el=e.target,id=el.id
   if(id==='menuLanguage'){
@@ -144,8 +187,10 @@ export function createMenu(root,options,apply,active,coarse,actions){
   })
  }
  window.addEventListener('keydown',e=>{
-  if(!active()||e.altKey||e.metaKey||e.ctrlKey)return
-  if(e.code==='Escape'||e.code==='KeyP'){
+  if(!active())return
+  const pauseKey=base===pause&&e.code===binds.keys.pause
+  if(!pauseKey&&(e.altKey||e.metaKey||e.ctrlKey))return
+  if(pauseKey||e.code==='Backspace'&&(!detail.hidden||list===settings)){
    if(!e.repeat)goBack(true)
   }else if(!detail.hidden){
    // Keep the game's Enter-to-deploy shortcut off the options sheets.
@@ -168,7 +213,7 @@ export function createMenu(root,options,apply,active,coarse,actions){
   openList(base,paused?'resume':'deploy')
  }
  function hide(){
-  root.hidden=true
+  editing=null;root.hidden=true
   detail.replaceChildren();detail.hidden=true
  }
  function setPad(value){
@@ -178,7 +223,8 @@ export function createMenu(root,options,apply,active,coarse,actions){
    if(value&&!b.querySelector('.confirm'))b.insertAdjacentHTML('beforeend',marker)
    if(!value)b.querySelector('.confirm')?.remove()
   }
-  if(!detail.hidden&&(current==='controls'||current==='brief'))showDetails(current,value)
+  if(!editing&&!detail.hidden&&current==='brief')showDetails(current,value)
+  else if(!editing&&!detail.hidden&&current==='controls'&&value&&device!=='pad'){device='pad';redrawBinds()}
   else if(!detail.hidden&&value&&!detail.contains(document.activeElement))detail.querySelector('input,select,a,button').focus()
  }
  function navigate(dir){
@@ -192,6 +238,26 @@ export function createMenu(root,options,apply,active,coarse,actions){
   }
   const all=Array.from(detail.querySelectorAll('input,select,a,button'))
   const i=Math.max(0,all.indexOf(document.activeElement)),el=all[i]
+  // Follow the rows and columns actually displayed, including the
+  // single-column layout at narrow widths.
+  if(current==='controls'&&dir!=='select'){
+   const rows=[]
+   for(const button of all){
+    const y=button.getBoundingClientRect().top
+    if(!rows.length||Math.abs(y-rows.at(-1).y)>2)rows.push({y,items:[]})
+    rows.at(-1).items.push(button)
+   }
+   const row=rows.findIndex(r=>r.items.includes(el))
+   const line=rows[row].items,col=line.indexOf(el)
+   let next
+   if(dir==='left'||dir==='right')next=line[col+(dir==='left'?-1:1)]
+   else{
+    const dest=rows[(row+(dir==='down'?1:-1)+rows.length)%rows.length].items
+    next=dest[col]||dest[0]
+   }
+   if(next){next.focus({preventScroll:true});next.scrollIntoView({block:'nearest'})}
+   return
+  }
   if(dir==='up'||dir==='down'){
    const step=dir==='down'?1:-1
    const box=detail.querySelector('.fields')
@@ -215,5 +281,5 @@ export function createMenu(root,options,apply,active,coarse,actions){
   }
   el.dispatchEvent(new Event('input',{bubbles:true}))
  }
- return {sync,show,hide,setPad,navigate}
+ return {sync,show,hide,setPad,navigate,bindPad}
 }

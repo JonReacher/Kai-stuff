@@ -47,9 +47,10 @@ export class Space{
   y=this.surface(a.x,a.z+dz,a.y)
   if(Math.abs(y-a.y)<.48&&!this.blocked(a.x,a.z+dz,y,r)){a.z+=dz;a.y=y}
  }
- ray(x,y,z,dx,dy,dz,max=160){
+ ray(x,y,z,dx,dy,dz,max=160,throughGlass=false){
   let ix=1/(dx||1e-9),iy=1/(dy||1e-9),iz=1/(dz||1e-9)
   for(let b of this.blocks){
+   if(throughGlass&&b.type==='glass')continue
    let a=((dx>=0?b.l:b.r)-x)*ix, c=((dx>=0?b.r:b.l)-x)*ix
    if(a>max||c<0)continue
    let t=((dz>=0?b.t:b.f)-z)*iz,f=((dz>=0?b.f:b.t)-z)*iz
@@ -60,6 +61,6 @@ export class Space{
   return max
  }
  clear(a,b,ay=1.4,by=1.4){
-  return this.ray(a.x,a.y+ay,a.z,b.x-a.x,b.y+by-a.y-ay,b.z-a.z,1)>=.999
+  return this.ray(a.x,a.y+ay,a.z,b.x-a.x,b.y+by-a.y-ay,b.z-a.z,1,true)>=.999
  }
 }

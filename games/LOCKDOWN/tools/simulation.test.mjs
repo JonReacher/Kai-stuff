@@ -6,7 +6,7 @@ import {loadPack} from '../src/assets.js'
 import {mall} from '../src/mall.js'
 import {prepareMotion} from '../src/actors.js'
 import {Session} from '../src/session.js'
-import {H} from '../src/space.js'
+import {H,Space} from '../src/space.js'
 import {Sound} from '../src/audio.js'
 // Exercise the actual level, meshes and NPC animation system without needing a display.
 const canvas=new Proxy({addColorStop(){}},{get:(o,k)=>o[k]||(()=>canvas)})
@@ -30,7 +30,7 @@ function inside(){
 function faceSuspect(y=0){
  inside()
  const x=y?12.5:0,z=y?5:10
- Object.assign(s.enemy,{x,y,z,yaw:0,cool:5,timer:8,route:'',coverCooldown:20,alert:5,speed:0,state:'stand'})
+ Object.assign(s.enemy,{x,y,z,yaw:0,reloadTime:5,timer:8,route:'',coverCooldown:20,alert:5,speed:0,state:'stand'})
  Object.assign(s.p,{x,y,z:z+5,yaw:0,pitch:-.075,ads:1})
  for(let a of s.actors.slice(1))a.root.visible=false
  advance(10,{aim:true})
@@ -158,7 +158,7 @@ test('Close range command gives a hiding civilian an escape route',()=>{
  Object.assign(s.p,{x:4,z:35,yaw:0,pitch:-.19})
  Object.assign(s.enemy,{x:1,y:0,z:-27})
  s.move(.016,{});s.lastRadio=0
- const a=s.actors[4];assert.equal(a.state,'hide')
+ const a=s.actors[4];Object.assign(a,{x:4,y:0,z:32,scan:1,hold:4,state:'hide'})
  s.tick(.02,{KeyF:true})
  assert.equal(a.state,'flee');assert.ok(a.path.length)
 })
@@ -180,15 +180,15 @@ test('NPCs can ascend and descend on paths through the escalators',()=>{
   assert.equal(actor.y,b.y);assert.ok(Math.hypot(actor.x-b.x,actor.z-b.z)<.6)
  }
 })
-test('Evacuation takes people from both floors to exits while others shelter',()=>{
+test('People on both floors evacuate without waiting indefinitely for orders',()=>{
  inside();s.p.hp=5000;s.enemy.danger=500;s.enemy.cool=500
  advance(1600)
- assert.ok(s.evacuated>=25,'evacuated '+s.evacuated)
- assert.equal(s.actors.filter(a=>a.state==='hide').length,8)
+ assert.ok(s.evacuated>=30,'evacuated '+s.evacuated)
+ assert.equal(s.actors.filter(a=>a.state==='hide').length,0)
 })
 test('An exposed officer can be hit and the mission ends when health runs out',()=>{
  faceSuspect()
- s.enemy.cool=0;s.enemy.coverCooldown=40
+ s.enemy.cool=0;s.enemy.reloadTime=0;s.enemy.coverCooldown=40
  advance(30*30)
  assert.equal(s.result,'Officer down')
 })
@@ -247,4 +247,87 @@ test('One full-resolution texture layer for each character, with the selected we
   }
   clearTextures();assert.equal(images().length,0)
  }finally{globalThis.createImageBitmap=orig}
+})
+function contact(yaw=0){
+ inside()
+ for(const a of s.actors.slice(1))a.root.visible=false
+ Object.assign(s.enemy,{x:0,y:0,z:10,yaw,alert:4,cool:4,timer:8,coverCooldown:20,route:'',state:'stand',gunId:'m4a1',rounds:24})
+ Object.assign(s.p,{x:0,y:0,z:15,hp:5000})
+ s.move(.01,{})
+}
+test('Aligned contact takes 230 ms, ignoring ambient delay, then produces a short rifle burst',()=>{
+ contact()
+ for(let i=0;i<22;i++)s.hostile(.01)
+ assert.equal(s.heard,null)
+ s.hostile(.01)
+ assert.equal(s.shells.length,1)
+ for(let i=0;i<48;i++)s.hostile(.01)
+ assert.ok(s.shells.length>=2&&s.shells.length<=4)
+ assert.equal(s.enemy.burst,0)
+ const count=s.shells.length
+ for(let i=0;i<105;i++)s.hostile(.01)
+ assert.ok(s.shells.length>count)
+})
+test('Turning toward the officer takes time and firing waits for alignment',()=>{
+ contact(Math.PI)
+ for(let i=0;i<40;i++){
+  const yaw=s.enemy.yaw
+  s.hostile(.01)
+  assert.ok(Math.abs(s.enemy.yaw-yaw)<=.048001)
+ }
+ assert.equal(s.heard,null)
+ for(let i=0;i<55;i++)s.hostile(.01)
+ assert.ok(s.heard)
+})
+test('Sight and gunfire cross glass, solid cover stops both and a pane still blocks movement',()=>{
+ const original=s.world.space
+ for(const type of ['wall','glass']){
+  faceSuspect()
+  try{
+   const space=s.world.space=new Space()
+   space.add(0,1.5,12,6,3,.1,type)
+   assert.ok(space.blocked(0,12,0))
+   assert.equal(space.clear(s.p,s.enemy),type==='glass')
+   target(s.enemy);s.shoot()
+   assert.equal(s.result,type==='glass'?'Threat stopped':'')
+  }finally{s.world.space=original}
+ }
+})
+test('An exposed civilian abandons shelter and runs away without a command',()=>{
+ contact()
+ const a=s.actors[1]
+ a.root.visible=true
+ Object.assign(a,{x:0,y:0,z:14,evade:-1,exitLevel:0,state:'hide',react:1,hold:999,scan:0})
+ s.civilians(.02)
+ assert.equal(a.state,'flee')
+ assert.ok(a.panic>0)
+ for(let i=0;i<25;i++)s.civilians(.02)
+ assert.ok(Math.hypot(a.x,a.z-10)>4.5)
+ assert.equal(s.called,0)
+})
+test('First sight of the player interrupts a run to cover, then the suspect continues',()=>{
+ contact()
+ const a=s.enemy
+ assert.ok(s.seekCover(a))
+ for(let i=0;i<23;i++)s.hostile(.01)
+ assert.equal(s.shells.length,1)
+ assert.equal(a.route,'cover')
+ for(let i=0;i<55;i++)s.hostile(.01)
+ assert.ok(a.speed>0)
+})
+test('Losing sight stops a burst immediately and reacquiring requires another reaction',()=>{
+ contact()
+ const original=s.world.space
+ try{
+  for(let i=0;i<24;i++)s.hostile(.01)
+  assert.equal(s.shells.length,1)
+  const space=s.world.space=new Space()
+  space.add(0,1.5,12,6,3,.1)
+  for(let i=0;i<40;i++)s.hostile(.01)
+  assert.equal(s.shells.length,1)
+  assert.equal(s.enemy.burst,0)
+  s.world.space=original
+  for(let i=0;i<22;i++)s.hostile(.01)
+  assert.equal(s.shells.length,1)
+ }finally{s.world.space=original}
 })

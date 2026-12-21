@@ -88,29 +88,52 @@ export function worn(name) {
   })
 }
 
-// Pools beneath the fluorescent tubes, dirt along the baseboards, contact
-// shadows at the two gondolas, and bounced emergency lights in the forecourt.
+// Bake the horizontal lighting terms into 256 KiB instead of recalculating
+// them for every fragment. Height, reflections and police lights stay live.
+let lightMap
+function roomLight() {
+  if (lightMap) return lightMap
+  const size=256, bytes=new Uint8Array(size*size*4)
+  const smooth=THREE.MathUtils.smoothstep
+  const mod=THREE.MathUtils.euclideanModulo
+  for(let j=0;j<size;j++) for(let i=0;i<size;i++) {
+    const x=(i+.5)/16-3, z=(j+.5)/16-28
+    const u=(mod(x-.04,2.57)-1.285)*.64
+    const v=(mod(z+19.5,4.25)-2.125)*.41
+    const tube=Math.max(0,1-Math.hypot(u,v))
+    const wall=Math.min(x+1.33,10.42-x,-14.34-z,z+24.72)
+    const shadow=.32+.68*smooth(wall,-.1,1.4)
+    const shelf=Math.max(Math.abs(x-2.95)-2.43,Math.min(Math.abs(z+17.56),Math.abs(z+20.69))-.56)
+    const k=(j*size+i)*4
+    bytes[k] = Math.round(127.5*shadow*(.6+tube*1.04))
+    bytes[k+1] = Math.round(255*(.16+.84*smooth(shelf,0,.78)))
+    bytes[k+2] = Math.round(255*smooth(x,1.5,8))
+    bytes[k+3] = Math.round(255*shadow)
+  }
+  lightMap = new THREE.DataTexture(bytes,size,size)
+  lightMap.magFilter = lightMap.minFilter = THREE.LinearFilter
+  lightMap.needsUpdate=true
+  return lightMap
+}
+
 export const siren = { value: 0 }
 export function litStore(material,name) {
   material.userData.plaster = { value: name==='Plaster' ? 1 : 0 }
   material.onBeforeCompile = shader=>{
+    shader.uniforms.room = {value:roomLight()}
     shader.uniforms.plaster = material.userData.plaster
     shader.uniforms.siren = siren
     shader.vertexShader = 'varying vec3 site;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nsite = (modelMatrix*vec4(position,1.)).xyz;')
-    shader.fragmentShader = 'uniform float plaster; uniform float siren; varying vec3 site;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
+    shader.fragmentShader = 'uniform sampler2D room; uniform float plaster; uniform float siren; varying vec3 site;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 p = site;
       float base = smoothstep(0.1,1.8,p.y);
       if (p.z < -14.32 && p.x < 10.5 && p.x > -1.55) {
-        vec2 cell = abs(mod(p.xz-vec2(.04,-19.5),vec2(2.57,4.25))-vec2(1.285,2.125));
-        float tube = max(0.,1.-length(cell*vec2(.64,.41)));
-        float wall = min(min(p.x+1.33,10.42-p.x), min(-14.34-p.z,p.z+24.72));
-        float shadow = .32+.68*smoothstep(-.1,1.4,wall);
-        float shelf = max(abs(p.x-2.95)-2.43,min(abs(p.z+17.56),abs(p.z+20.69))-.56);
-        if(p.y<.24) shadow *= .16+.84*smoothstep(0.,.78,shelf);
-        float falloff = shadow*(.54+.46*base);
-        vec3 fluorescent = mix(vec3(.50,.75,.84),vec3(1.,.82,.67),smoothstep(1.5,8.,p.x));
-        outgoingLight *= fluorescent*(.12+falloff*(.6+tube*1.04));
+        vec4 lighting = texture2D(room,(p.xz+vec2(3.,28.))*.0625);
+        float falloff = lighting.r*(1.08+.92*base);
+        if (p.y<.24) falloff *= lighting.g;
+        vec3 fluorescent = mix(vec3(.50,.75,.84),vec3(1.,.82,.67),lighting.b);
+        outgoingLight *= fluorescent*(.12+falloff);
         if (plaster>.5) {
           if(p.y<1.17) outgoingLight *= vec3(.13,.36,.36);
           if(abs(p.y-1.24)<.028) outgoingLight *= vec3(.82,.19,.08);
@@ -120,7 +143,7 @@ export function litStore(material,name) {
           vec2 bounce = (cameraPosition.xz-p.xz)/(cameraPosition.y-.12);
           vec2 uv = p.xz - bounce*3.8;
           vec2 lamp = abs(mod(uv-vec2(.04,-19.5),vec2(2.57,4.25))-vec2(1.285,2.125));
-          outgoingLight += vec3(.11,.15,.13)*shadow*exp(-dot(lamp*vec2(4.,1.4),lamp*vec2(4.,1.4)));
+          outgoingLight += vec3(.11,.15,.13)*lighting.a*exp(-dot(lamp*vec2(4.,1.4),lamp*vec2(4.,1.4)));
         }
       } else {
         float entry = exp(-.055*dot(p.xz-vec2(6.,-14.),p.xz-vec2(6.,-14.)));

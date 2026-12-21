@@ -7,7 +7,11 @@ export function patrolControls(canvas, player) {
   window.addEventListener('blur', clear)
   document.addEventListener('pointerlockchange', clear)
   window.addEventListener('keydown', e => {
-    if (!player.playing || e.repeat || e.key === 'Alt') return
+    if (e.key==='Alt' || e.code==='Escape') {
+      if (!e.repeat) clear()
+      return
+    }
+    if (!player.playing || e.repeat) return
     press(e.code)
     if (e.code === 'Space') e.preventDefault()
   })

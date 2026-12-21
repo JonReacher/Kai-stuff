@@ -103,6 +103,7 @@ function characterMesh(data) {
   const female=name.includes('Female')
   const geo = new THREE.BufferGeometry()
   const colors=[], mapUV=[], vertex=[], js=[], ws=[]
+  const shared=new Map(), indices=[], sheets=[]
   const bones=data.bones.map(([name])=>{const b=new THREE.Bone();b.name=name;return b})
   const base=data.bones.map(row=>new THREE.Vector3(...row.slice(2)))
   for (const [i,[,parent]] of data.bones.entries()) {
@@ -142,6 +143,18 @@ function characterMesh(data) {
     const color=new THREE.Color(ink)
     for(let j=0;j<3;j++) {
       const i=faces[k+j]
+      // Share skinned vertices only across corners with identical UVs and
+      // fabric. UV seams remain intact when a local texture is loaded.
+      const u=uv[(k+j)*2], w=uv[(k+j)*2+1]
+      const key=i+'_'+ink+'_'+u+'_'+w+'_'+face
+      const prior=shared.get(key)
+      if (prior!==undefined) {
+        indices.push(prior)
+        continue
+      }
+      indices.push(shared.size)
+      shared.set(key,shared.size)
+      sheets.push(u,w)
       v.fromArray(position,i*3)
       vertex.push(v.x,v.y,v.z)
       const n=averaged.attributes.normal
@@ -154,21 +167,23 @@ function characterMesh(data) {
       for (let n=0;n<4;n++) { js.push(joints[i*4+n]); ws.push(weights[i*4+n]) }
     }
   }
+  geo.setIndex(indices)
   geo.setAttribute('position',new THREE.Float32BufferAttribute(vertex,3))
   geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3))
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(mapUV,2))
   geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(js,4))
   geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(ws,4))
-  const mat=new THREE.MeshPhongMaterial({map:fabric(skin,hair,shirt),vertexColors:true,shininess:9,specular:0x151615,side:THREE.DoubleSide})
+  const mat=new THREE.MeshPhongMaterial({map:fabric(skin,hair,shirt),vertexColors:true,shininess:9,specular:0x151615})
   const mesh=new THREE.SkinnedMesh(geo,mat)
   mesh.name=name
   mesh.add(bones[0])
   mesh.bind(new THREE.Skeleton(bones))
   mesh.normalizeSkinWeights()
-  mesh.frustumCulled=false
+  // Conservative bound includes both raised hands, the crouch and stride.
+  mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,top*.5,0),1.46)
   mesh.userData.height=top
-  bindSheet(name,mesh,uv)
+  bindSheet(name,mesh,sheets)
   return mesh
 }
 

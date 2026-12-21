@@ -47,10 +47,12 @@ export function createPickups(scene, level, model) {
   const hit = new THREE.Vector3()
   let reserve = 60
 
-  function target(camera) {
+  function target(camera, surfaceDistance) {
     ray.origin.copy(camera.position)
     camera.getWorldDirection(ray.direction)
-    let nearest = level.world.cast(ray.origin, ray.direction, 2.55)?.distance ?? 2.55
+    let nearest = surfaceDistance === undefined
+      ? level.world.cast(ray.origin,ray.direction,2.55)?.distance ?? 2.55
+      : Math.min(2.55,surfaceDistance)
     let selected
     for (const item of items) {
       if (!ray.intersectBox(item.bounds, hit)) continue
@@ -75,8 +77,7 @@ export function createPickups(scene, level, model) {
       return amount
     },
     get reserve() { return reserve },
-    collect(camera) {
-      const item = target(camera)
+    collect(camera, item = target(camera)) {
       if (!item) return false
       item.anchor.removeFromParent()
       items.splice(items.indexOf(item), 1)

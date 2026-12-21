@@ -50,10 +50,11 @@ export function batch(root) {
     obj.removeFromParent()
   })
   root.add(mesh)
+  return mesh
 }
 
 export function panel(parent, map, x, y, z, width, height, yaw = 0) {
-  const material = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: .08, side: THREE.DoubleSide })
+  const material = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: .08, side: THREE.DoubleSide, forceSinglePass: true })
   const obj = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material)
   obj.position.set(x, y, z)
   obj.rotation.y = yaw

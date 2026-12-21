@@ -39,7 +39,7 @@ export function trace(world, actors, camera) {
     if (score < best) { best = score; focus = npc }
   }
   if (hit) focus = hit.visible && hit.state !== 'secured' && hit.distance <= orderRange ? hit : null
-  return { hit, head, focus, impact: !hit && surface ? surface.point : null }
+  return { hit, head, focus, surfaceDistance: surface?.distance ?? 85, impact: !hit && surface ? surface.point : null }
 }
 
 export function createPatrol(world, actors, pickups, effect) {
@@ -143,8 +143,8 @@ export function createPatrol(world, actors, pickups, effect) {
       order(npc, effect)
     }
     const arrest = npc?.armed && npc.state === 'surrender' && npc.distance <= contactRange
-    const ammo = !arrest && pickups.target(camera)
-    if (input.interact && ammo && pickups.collect(camera)) effect('ammo')
+    const ammo = !arrest && pickups.target(camera,target.surfaceDistance)
+    if (input.interact && ammo && pickups.collect(camera,ammo)) effect('ammo')
     secure(arrest ? npc : null, dt, input.hold)
     const shots = state.shots
     if (input.fire && !(arrest && input.hold)) shoot(target)
@@ -186,7 +186,8 @@ export function createPatrol(world, actors, pickups, effect) {
         if (!state.hp) { state.result = 'Officer down'; return }
       }
     }
-    state.solved = suspects.filter(n => n.state === 'secured' || n.state === 'down').length
+    state.solved = 0
+    for (const n of suspects) if (n.state === 'secured' || n.state === 'down') state.solved++
     if (state.solved === suspects.length && suspects.length) {
       state.result = 'Scene secure'
       effect('clear')

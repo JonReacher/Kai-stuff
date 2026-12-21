@@ -25,7 +25,7 @@ export function report(id, info) {
 let sound = true, context
 export function beep(frequency = 440) {
   if (!sound || !window.AudioContext) return
-  context ??= new AudioContext()
+  context ??= new AudioContext({latencyHint:'interactive'})
   const osc = context.createOscillator()
   const gain = context.createGain()
   const now = context.currentTime
@@ -38,7 +38,7 @@ export function beep(frequency = 440) {
   osc.stop(now + .16)
 }
 
-export const settings = { sensitivity: 1, hud: true }
+export const settings = { sensitivity: 1, hud: true, quality: 'Auto' }
 export function setupMenu() {
   for (const id of Object.keys(modelURLs)) {
     const item = document.createElement('div')
@@ -73,6 +73,7 @@ export function setupMenu() {
   function value(id,text) { get(id).querySelector('span').textContent = text }
   function refresh() {
     value('sense', Math.round(settings.sensitivity*100)+'%')
+    value('quality',settings.quality)
     value('audio',sound?'On':'Off')
     value('display',settings.hud?'On':'Off')
     value('inspect',get('debug').hidden?'Off':'On')
@@ -83,9 +84,19 @@ export function setupMenu() {
     refresh()
   }
   get('sense').onclick = () => sensitivity(1)
+  get('quality').onclick = () => {
+    const modes = ['Auto','Performance','High']
+    settings.quality = modes[(modes.indexOf(settings.quality)+1)%modes.length]
+    refresh()
+  }
   get('audio').onclick = () => { sound=!sound; refresh() }
   get('display').onclick = () => { settings.hud=!settings.hud; refresh() }
-  get('inspect').onclick = () => { get('debug').hidden=!get('debug').hidden; refresh() }
+  get('inspect').onclick = () => {
+    get('debug').hidden=!get('debug').hidden
+    frames=0
+    last=performance.now()
+    refresh()
+  }
   refresh()
   start.onclick = () => onStart?.(false)
   get('restart').onclick = () => onStart?.(true)
@@ -106,6 +117,10 @@ export function setupMenu() {
     else return
     e.preventDefault()
   })
+  const hp = get('unit').querySelector('b'), rounds = get('ammo').querySelector('b')
+  const reserve = get('reserve'), weapon = get('weapon'), prompt = get('prompt')
+  const progress = get('progress'), damage = get('damage'), reticle = get('reticle')
+  const shown = {}
   let frames = 0, last = performance.now()
   return {
     ready(fn) {
@@ -128,6 +143,8 @@ export function setupMenu() {
       show('home')
     },
     setPlaying(mode) {
+      frames = 0
+      last = performance.now()
       menu.hidden = mode !== 'menu'
       get('hud').hidden = mode !== 'play'
       get('released').hidden = mode !== 'free'
@@ -151,26 +168,54 @@ export function setupMenu() {
     },
     update(now, player, pickups, state) {
       if (player.playing) {
-        for (const id of ['ammo','unit']) get(id).hidden = !settings.hud
-        get('reticle').hidden = !settings.hud || state.aiming
-        get('unit').querySelector('b').textContent = state.hp
-        get('health').style.setProperty('--hp', state.hp+'%')
-        get('ammo').querySelector('b').textContent = state.rounds
-        get('weapon').textContent = state.reload ? 'RELOADING' : 'AK-47'
-        get('damage').style.opacity = state.hurtTime * 2
-        get('progress').hidden = !state.progress
-        get('progress').firstElementChild.style.width = state.progress*100 + '%'
-        get('prompt').textContent = settings.hud && !state.result ? state.prompt : ''
-        get('reserve').textContent = pickups.reserve
+        const hud = settings.hud
+        if (shown.hud!==hud) {
+          shown.hud = hud
+          get('ammo').hidden = get('unit').hidden = !hud
+        }
+        if (reticle.hidden!==(!hud || state.aiming)) reticle.hidden = !hud || state.aiming
+        if (shown.hp!==state.hp) {
+          hp.textContent = shown.hp = state.hp
+          get('health').style.setProperty('--hp',state.hp+'%')
+        }
+        if (shown.rounds!==state.rounds) rounds.textContent = shown.rounds = state.rounds
+        if (shown.reserve!==pickups.reserve) reserve.textContent = shown.reserve = pickups.reserve
+        if (shown.reload!==!!state.reload) {
+          shown.reload = !!state.reload
+          weapon.textContent = state.reload ? 'RELOADING' : 'AK-47'
+        }
+        if (shown.hurt!==state.hurtTime) {
+          shown.hurt = state.hurtTime
+          damage.style.opacity = state.hurtTime*2
+        }
+        if (shown.progress!==state.progress) {
+          shown.progress = state.progress
+          progress.hidden = !state.progress
+          progress.firstElementChild.style.transform = 'scaleX('+state.progress+')'
+        }
+        const text = hud && !state.result ? state.prompt : ''
+        if (shown.prompt!==text) prompt.textContent = shown.prompt = text
       }
       frames++
-      if (now - last < 400) return
-      get('fps').textContent = Math.round(frames * 1000 / (now - last)) + ' FPS'
+      if (get('debug').hidden || now - last < 400) return
+      get('fps').textContent = Math.round(frames * 1000 / (now - last)) + ' FPS  /  ' + get('screen').height + 'p'
       get('position').textContent = 'XYZ  ' + player.feet.toArray().map(v => v.toFixed(2)).join('   ')
       frames = 0
       last = now
     },
   }
+}
+
+const samples = []
+function makeSample(gun) {
+  const count = Math.floor(context.sampleRate*(gun ? .53 : .135))
+  const burst = context.createBuffer(1,count,context.sampleRate)
+  const wave = burst.getChannelData(0)
+  for (let i=0;i<count;i++) {
+    const t=i/count
+    wave[i]=((Math.random()-.5)+(gun?.31*Math.sin(185*t-102*t*t):0))*Math.exp(-t*6)
+  }
+  return burst
 }
 
 export function playEffect(type) {
@@ -188,19 +233,13 @@ export function playEffect(type) {
   if (tones[type]) beep(tones[type])
   if (!['incoming','fire','reload','ready','cuffs','order','step'].includes(type)) return
   const gun = type === 'incoming' || type === 'fire'
-  const duration = gun ? .53 : .135
-  const count = Math.floor(context.sampleRate*duration)
-  const burst = context.createBuffer(1,count,context.sampleRate)
-  const wave = burst.getChannelData(0)
-  for (let i=0; i<count; i++) {
-    const t = i/count
-    wave[i] = ((Math.random()-.5) + (gun ? .31*Math.sin(185*t-102*t*t) : 0)) * Math.exp(-t*6)
-  }
+  const burst = samples[gun ? 1 : 0] ??= makeSample(gun)
   const src = context.createBufferSource()
   const filter = context.createBiquadFilter()
   filter.type = gun || type==='step' ? 'lowpass' : 'highpass'
   filter.frequency.value = type==='step' ? 210 : type === 'incoming' ? 920 : 2450
   src.buffer = burst
+  src.playbackRate.value = .98 + Math.random()*.04
   src.connect(filter).connect(context.destination)
   src.start()
 }

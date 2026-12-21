@@ -8,7 +8,7 @@ const key = name => name.toLowerCase().replace(/\.001$/, '').replace(/[^a-z0-9]/
 export function bindSheet(name, mesh, uv) {
   const id = key(name)
   if (!sheets.has(id)) sheets.set(id, { targets: [] })
-  sheets.get(id).targets.push({ mesh, uv })
+  sheets.get(id).targets.push({ geometry:mesh.geometry, material:mesh.material, uv })
 }
 
 export function enableSheets(button, picker) {
@@ -30,13 +30,12 @@ export function enableSheets(button, picker) {
         map.colorSpace = THREE.SRGBColorSpace
         map.wrapS = map.wrapT = THREE.RepeatWrapping
         map.anisotropy = 4
-        for (const { mesh, uv } of entry.targets) {
-          mesh.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-          const material = mesh.material
+        for (const { geometry, material, uv } of entry.targets) {
+          geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
           if (material.userData.plaster) material.userData.plaster.value = 0
           material.map = map
           material.color.set(0xffffff)
-          material.vertexColors = false
+          material.vertexColors = material.userData.bakedLight === true
           material.alphaTest = .4
           material.needsUpdate = true
         }

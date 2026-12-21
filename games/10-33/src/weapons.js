@@ -132,10 +132,11 @@ export function createWeapons(camera, assets) {
   let phase = 0, zoom = 0, kick = 0
   return {
     rig, mixer, toggleAttachment,
+    prepare(renderer) { return renderer.compileAsync(scene,camera) },
     fire() { kick = Math.min(1, kick + .79) },
     update(dt, speed, time, state) {
       const damp = THREE.MathUtils.damp
-      zoom = damp(zoom, state.aiming ? 1 : 0, 17, dt)
+      zoom = damp(zoom, state.aiming ? 1 : 0, 26, dt)
       const loading = state.reload / reloadTime
       const tilt = Math.sin(loading * Math.PI)
       const change = Math.pow(tilt, 4)

@@ -26,6 +26,7 @@ export function makeRoutes(level) {
     cells.set(i*100+j,node)
     nodes.push(node)
   }
+  const queue = []
   return (position, score, limit = 8) => {
     let first, closest = 1.1
     for (const node of nodes) {
@@ -36,10 +37,11 @@ export function makeRoutes(level) {
     if (!first) return []
     first.from = null
     first.cost = 0
-    const queue = [first]
+    queue.length = 0
+    queue.push(first)
     let best, value = -Infinity
     for (const current of queue) {
-      const s = score(current.p, current.cost)
+      const s = score(current.p,current.cost,value)
       if (s > value) { best = current; value = s }
       if (current.cost >= limit) continue
       for (const next of current.links) {

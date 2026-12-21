@@ -39,9 +39,23 @@ Open the Vite URL in a desktop browser and click **Start patrol**. Head into the
 | Esc | Pause and release the mouse |
 | Up / Down and Enter | Select a menu option. Left and right adjust sensitivity |
 
-If a browser blocks pointer lock, move the mouse normally and use the edges of the window to keep turning. Left and right mouse still work. **Options** includes sensitivity, sound, HUD and diagnostics. Spoken commands use an installed English voice when available.
+If a browser blocks pointer lock, move the mouse normally and use the edges of the window to keep turning. Left and right mouse still work. **Options** includes mouse sensitivity, graphics, sound, HUD and diagnostics. Spoken commands use an installed English voice when available.
 
 The rifle starts with 30 rounds loaded and 60 in reserve. Each case adds 30 rounds. Reloading takes 1.8 seconds and fills only the available space in the magazine.
+
+## Graphics and frame rate
+
+Choose **Options → Graphics** before a patrol or from the pause menu. Click the setting or press Enter to cycle through the three modes.
+
+| Mode | Rendering |
+| --- | --- |
+| Auto | Starts at up to 720p, scales down under sustained load and recovers when performance stabilizes. The usual range is 360–930 pixels high. |
+| Performance | Keeps the drawing buffer between 300 and 540 pixels high for slower machines. |
+| High | Keeps the full viewport resolution up to 930 pixels high and uses detailed shelf meshes at all distances. |
+
+The menu and HUD keep their screen resolution in every mode. Press **backquote** to see FPS and the current 3D buffer height. The animated menu background runs at up to 30 FPS. Gameplay follows the browser refresh rate and available rendering time.
+
+In Auto and Performance, distant shelf products use lower detail. The collision geometry stays the same. At low resolutions, holding the camera still inside the store lets the renderer reuse the static surfaces and their depth. People, door movement, weapon effects and hit detection keep updating. Moving, turning, zooming or resizing invalidates that view.
 
 ## Local assets
 
@@ -84,6 +98,8 @@ Edit [src/config.js](src/config.js) to make adjustments.
 | Module | Responsibility |
 | --- | --- |
 | [main.js](src/main.js) | Startup, render loop, shot effects and mission restart |
+| [performance.js](src/performance.js) | Frame timing and adaptive resolution |
+| [scenery/interior.js](src/scenery/interior.js) | Static interior color and depth reuse |
 | [controls.js](src/controls.js) | Buffered keyboard and mouse actions |
 | [patrol.js](src/patrol.js) | Hit detection, surrender, arrests, damage, ammunition and outcomes |
 | [behavior.js](src/behavior.js) | Sound, last known positions, cover, surrender and hostage reactions |
@@ -107,4 +123,4 @@ npm run build
 npm run preview
 ```
 
-The tests use in-memory geometry and mocked requests. The production output in `dist/` runs the fallback scene unless the host separately serves assets at `/models/`. Use `npm run dev` for the local models. The renderer adapts to the viewport with antialiasing and a maximum render height of 930 pixels.
+The tests use in-memory geometry and mocked requests. The production output in `dist/` runs the fallback scene unless the host separately serves assets at `/models/`. Use `npm run dev` for the local models. The WebGL renderer uses a single sample per pixel to reduce GPU load.

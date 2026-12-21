@@ -1,17 +1,18 @@
 import * as THREE from 'three'
 import { box, glow, group, label, panel, texture, batch } from './paint.js'
 
-function tire(parent, x, z) {
+function tire(parent, x, z, wheels) {
   const sign = Math.sign(x)
   for (const [radius, width, offset, color] of [
     [.395, .26, 0, 0x0b0c0e], [.26, .03, .14, 0x45484d],
     [.228, .04, .155, 0x23242a], [.137, .045, .17, 0x8f9293], [.077, .05, .18, 0x575b63],
   ]) {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 28),
-      new THREE.MeshPhongMaterial({ color, shininess: 35, specular: radius>.35 ? 0x151619 : 0x72747b }))
-    wheel.rotation.z = Math.PI / 2
-    wheel.position.set(x + sign * offset, .4, z)
-    parent.add(wheel)
+    const wheel = radius>.35 ? wheels.rubber : wheels.metal
+    const frame = new THREE.Matrix4().makeRotationZ(Math.PI/2)
+    frame.scale(new THREE.Vector3(radius,width,radius))
+    frame.setPosition(x+sign*offset,.4,z)
+    wheel.setMatrixAt(wheel.count,frame)
+    wheel.setColorAt(wheel.count++,new THREE.Color(color))
   }
   for (let i=0;i<12;i++) {
     const angle=i*Math.PI/6
@@ -23,6 +24,14 @@ function tire(parent, x, z) {
 // A boxy black-and-white sedan with a sloped windshield and period light bar.
 export function cruiser(parent) {
   const car = group(parent, 2.6, 0, 5.8, -1.19)
+  const wheel = (count,specular) => {
+    const result = new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,24),
+      new THREE.MeshPhongMaterial({shininess:35,specular}),count)
+    result.count=0
+    car.add(result)
+    return result
+  }
+  const wheels = {rubber:wheel(4,0x151619), metal:wheel(16,0x72747b)}
   const dark = 0x0c1227, trim = 0x424864, chrome = 0x9292ab
   box(car, 0x060814, 0, .32, 0, 1.93, .23, 5.02)
   box(car, dark, 0, .64, 0, 2, .56, 5.16)
@@ -72,7 +81,7 @@ export function cruiser(parent) {
     panel(car, police, x * 1.034, .704, side * -.25 - .18, 1.39, .34, yaw)
     panel(car, label('07', '#e4e4f5'), x * 1.01, .86, 1.97, .28, .13, yaw)
     panel(car, label('911', '#ccd9fa'), x * 1.01, .84, -2.08, .36, .14, yaw)
-    for (const z of [-1.7, 1.74]) tire(car, side * .931, z)
+    for (const z of [-1.7, 1.74]) tire(car, side * .931, z, wheels)
     box(car, dark, x * 1.09, 1.048, .746, .28, .12, .17)
     box(car, side > 0 ? 0x405487 : 0xa22048, x * 1.09, 1.11, .75, .25, .024, .16)
     box(car, 0x141a37, x * .927, 1.21, -.2, .048, .51, 2.07)
@@ -95,9 +104,9 @@ export function cruiser(parent) {
   box(car, 0xe3e0ce, 0, 1.635, -.32, .28, .118, .284)
   box(car, 0x13172c, .72, 1.475, -1.963, .021, 1.058, .021).rotation.x = -.105
   box(car, 0x080a19, 0, .015, 0, 2.14, .015, 5.32)
-  batch(car)
+  const panels = batch(car)
   const phase = { value: 0 }
-  car.children.find(child=>child.isInstancedMesh).material.onBeforeCompile = shader => {
+  panels.material.onBeforeCompile = shader => {
     shader.uniforms.phase = phase
     shader.vertexShader = 'varying vec3 bodyPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nbodyPos = (instanceMatrix*vec4(position,1.)).xyz;')

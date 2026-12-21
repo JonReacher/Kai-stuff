@@ -6,7 +6,8 @@ export function createPlayer(screen, level, setPlaying, notify, settings) {
   camera.rotation.order = 'YXZ'
   const feet = level.spawn.clone()
   const controls = new PointerLockControls(camera, screen)
-  const keys = new Set()
+  const keys = new Set(), taps = new Set()
+  const down = code => keys.has(code) || taps.has(code)
   const velocity = new THREE.Vector3(), direction = new THREE.Vector3()
   let eye = 1.64, mode = 'menu', pending = false, fallback = false
   let edge = 0
@@ -16,6 +17,7 @@ export function createPlayer(screen, level, setPlaying, notify, settings) {
     controls.enabled = next === 'play'
     screen.style.cursor = controls.enabled ? 'none' : ''
     keys.clear()
+    taps.clear()
     velocity.setScalar(0)
     edge = 0
     setPlaying(mode)
@@ -64,7 +66,10 @@ export function createPlayer(screen, level, setPlaying, notify, settings) {
       return
     }
     if (e.code === 'Escape') return release()
-    if (mode === 'play') keys.add(e.code)
+    if (mode === 'play' && !e.repeat) {
+      keys.add(e.code)
+      taps.add(e.code)
+    }
   })
   window.addEventListener('keyup', e => {
     if (e.key === 'Alt' && mode !== 'menu') e.preventDefault()
@@ -89,17 +94,27 @@ export function createPlayer(screen, level, setPlaying, notify, settings) {
     update(dt, aiming = false, actors) {
       controls.pointerSpeed = (aiming ? .44 : .83) * settings.sensitivity
       if (fallback) camera.rotation.y += edge * dt * 2.8 * controls.pointerSpeed
-      camera.fov = THREE.MathUtils.damp(camera.fov, aiming ? 46 : 70, 18, dt)
-      camera.updateProjectionMatrix()
-      const crouching = keys.has('KeyC')
-      const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight')
-      const nextEye = THREE.MathUtils.damp(eye, crouching ? 1.02 : 1.64, 14, dt)
-      if (nextEye < eye || level.world.clear(feet, nextEye + .16)) eye = nextEye
+      const target = aiming ? 46 : 70
+      if (camera.fov!==target) {
+        camera.fov = THREE.MathUtils.damp(camera.fov,target,26,dt)
+        if (Math.abs(camera.fov-target)<.01) camera.fov=target
+        camera.updateProjectionMatrix()
+      }
+      const crouching = down('KeyC')
+      const sprinting = down('ShiftLeft') || down('ShiftRight')
+      const goal = crouching ? 1.02 : 1.64
+      if (eye!==goal) {
+        const nextEye = Math.abs(eye-goal)<.001 ? goal : THREE.MathUtils.damp(eye, goal, 19, dt)
+        if (nextEye < eye || level.world.clear(feet, nextEye + .16)) eye = nextEye
+      }
       const speed = aiming ? 1.55 : eye < 1.52 || crouching ? 1.75 : sprinting ? 6.2 : 3.35
-      direction.set(keys.has('KeyD') - keys.has('KeyA'), 0, keys.has('KeyS') - keys.has('KeyW'))
+      direction.set(down('KeyD') - down('KeyA'), 0, down('KeyS') - down('KeyW'))
+      taps.clear()
       direction.normalize().applyAxisAngle(camera.up, camera.rotation.y).multiplyScalar(speed)
-      velocity.lerp(direction, 1 - Math.exp(-16 * dt))
-      level.world.move(feet, velocity.x * dt, velocity.z * dt, eye + .16, actors)
+      const braking = direction.dot(velocity) <= 0
+      velocity.lerp(direction, 1 - Math.exp(-(braking ? 48 : 32)*dt))
+      if (velocity.lengthSq()<.0001) velocity.setScalar(0)
+      else level.world.move(feet,velocity.x*dt,velocity.z*dt,eye+.16,actors)
       camera.position.copy(feet).y += eye
       camera.updateMatrixWorld()
       return velocity.length()

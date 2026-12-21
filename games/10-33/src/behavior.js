@@ -57,7 +57,7 @@ function planRoute(npc, actors, world, goal) {
   const dx = from.x-origin.x, dz = from.z-origin.z
   const length = Math.hypot(dx,dz) || 1
   const lateral = npc.side
-  npc.path = npc.route(from,(p,cost) => {
+  npc.path = npc.route(from,(p,cost,best) => {
     if (cost < .8 || actors.some(n=>n!==npc && n.state!=='down' && p.distanceToSquared(n.actor.position)<.85)) return -Infinity
     const travel = from.distanceTo(p)
     if (goal === 'patrol') {
@@ -67,13 +67,19 @@ function planRoute(npc, actors, world, goal) {
     a.copy(p).y += 1.33
     const dist = a.distanceTo(origin)
     if (dist < 1.6) return -Infinity
-    const blocked = !!world.cast(a,line.subVectors(origin,a).normalize(),dist)
-    if (escape) return (blocked ? 6 : 0) + Math.min(8,dist) - cost*.38
-    if (seek) return (blocked ? 0 : 4) - Math.abs(dist-3.2) - .34*cost
     const flank = ((p.x-from.x)*dz-(p.z-from.z)*dx)/length
     const angle = Math.abs(flank) + .35*lateral*flank
-    if (hide) return (blocked ? 6 : 0) + angle*.45 - cost*.68 - Math.abs(dist-4)*.28
-    return (blocked ? -3 : 2) + angle*.78 - Math.abs(dist-4.9)*.56 - cost*.28
+    const score = escape ? Math.min(8,dist) - cost*.38
+      : seek ? -Math.abs(dist-3.2) - .34*cost
+      : hide ? angle*.45 - cost*.68 - Math.abs(dist-4)*.28
+      : angle*.78 - Math.abs(dist-4.9)*.56 - cost*.28
+    // Even with ideal cover this point cannot improve the route. Keep the
+    // same scoring rule, but avoid a triangle raycast for a losing candidate.
+    const cover = escape || hide
+    const bonus = cover ? 6 : seek ? 4 : 2
+    if (score+bonus<=best) return -Infinity
+    const blocked = !!world.cast(a,line.subVectors(origin,a).normalize(),dist)
+    return score + (blocked===cover ? bonus : cover || seek ? 0 : -3)
   }, goal === 'patrol' ? 3 : escape || seek ? 8 : 4.6)
   npc.side *= -1
   npc.plan = goal === 'patrol' ? 3.4 : escape ? 2.65 : 1.75

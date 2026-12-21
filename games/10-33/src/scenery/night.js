@@ -7,43 +7,21 @@ export function addSky(scene) {
   const map = texture(2400, 1200, (ctx, w, h) => {
     const horizon = h / 2
     const sky = ctx.createLinearGradient(0, 370, 0, horizon + 8)
-    for (const [y, color] of [[0, '#070f31'], [.42, '#182358'], [.73, '#493877'], [.94, '#b35681'], [1, '#e0817d']]) {
+    for (const [y, color] of [[0,'#05090e'], [.56,'#10222d'], [.89,'#29434a'], [1,'#736f57']]) {
       sky.addColorStop(y, color)
     }
     ctx.fillStyle = sky
     ctx.fillRect(0, 0, w, h)
-    for (let i = 0; i < 2050; i++) {
-      const x = Math.floor(random() * w)
-      const y = Math.floor(random() * horizon)
-      ctx.fillStyle = random() > .85 ? '#fff8dd' : '#a6bdff9a'
-      ctx.fillRect(x, y, 1, 1)
-      if (i % 29 === 0) {
-        ctx.fillStyle = '#a6bdff88'
-        ctx.fillRect(x - 1, y, 3, 1)
-        ctx.fillRect(x, y - 1, 1, 3)
-      }
-    }
-    for (let i = 0; i < 130; i++) {
-      const x = Math.floor(random() * w)
-      const y = Math.floor(horizon - 15 - random() * 100)
-      ctx.fillStyle = y < horizon - 77 ? '#23265c' : '#4b3774'
-      for (let j = 0; j < 15; j++) {
-        ctx.fillRect(x + Math.floor(random() * 65), y + Math.floor(random() * 6), 10 + Math.floor(random() * 46), 1 + Math.floor(random() * 3))
-      }
-    }
-    const mx = w / 4 - 16, my = horizon - 142
-    const light = ctx.createRadialGradient(mx, my, 12, mx, my, 76)
-    light.addColorStop(0, '#ffdfb852')
-    light.addColorStop(1, '#747ce700')
-    ctx.fillStyle = light
-    ctx.fillRect(mx - 76, my - 76, 152, 152)
-    for (let y = -14; y <= 14; y++) {
-      const dx = Math.round(Math.sqrt(14.4 ** 2 - y * y))
-      ctx.fillStyle = y > 7 ? '#ffdfb8' : '#fff4ce'
-      ctx.fillRect(mx - dx, my + y, 2 * dx, 1)
+    for (let i=0;i<370;i++) {
+      const x=random()*w, y=horizon-random()*250
+      const grad=ctx.createRadialGradient(x,y,1,x,y,120)
+      grad.addColorStop(0,'#0208112f')
+      grad.addColorStop(1,'#060c1300')
+      ctx.fillStyle=grad
+      ctx.fillRect(x-120,y-120,240,240)
     }
     for (let layer = 0; layer < 3; layer++) {
-      ctx.fillStyle = ['#3e346c', '#232558', '#101737'][layer]
+      ctx.fillStyle = ['#1b3036', '#16262a', '#0d181e'][layer]
       for (let x = 0; x < w; x++) {
         const y = horizon - 31 + layer * 11 + Math.floor(
           9 * Math.cos(x * .036 + layer) + 6 * Math.sin(x * .086) + 3 * Math.cos(x * .182) + random() * 4)
@@ -95,9 +73,21 @@ export function roadside(parent) {
 }
 
 // Render a mirrored camera into a small buffer and break up the reflection
-// in world space. Only the fallback forecourt has a known flat ground plane.
-export function wetRoad(scene) {
-  const target = new THREE.WebGLRenderTarget(480, 270, {
+// in world space. The two preset forecourts share a ground plane at y=0.
+export function wetRoad(scene, station) {
+  const hide = station ? ['AsphaltDamaged','Ground','Road'].map(key=>station.getObjectByName(key)).filter(Boolean) : []
+  const rain = new THREE.BufferGeometry()
+  const random = randomStream(910)
+  const streaks = []
+  for(let i=0;i<2400;i++){
+    const x = random()*29-10, y = random()*11, z = 11-random()*23
+    if (station && z>-4 && x>-5 && x<16) continue
+    streaks.push(x,y,z,x-.026,y+.105+random()*.105,z)
+  }
+  rain.setAttribute('position',new THREE.Float32BufferAttribute(streaks,3))
+  const drops = new THREE.LineSegments(rain, new THREE.LineBasicMaterial({color:0xb2d1de,transparent:true,opacity:.12,depthWrite:false}))
+  scene.add(drops)
+  const target = new THREE.WebGLRenderTarget(640, 360, {
     magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter,
   })
   const mirror = new THREE.PerspectiveCamera()
@@ -125,14 +115,14 @@ export function wetRoad(scene) {
         vec2 p = world.xz;
         vec2 uv = gl_FragCoord.xy / resolution;
         uv.y = 1. - uv.y;
-        float grain = hash(floor(p * 29.));
-        float ripple = hash(floor(p * vec2(3., 24.)));
+        float grain = hash(floor(p * 120.));
+        float ripple = hash(floor(p * vec2(16., 48.)));
         float pools = sin(p.x*2.4 + sin(p.y*5.)) + sin(p.y*4. + p.x) + ripple;
         float wet = smoothstep(.4, 1.9, pools);
-        uv += vec2((grain-.5)*.019, (ripple-.45)*.11 + (grain-.45)*.04);
+        uv += vec2((grain-.5)*.019, (ripple-.45)*.055 + (grain-.45)*.029);
         vec3 reflection = texture2D(reflected, uv).rgb;
-        vec3 color = vec3(.009,.014,.043) * (.46 + .83*grain);
-        color += reflection * (.036 + .13 * wet + .052 * ripple) * (.55 + grain);
+        vec3 color = vec3(.011,.016,.019) * (.46 + .83*grain);
+        color += reflection * (.085 + .26 * wet + .095 * ripple) * (.55 + grain);
         color += vec3(.028,.019,.016) * max(0.,1. - length((p-vec2(5.,-3.))*vec2(.1,.23)));
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
@@ -140,8 +130,23 @@ export function wetRoad(scene) {
   })
   const road = new THREE.Mesh(new THREE.PlaneGeometry(115, 115), material)
   road.rotation.x = -Math.PI / 2
+  road.position.y = .006
+  if (station) {
+    road.scale.set(.305,.274,1)
+    road.position.set(8,.006,2.58)
+  }
   scene.add(road)
   return function reflect(renderer, camera) {
+    const t = performance.now()*.008
+    const attr = rain.attributes.position
+    for (let i=0;i<attr.count;i+=2){
+      const y = (streaks[i*3+1]-t%11+11)%11
+      attr.setY(i,y)
+      attr.setY(i+1,y+streaks[i*3+4]-streaks[i*3+1])
+    }
+    attr.needsUpdate=true
+    if (station && camera.position.z<-14) return
+    hide.forEach(obj=>obj.visible=false)
     road.visible = false
     renderer.getDrawingBufferSize(material.uniforms.resolution.value)
     mirror.copy(camera, false)
@@ -151,5 +156,6 @@ export function wetRoad(scene) {
     renderer.render(scene, mirror)
     renderer.setRenderTarget(null)
     road.visible = true
+    hide.forEach(obj=>obj.visible=true)
   }
 }

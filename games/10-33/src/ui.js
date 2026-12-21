@@ -1,4 +1,4 @@
-import { reloadTime } from './patrol.js'
+import { enableSheets } from './models/textures.js'
 import { drawLogo } from './logo.js'
 import { modelURLs } from './config.js'
 
@@ -38,108 +38,129 @@ export function beep(frequency = 440) {
   osc.stop(now + .16)
 }
 
+export const settings = { sensitivity: 1, hud: true }
 export function setupMenu() {
-  drawLogo()
   for (const id of Object.keys(modelURLs)) {
     const item = document.createElement('div')
     item.id = 'asset-' + id
     item.textContent = id + ' • loading…'
     get('assets').append(item)
   }
-  const start = get('start')
-  const buttons = [start, get('controls')]
-  const help = get('help')
-  const menu = get('menu')
-  const debug = get('debug')
-  let selected = 0
-  let onStart, ended = false
-  const select = index => {
-    selected = index
-    buttons.forEach((button, i) => button.classList.toggle('selected', i === selected))
+  const menu = get('menu'), start = get('start')
+  let page = 'home', chosen, onStart, ended = false, paused = false
+  function buttons() {
+    return [...get(page).querySelectorAll('button')].filter(el=> !el.hidden && !el.disabled)
   }
-  const showControls = show => {
-    help.hidden = !show
-    get('result').hidden = show || !ended
-    get('options').hidden = show
-    get('title').hidden = show || ended
-    if (!show) select(0)
+  function choose(el) {
+    if (!el) return
+    chosen?.classList.remove('selected')
+    chosen = el
+    chosen.classList.add('selected')
   }
-  buttons.forEach((button, i) => {
-    button.onmouseenter = button.onfocus = () => select(i)
-  })
-  start.onclick = () => {
-    beep(590)
-    if (onStart) onStart()
-    else notify('Loading station…')
+  function show(id) {
+    for (const name of ['home','help','prefs']) get(name).hidden = name!==id
+    page = id
+    choose(buttons()[0])
+    document.activeElement?.blur()
   }
-  get('controls').onclick = () => { beep(); showControls(true) }
-  get('back').onclick = () => { beep(); showControls(false) }
-  get('audio').onclick = () => {
-    sound = !sound
-    get('audio').setAttribute('aria-pressed', String(sound))
-    get('audio').querySelector('span').textContent = sound ? 'on' : 'off'
-    beep()
+  for (const el of menu.querySelectorAll('button')) {
+    el.onmouseenter = el.onfocus = () => { if (!el.disabled) choose(el) }
+    el.addEventListener('click',()=>beep(410))
   }
-  const toggleDebug = () => { debug.hidden = !debug.hidden }
-  get('inspect').onclick = toggleDebug
+  get('controls').onclick = () => show('help')
+  get('settings').onclick = () => show('prefs')
+  for (const el of menu.querySelectorAll('.return')) el.onclick = () => show('home')
+  function value(id,text) { get(id).querySelector('span').textContent = text }
+  function refresh() {
+    value('sense', Math.round(settings.sensitivity*100)+'%')
+    value('audio',sound?'On':'Off')
+    value('display',settings.hud?'On':'Off')
+    value('inspect',get('debug').hidden?'Off':'On')
+  }
+  const sensitivity = dir => {
+    const step = Math.round(settings.sensitivity*10)+dir
+    settings.sensitivity = (step>20 ? 3 : step<3 ? 20 : step)/10
+    refresh()
+  }
+  get('sense').onclick = () => sensitivity(1)
+  get('audio').onclick = () => { sound=!sound; refresh() }
+  get('display').onclick = () => { settings.hud=!settings.hud; refresh() }
+  get('inspect').onclick = () => { get('debug').hidden=!get('debug').hidden; refresh() }
+  refresh()
+  start.onclick = () => onStart?.(false)
+  get('restart').onclick = () => onStart?.(true)
+  get('released').onclick = () => onStart?.(false)
   document.addEventListener('keydown', e => {
-    if (e.repeat) return
-    if (e.code === 'Backquote' || e.key === '~') { toggleDebug(); e.preventDefault() }
-    if (menu.hidden) return
-    if (e.code === 'Escape') {
-      if (!debug.hidden) toggleDebug()
-      else showControls(false)
-    }
-    if (!help.hidden) return
-    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
-      e.preventDefault()
-      select(1 - selected)
-      buttons[selected].focus()
-      beep(330)
-    } else if (e.code === 'Enter' && document.activeElement.tagName !== 'BUTTON') {
-      e.preventDefault()
-      buttons[selected].click()
-    }
+    if (e.code==='Backquote') { if (!e.repeat) get('inspect').click(); e.preventDefault(); return }
+    if (menu.hidden || e.repeat) return
+    const list = buttons()
+    if (e.key==='Escape') {
+      if (page!=='home') show('home')
+      else if (paused) start.click()
+    } else if (e.key==='ArrowDown' || e.key==='ArrowUp') {
+      choose(list[(list.indexOf(chosen)+(e.key==='ArrowUp'?-1:1)+list.length)%list.length])
+      beep(280)
+    } else if (chosen===get('sense') && ['ArrowLeft','ArrowRight'].includes(e.key)) {
+      sensitivity(e.key==='ArrowRight'?1:-1)
+    } else if (e.key==='Enter' || e.code==='Space') chosen?.click()
+    else return
+    e.preventDefault()
   })
-
   let frames = 0, last = performance.now()
   return {
-    ready(fn) { onStart = fn },
+    ready(fn) {
+      drawLogo()
+      enableSheets(get('sheets'),get('picker'))
+      onStart = fn
+      start.disabled = false
+      start.textContent = 'Start patrol'
+      if (page==='home') choose(start)
+    },
     finish(s) {
       ended = true
+      paused = false
       get('result').querySelector('h2').textContent = s.result
       get('result').querySelector('p').textContent =
         `${s.arrests} detained   /   ${s.shots} shots   /   ${Math.round(s.time)}s`
-      showControls(false)
+      get('result').hidden = false
+      get('title').hidden = get('restart').hidden = true
       start.textContent = 'New patrol'
+      show('home')
     },
-    setPlaying(active) {
-      menu.hidden = active
-      get('hud').hidden = !active
-      if (active) {
+    setPlaying(mode) {
+      menu.hidden = mode !== 'menu'
+      get('hud').hidden = mode !== 'play'
+      get('released').hidden = mode !== 'free'
+      paused = mode==='menu' && !ended
+      if (mode==='play') {
         ended = false
-        showControls(false)
+        get('title').hidden = false
+        get('result').hidden = true
       }
-      if (!ended) start.textContent = 'Resume patrol'
-      select(0)
-      document.activeElement.blur()
+      if (paused) {
+        get('title').hidden = true
+        get('result').hidden = false
+        get('result').querySelector('h2').textContent = 'Paused'
+        get('result').querySelector('p').textContent = 'Armed robbery  /  Protect the hostages'
+        start.textContent = 'Resume'
+        get('restart').hidden = false
+        show('home')
+      }
+      document.activeElement?.blur()
       get('message').textContent = ''
     },
     update(now, player, pickups, state) {
       if (player.playing) {
-        const prompt = state.result || state.prompt
+        for (const id of ['ammo','unit']) get(id).hidden = !settings.hud
+        get('reticle').hidden = !settings.hud || state.aiming
         get('unit').querySelector('b').textContent = state.hp
+        get('health').style.setProperty('--hp', state.hp+'%')
         get('ammo').querySelector('b').textContent = state.rounds
-        get('weapon').textContent = state.reload ? 'RELOAD' : 'AK-47'
-        get('objective').querySelector('span').textContent = state.solved + '/' + state.total
+        get('weapon').textContent = state.reload ? 'RELOADING' : 'AK-47'
         get('damage').style.opacity = state.hurtTime * 2
-        get('threat').hidden = !state.warning
-        if (state.warning) get('threat').textContent = state.warning
-        get('reticle').classList.toggle('hit', state.hitTime > 0)
-        get('reticle').classList.toggle('hostile', !!state.focus?.armed && state.focus.state === 'watch')
-        get('progress').hidden = !state.progress && !state.reload
-        get('progress').firstElementChild.style.width = (state.progress || (1-state.reload/reloadTime))*100 + '%'
-        if (get('prompt').textContent !== prompt) get('prompt').textContent = prompt
+        get('progress').hidden = !state.progress
+        get('progress').firstElementChild.style.width = state.progress*100 + '%'
+        get('prompt').textContent = settings.hud && !state.result ? state.prompt : ''
         get('reserve').textContent = pickups.reserve
       }
       frames++
@@ -154,14 +175,20 @@ export function setupMenu() {
 
 export function playEffect(type) {
   if (type === 'ammo') notify('+30 reserve ammo')
-  if (type === 'cuffs') notify('Suspect detained')
-  if (type === 'order') notify('Police! Hands up!')
   if (!sound || !context) return
-  const tones = { order: 178, down: 116, cuffs: 665, clear: 920, ammo: 772, ready: 340 }
+  if (type==='order' && window.speechSynthesis && speechSynthesis.getVoices().some(v=>v.lang.startsWith('en') && v.localService)) {
+    const order = new SpeechSynthesisUtterance('Police! Hands up!')
+    order.voice = speechSynthesis.getVoices().find(v=>v.lang.startsWith('en') && v.localService)
+    order.pitch = .72
+    order.rate = 1.25
+    speechSynthesis.cancel()
+    speechSynthesis.speak(order)
+  }
+  const tones = { clear: 410 }
   if (tones[type]) beep(tones[type])
-  if (!['incoming','fire','reload','ready','cuffs'].includes(type)) return
+  if (!['incoming','fire','reload','ready','cuffs','order','step'].includes(type)) return
   const gun = type === 'incoming' || type === 'fire'
-  const duration = gun ? .29 : .115
+  const duration = gun ? .53 : .135
   const count = Math.floor(context.sampleRate*duration)
   const burst = context.createBuffer(1,count,context.sampleRate)
   const wave = burst.getChannelData(0)
@@ -171,8 +198,8 @@ export function playEffect(type) {
   }
   const src = context.createBufferSource()
   const filter = context.createBiquadFilter()
-  filter.type = gun ? 'lowpass' : 'highpass'
-  filter.frequency.value = type === 'incoming' ? 920 : 2450
+  filter.type = gun || type==='step' ? 'lowpass' : 'highpass'
+  filter.frequency.value = type==='step' ? 210 : type === 'incoming' ? 920 : 2450
   src.buffer = burst
   src.connect(filter).connect(context.destination)
   src.start()

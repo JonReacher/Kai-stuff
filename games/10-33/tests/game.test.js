@@ -1,3 +1,4 @@
+import { makeRoutes } from '../src/navigation.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
@@ -181,4 +182,17 @@ test('all five absent assets use their own fallback without reading any files', 
   assert.deepEqual(gltf.mock.calls.map(call => call.arguments[0]),
     ['/models/map.glb', '/models/arms.glb', '/models/ammo.glb', '/models/hazmat.glb'])
   assert.deepEqual(fbx.mock.calls.map(call => call.arguments[0]), ['/models/ak2.fbx'])
+})
+
+test('the route planner finds a walkable path around a shelf', () => {
+  const scene = new THREE.Group()
+  block(scene, 'Floor', [16,.1,16], [0,-.05,0])
+  block(scene, 'Shelf', [.7,2,3], [0,1,0])
+  const world = new CollisionWorld(scene)
+  const start = point(-2,0,0), end = point(2,0,0)
+  const route = makeRoutes({world, people:[start, end]})
+  const path = route(start, p => -p.distanceTo(end))
+  assert.ok(path.length>5 && path.some(p=>Math.abs(p.z)>1.74))
+  assert.ok(path.at(-1).distanceTo(end)<.4)
+  assert.ok(path.every(p=>world.clear(p,1.78)))
 })

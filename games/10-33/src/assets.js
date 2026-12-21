@@ -4,7 +4,7 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { localModel } from './models/local.js'
 import { modelURLs } from './config.js'
 
-export function applyPSXStyle(object) {
+export function applyPSXStyle(object, smooth = false) {
   const seen = new Set()
   object.traverse(mesh => {
     if (!mesh.isMesh) return
@@ -12,9 +12,9 @@ export function applyPSXStyle(object) {
     for (const material of materials) {
       for (const texture of Object.values(material ?? {})) {
         if (!texture?.isTexture || seen.has(texture)) continue
-        texture.magFilter = THREE.NearestFilter
-        texture.minFilter = THREE.NearestFilter
-        texture.generateMipmaps = false
+        texture.magFilter = smooth ? THREE.LinearFilter : THREE.NearestFilter
+        texture.minFilter = smooth ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter
+        texture.generateMipmaps = smooth
         texture.needsUpdate = true
         seen.add(texture)
       }
@@ -53,7 +53,7 @@ export async function loadModel(id, report) {
     const info = describe(root, clips)
     if (data.localFile) info.source = data.localFile
     if (!info.meshes.length) throw new Error('No renderable meshes')
-    applyPSXStyle(root)
+    applyPSXStyle(root,!!data.localFile)
     console.info(`[${id}] mesh names`, info.meshes)
     console.info(`[${id}] animation clips`, info.clips)
     report(id, info)

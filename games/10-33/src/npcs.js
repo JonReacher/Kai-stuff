@@ -3,6 +3,9 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import { findClip, fitModel, prepareModel } from './assets.js'
 import { mount } from './config.js'
 import { group, texture, panel } from './scenery/paint.js'
+import { person } from './models/people.js'
+import { makeRoutes } from './navigation.js'
+import { advance } from './behavior.js'
 import { worker, poseWorker } from './models/worker.js'
 
 function cloneWorker({ root, clips }) {
@@ -17,7 +20,7 @@ function cloneWorker({ root, clips }) {
   return { visual, clone, clips }
 }
 
-export function createNPCs(scene, level, model) {
+export function createNPCs(scene, level, model, pack = []) {
   const shadow = typeof document !== 'undefined' && texture(32,32,ctx => {
     const grad = ctx.createRadialGradient(16,16,0,16,16,16)
     grad.addColorStop(0,'#140c21c8')
@@ -25,10 +28,21 @@ export function createNPCs(scene, level, model) {
     ctx.fillStyle = grad
     ctx.fillRect(0,0,32,32)
   })
+  const route = level.world && makeRoutes(level)
+  const cast = [0, [1,2,5][Math.floor(Math.random()*3)], Math.random()<.5 ? 3 : 6, 7]
+  // Do not let a particular outfit reveal whether someone is carrying a gun.
+  for (let i=cast.length-1;i>0;i--) {
+    const swap = Math.floor(Math.random()*(i+1))
+    const file = cast[swap]
+    cast[swap] = cast[i]
+    cast[i] = file
+  }
   const actors = level.people.map((position, i) => {
     const armed = i === 0 || i === level.people.length - 1
-    const imported = prepareModel(model, cloneWorker)
-    const { visual, clone, clips } = imported ?? cloneWorker(worker(armed,i))
+    const file = pack[cast[i]]
+    const rig = file && person(file,armed)
+    const imported = !rig && prepareModel(model, cloneWorker)
+    const { visual, clone, clips } = rig ? {visual:rig.mesh,clone:rig.mesh,clips:[]} : imported ?? cloneWorker(worker(armed,i))
     const actor = group(scene, position.x, position.y, position.z)
     actor.add(visual)
     if (shadow) {
@@ -37,50 +51,52 @@ export function createNPCs(scene, level, model) {
       blob.material.depthWrite = false
     }
     const mixer = new THREE.AnimationMixer(clone)
-    const patrol = i % 2 === 1
     const idle = findClip(clips, /idle|stand|breath/i) ?? clips[0]
     const walk = findClip(clips, /patrol|walk/i)
-    const clip = patrol ? walk ?? idle : idle
-    if (clip) {
-      const action = mixer.clipAction(clip)
-      action.time = clip.duration * (i * .23)
+    if (idle) {
+      const action = mixer.clipAction(idle)
+      action.time = idle.duration * (i * .23)
       action.play()
     }
-    const direction = level.patrolAxis.clone()
-    return { actor, mixer, patrol, start: position.clone(), direction, sign: 1, visual,
-      armed, clone, imported: !!imported, idle, walk, walking: patrol, state: 'watch' }
+    const roles = i === 0 ? ['wary','wary','nervous','volatile','defiant'] : ['volatile','volatile','nervous','defiant','wary']
+    return { actor, mixer, rig, height: rig?.mesh.userData.height ?? 1.76, route, start: position.clone(), roles, side: i%2 ? 1 : -1, visual,
+      armed, clone, imported: !!imported, idle, walk, walking: false, state: 'watch' }
   })
-  const before = new THREE.Vector3()
+
+  let backup
+  const watch = {armed:false,state:'watch',lower:0}
+  if (pack[4] && level.station) {
+    backup = person(pack[4],false)
+    backup.mesh.position.set(3.72,0,-4.64)
+    backup.mesh.rotation.y=2.6
+    scene.add(backup.mesh)
+    backup.pose(watch,1,0)
+    level.world.blockers.push(new THREE.Box3(new THREE.Vector3(3.55,0,-4.81),new THREE.Vector3(3.89,1.76,-4.47)))
+  }
   return {
     actors,
     update(dt, camera) {
+      if (backup) backup.pose(watch,dt,actors[0].mixer.time)
       for (const npc of actors) {
-        const { actor, direction, sign, start, mixer, walk, idle } = npc
-        const watching = npc.armed && npc.visible && npc.distance < 10
-        const moving = npc.patrol && !watching && npc.state === 'watch'
+        const { actor, mixer, walk, idle } = npc
+        advance(npc,actors,level.world,camera,dt)
+        const moving = npc.moving
+        mixer.timeScale = moving && npc.alert ? 1.6 : 1
         if (moving !== npc.walking && walk && idle) {
           mixer.clipAction(moving ? idle : walk).fadeOut(.18)
           mixer.clipAction(moving ? walk : idle).reset().fadeIn(.18).play()
         }
         npc.walking = moving
         mixer.update(dt)
-        if (!npc.imported) poseWorker(npc, dt, mixer.time)
-        if (moving) {
-          const step = sign * dt * .63
-          before.copy(actor.position)
-          level.world.move(actor.position, direction.x * step, direction.z * step, 1.77)
-          if (camera && Math.hypot(actor.position.x-camera.position.x, actor.position.z-camera.position.z) < .46) {
-            actor.position.copy(before)
-          }
-          if (actor.position.distanceTo(start) > 1.02 || actor.position.distanceTo(before) < Math.abs(step) * .25) npc.sign *= -1
-        }
-        const goal = moving ? Math.atan2(direction.x * npc.sign, direction.z * npc.sign)
-          : camera && npc.visible ? Math.atan2(camera.position.x-actor.position.x, camera.position.z-actor.position.z) : 0
+        if (npc.rig) npc.rig.pose(npc,dt,mixer.time)
+        else if (!npc.imported) poseWorker(npc, dt, mixer.time)
+        const goal = npc.look ? Math.atan2(npc.look.x-actor.position.x,npc.look.z-actor.position.z)
+          : moving ? npc.heading : actor.rotation.y
         const delta = goal - actor.rotation.y
         actor.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1-Math.exp(-11*dt))
         const down = npc.state === 'down'
         npc.visual.rotation.x = THREE.MathUtils.damp(npc.visual.rotation.x, down ? -1.53 : 0, 9, dt)
-        npc.visual.position.y = THREE.MathUtils.damp(npc.visual.position.y, down ? .23 : 0, 10, dt)
+        npc.visual.position.y = THREE.MathUtils.damp(npc.visual.position.y, down ? .23 : !npc.rig ? -.44*npc.lower : 0, 10, dt)
       }
     },
   }

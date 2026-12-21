@@ -79,7 +79,8 @@ test('sliding door blocks player, commands and fire in both directions until it 
 })
 
 test('the first body in the line of fire intercepts a shot even if the suspect is aligned', () => {
-  const { step, actors, state } = fixture([[0,-3,true],[0,-1.5,false]])
+  const { step, actors, state, camera } = fixture([[0,-3,true],[0,-1.5,false]])
+  camera.lookAt(0,.96,-1.5)
   step({command:true})
   assert.equal(actors[1].state,'watch')
   assert.equal(actors[0].state,'watch')
@@ -96,16 +97,16 @@ test('a surrender stops incoming fire and prohibits shooting the suspect', () =>
   step({command:true})
   step({}, 90)
   assert.equal(state.hp, 100)
-  assert.equal(state.warning, '')
+  assert.equal(state.prompt,'Hold E to restrain')
   step({fire:true})
   assert.equal(state.result,'Unlawful force')
 })
 
-test('time to react, offscreen warning, damage, loss and a clean restart', () => {
+test('time to react, offscreen fire, damage, loss and a clean restart', () => {
   const { step, state, reset, actors, effects } = fixture([[0,3,true]])
   step({},60)
   assert.equal(state.hp,100)
-  assert.equal(state.warning,'SUSPECT BEHIND')
+  assert.equal(state.prompt,'')
   step({command:true},10)
   assert.equal(state.hp,80)
   assert.ok(state.hurtTime > 0)
@@ -154,4 +155,64 @@ test('ammo pickups are consumed once and restored for a new patrol', () => {
   assert.equal(pickups.reserve,60)
   step({interact:true})
   assert.equal(pickups.reserve,90)
+})
+
+function encounter() {
+  const call = fixture([[0,-3,true],[2,-3,false]])
+  call.actors[0].roles = ['volatile']
+  call.reset()
+  call.camera.lookAt(0,1,-3)
+  return call
+}
+
+test('a crouching suspect reacts to a shout or sprint without a warning prompt', () => {
+  for (const cue of [{command:true},{speed:5.4}]) {
+    const {actors,step,state} = encounter()
+    step({speed:3},100)
+    assert.equal(actors[0].goal,'crouch')
+    assert.equal(actors[0].lower,1)
+    step(cue)
+    assert.equal(actors[0].target,actors[1])
+    assert.ok(actors[0].lower<1)
+    step({},12)
+    assert.equal(state.prompt,'')
+    assert.equal(state.result,'')
+    assert.equal('warning' in state,false)
+    step({},10)
+    assert.equal(state.result,'Hostage lost')
+    assert.equal(actors[1].state,'down')
+  }
+})
+
+test('an interrupted draw or broken line of fire saves the hostage', () => {
+  for (const action of ['interrupt','block','interpose']) {
+    const {actors,step,state,world,camera} = encounter()
+    step({command:true})
+    step({},9)
+    if (action==='interrupt') {
+      camera.lookAt(0,1.24,-3)
+      step({fire:true})
+      assert.equal(actors[0].health,1)
+    } else if (action==='block') {
+      world.blockers.push(new THREE.Box3(new THREE.Vector3(.8,0,-4),new THREE.Vector3(1,2,-2)))
+    } else camera.position.set(.7,1.51,-3)
+    step({},24)
+    assert.equal(actors[0].target,null)
+    assert.equal(actors[1].state,'watch')
+    assert.equal(state.result,'')
+  }
+})
+
+test('a nervous suspect may reconsider, a defiant one keeps resisting', () => {
+  for (const role of ['nervous','defiant']) {
+    const {actors,step,reset} = fixture()
+    actors[0].roles = [role]
+    reset()
+    step({command:true})
+    assert.equal(actors[0].state,'watch')
+    step({},26)
+    step({command:true})
+    step({},16)
+    assert.equal(actors[0].state,role==='nervous'?'surrender':'watch')
+  }
 })

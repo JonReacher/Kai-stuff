@@ -1,6 +1,8 @@
 # 10-33
 
-A short first-person patrol at a 1990s gas station. Secure two armed suspects while protecting the bystanders. You can finish without firing a shot. The game includes a playable station, hands, rifle, animated characters and ammo cases built in Three.js.
+Pine County, October 1997. Respond to an armed robbery on Route 17. Secure the two suspects and keep the hostages alive. Every new patrol rolls a fresh set of reactions. Some calls can end without a shot.
+
+The source checkout runs with built-in models. The optional local pack adds the 6 Twelve gas station, store props, modular rifle and rigged people. The standalone HTML edition includes that pack and runs offline in a desktop browser with WebGL 2.
 
 ## Run locally
 
@@ -15,29 +17,31 @@ Open the Vite URL in a desktop browser and click **Start patrol**. Head into the
 
 ## Complete a patrol
 
-1. Look for the two suspects in orange suits carrying sidearms. The directional warning appears when an armed suspect has a clear line of sight within 10 m. Get behind cover to break contact.
-2. Center the reticle on a suspect. When the order prompt appears, press **F**. Wait for their hands to go up, approach within 2.35 m, then hold **E** until the bar fills. Releasing the key or turning away interrupts the arrest.
-3. Secure the second suspect. The result screen shows arrests, shots and elapsed time. **New patrol** resets the entire scene.
-
-An armed suspect can fire after 3.25 seconds of exposure. Each hit costs 20 HP. Two hits will take down an active threat. Shooting a civilian or someone who has surrendered ends the patrol, as does reaching zero HP. Use the prompts to identify people if you load custom outfits.
+1. Watch hands and body movement. Suspects can patrol, investigate sounds, move around shelving and retreat behind cover. Civilians may crouch or run. There are no markers identifying suspects or warning you about a hostage attack.
+2. Face someone and press **F** to shout. Some suspects raise their hands at once. Others need a second command at close range or refuse altogether. A shout, nearby sprint or gunfire can cause a crouching suspect to stand up and draw on a hostage.
+3. Check the line of fire. Shelves, doors and other people can block shots. If a suspect raises their hands, get within 2.35 m and hold **E** until the restraint bar fills. Turning away or letting go interrupts the arrest.
+4. The call ends when both suspects are secured or down. Losing a hostage, hitting a civilian or a surrendering suspect, or losing all your health ends the patrol in failure. **New patrol** resets the encounter.
 
 | Input | Action |
 | --- | --- |
-| Mouse | Look around |
+| Mouse | Look around with the cursor captured |
+| Alt | Freeze the call and free the cursor. Press Alt again or click to return |
 | W A S D | Move |
 | Hold Shift | Sprint |
 | Hold C | Crouch |
 | Hold right mouse or Q | Aim down sights |
 | Left mouse or Space | Fire once, or hold for automatic fire |
 | R | Reload from reserve |
-| F | Order the targeted suspect to surrender |
+| F | Shout a command |
 | Hold E | Restrain a nearby suspect with hands raised |
 | Tap E | Collect a targeted ammo box within 2.55 m |
 | ~ or backquote | Toggle FPS, player coordinates, mesh names and clip names |
 | Esc | Pause and release the mouse |
-| Up / Down and Enter | Select a menu option |
+| Up / Down and Enter | Select a menu option. Left and right adjust sensitivity |
 
-If the browser denies pointer lock, drag to look and use **Q** and **Space** to aim and fire. **Sound** toggles menu and gameplay effects. The rifle starts with 30 rounds loaded and 60 in reserve. Each green case adds 30 rounds to reserve. A reload takes 1.8 seconds and uses only enough rounds to fill the magazine.
+If a browser blocks pointer lock, move the mouse normally and use the edges of the window to keep turning. Left and right mouse still work. **Options** includes sensitivity, sound, HUD and diagnostics. Spoken commands use an installed English voice when available.
+
+The rifle starts with 30 rounds loaded and 60 in reserve. Each case adds 30 rounds. Reloading takes 1.8 seconds and fills only the available space in the magazine.
 
 ## Local assets
 
@@ -51,9 +55,15 @@ Create `public/models/` if your checkout omits the ignored folder. Copy only the
 | `public/models/ammo.glb` | `/models/ammo.glb` | Foxhead ammo boxes |
 | `public/models/hazmat.glb` | `/models/hazmat.glb` | imaginais Hazmat Workers |
 
-The optional local model pack contains `public/models/six-twelve.json` and `public/models/patrol-rifle.json`. Extract the pack in this project directory and restart Vite. The 6 Twelve layout uses the station and selected furniture from the props export. The rifle keeps its separate stock, grip, trigger and magazine. The meshes retain UV coordinates and use generated materials. The original texture files are external.
+Extract the optional local model pack in this project directory and restart Vite. **Diagnostics** shows which files loaded.
 
-Each loader tries the conventional file above first, then its local JSON export if available, then the built-in model. Press **~** to see which files loaded. The title screen always uses the built-in exterior. Imported maps appear when you start a patrol.
+| Local file under `public/models/` | Use |
+| --- | --- |
+| `six-twelve.json` | Station and selected furniture from the props export. Used for the title scene and the patrol when there is no custom map. |
+| `patrol-rifle.json` | Rifle with separate stock, grip, trigger and magazine. Used when the custom rifle is absent. |
+| `people.json` | Eight character meshes with their skeletons, skin weights and UVs. Four people appear in the store and an officer stands by the car at 6 Twelve. This pack takes priority over the worker model. |
+
+The local exports use generated materials until you choose matching diffuse sheets in **Options → Local textures**. Select multiple JPEG, PNG or WebP files together. Names match the exported material or character names, such as `Tiles`, `Foods_02`, `Character_15` and `ak47_body`. The game uses the original UVs for each match. Selected images stay in the current tab and clear on reload.
 
 Git ignores `public/models/` and the common binary art and archive extensions listed in `.gitignore`. The Vite watcher ignores this folder and the production build skips copying `public/`. Keep the development server local when using private assets. Anyone with access to that server can request files in its public folder.
 
@@ -76,6 +86,8 @@ Edit [src/config.js](src/config.js) to make adjustments.
 | [main.js](src/main.js) | Startup, render loop, shot effects and mission restart |
 | [controls.js](src/controls.js) | Buffered keyboard and mouse actions |
 | [patrol.js](src/patrol.js) | Hit detection, surrender, arrests, damage, ammunition and outcomes |
+| [behavior.js](src/behavior.js) | Sound, last known positions, cover, surrender and hostage reactions |
+| [navigation.js](src/navigation.js) | Reachable paths over collision-tested floor samples |
 | [models/](src/models/) | Built-in character and weapon geometry, poses and optional JSON mesh loading |
 | [assets.js](src/assets.js) | GLTFLoader, FBXLoader, animation lookup, fitting and `applyPSXStyle` |
 | [level.js](src/level.js) | Map layout, fog, parking lot and shop lighting |
@@ -83,7 +95,7 @@ Edit [src/config.js](src/config.js) to make adjustments.
 | [player.js](src/player.js) | PointerLockControls, damped movement and crouch headroom |
 | [weapons.js](src/weapons.js) | Camera rig, sight alignment, recoil, reload and attachment switching |
 | [pickups.js](src/pickups.js) | Center ray, obstruction checks and reserve ammo |
-| [npcs.js](src/npcs.js) | SkeletonUtils cloning, mixers and short patrol routes |
+| [npcs.js](src/npcs.js) | Character selection, skeletons, facing and locomotion |
 | [ui.js](src/ui.js) | Menu, HUD, sounds and debug overlay |
 | [scenery/](src/scenery/) | Shared night sky, station layouts, sliding door and cruiser |
 
@@ -95,4 +107,4 @@ npm run build
 npm run preview
 ```
 
-The tests use in-memory geometry and mocked requests. The production output in `dist/` runs the fallback scene unless the host separately serves assets at `/models/`. Use `npm run dev` for the local models. The renderer uses 640 × 360 at 16∶9, adjusts for other aspect ratios, and enlarges the buffer with pixelated CSS scaling.
+The tests use in-memory geometry and mocked requests. The production output in `dist/` runs the fallback scene unless the host separately serves assets at `/models/`. Use `npm run dev` for the local models. The renderer adapts to the viewport with antialiasing and a maximum render height of 930 pixels.

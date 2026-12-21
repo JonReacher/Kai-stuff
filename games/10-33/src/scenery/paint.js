@@ -61,17 +61,17 @@ export function panel(parent, map, x, y, z, width, height, yaw = 0) {
   return obj
 }
 
-export function label(text, ink, paper = null, font = '16px "Press Start 2P"') {
-  return texture(text.length * 16 + 6, 22, (ctx, w, h) => {
+export function label(text, ink, paper = null, font = '900 68px "Barlow Condensed"') {
+  return texture(text.length * 40 + 15, 80, (ctx, w, h) => {
     if (paper) {
       ctx.fillStyle = paper
       ctx.fillRect(0, 0, w, h)
     }
-    ctx.font = font
+    ctx.font = font.replace('24px','72px')
     ctx.fillStyle = ink
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(text, w / 2, h / 2 + 1, w - 4)
+    ctx.fillText(text, w / 2, h / 2 - 2, w - 8)
   })
 }
 

@@ -1,97 +1,106 @@
 import * as THREE from 'three'
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js'
 
-export function createPlayer(screen, level, setPlaying, notify) {
-  const camera = new THREE.PerspectiveCamera(70, 16 / 9, .04, 140)
+export function createPlayer(screen, level, setPlaying, notify, settings) {
+  const camera = new THREE.PerspectiveCamera(70, 16/9, .04, 140)
   camera.rotation.order = 'YXZ'
   const feet = level.spawn.clone()
-  let eye = 1.64
-  camera.position.copy(feet)
-  camera.position.y += eye
-  camera.lookAt(level.focus.x, camera.position.y, level.focus.z)
   const controls = new PointerLockControls(camera, screen)
-  controls.pointerSpeed = .84
   const keys = new Set()
-  const velocity = new THREE.Vector3()
-  const direction = new THREE.Vector3()
-  let playing = false, dragLook = false
-
-  function change(active, drag = false) {
-    playing = active
-    dragLook = drag
+  const velocity = new THREE.Vector3(), direction = new THREE.Vector3()
+  let eye = 1.64, mode = 'menu', pending = false, fallback = false
+  let edge = 0
+  const locked = () => document.pointerLockElement === screen
+  function change(next) {
+    mode = next
+    controls.enabled = next === 'play'
+    screen.style.cursor = controls.enabled ? 'none' : ''
     keys.clear()
-    velocity.set(0, 0, 0)
-    setPlaying(active)
+    velocity.setScalar(0)
+    edge = 0
+    setPlaying(mode)
   }
-
-  function useDragLook() {
-    if (playing) return
-    change(true, true)
-    notify('Mouse lock unavailable. Drag to look. Esc pauses.')
+  function release(next = 'menu') {
+    pending = fallback = false
+    change(next)
+    if (locked()) document.exitPointerLock()
   }
-
-  controls.addEventListener('lock', () => change(true))
-  controls.addEventListener('unlock', () => change(false))
-  document.addEventListener('pointerlockerror', useDragLook)
-  screen.addEventListener('pointermove', e => {
-    if (!dragLook || !e.buttons) return
-    camera.rotation.y -= e.movementX * .004
-    camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - e.movementY * .004, -1.54, 1.54)
+  function denied() {
+    if (!pending) return
+    pending = false
+    fallback = true
+    change('play')
+    notify('Mouse capture blocked. Move to the edge to turn.')
+  }
+  function start() {
+    if (pending) return
+    pending = true
+    if (locked()) return capture()
+    if (!screen.requestPointerLock || !document.exitPointerLock) return denied()
+    try { screen.requestPointerLock()?.catch(denied) } catch { denied() }
+  }
+  function capture() {
+    if (!pending && mode !== 'play') return document.exitPointerLock()
+    pending = fallback = false
+    change('play')
+  }
+  controls.addEventListener('lock', capture)
+  controls.addEventListener('unlock', () => {
+    if (mode === 'play' && !pending && !fallback) release()
+  })
+  document.addEventListener('pointerlockerror', denied)
+  screen.addEventListener('mousemove', event => {
+    if (!fallback || mode !== 'play') return
+    const amount = .002 * controls.pointerSpeed
+    camera.rotation.y -= event.movementX * amount
+    camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - event.movementY * amount, -1.54, 1.54)
+    edge = event.clientX < 3 ? 1 : event.clientX > innerWidth-4 ? -1 : 0
   })
   window.addEventListener('keydown', e => {
-    if (!playing) return
-    if (e.code === 'Escape') {
-      if (dragLook) change(false)
-      else controls.unlock()
+    if (mode === 'menu') return
+    if (e.code === 'AltLeft' || e.code === 'AltRight') {
+      e.preventDefault()
+      if (!e.repeat) mode === 'play' ? release('free') : start()
+      return
     }
-    keys.add(e.code)
+    if (e.code === 'Escape') return release()
+    if (mode === 'play') keys.add(e.code)
   })
-  window.addEventListener('keyup', e => keys.delete(e.code))
-  window.addEventListener('blur', () => {
-    keys.clear()
-    if (controls.isLocked) controls.unlock()
-    else if (dragLook) change(false)
+  window.addEventListener('keyup', e => {
+    if (e.key === 'Alt' && mode !== 'menu') e.preventDefault()
+    keys.delete(e.code)
   })
-
+  window.addEventListener('blur', () => { if (mode !== 'menu' || pending) release() })
+  function reset() {
+    feet.copy(level.spawn)
+    eye = 1.64
+    camera.fov = 70
+    camera.updateProjectionMatrix()
+    camera.position.copy(feet).y += eye
+    camera.lookAt(level.focus.x, camera.position.y, level.focus.z)
+    camera.updateMatrixWorld()
+  }
+  reset()
   return {
-    camera, feet,
-    get playing() { return playing },
-    start() {
-      if (!screen.requestPointerLock || !document.exitPointerLock) return useDragLook()
-      // PointerLockControls listens for pointerlockchange. Request directly
-      // to also catch browsers that return a rejected permission promise.
-      try { screen.requestPointerLock()?.catch(useDragLook) } catch { useDragLook() }
-    },
-    pause() {
-      if (controls.isLocked) controls.unlock()
-      else change(false)
-    },
-    reset() {
-      feet.copy(level.spawn)
-      eye = 1.64
-      camera.fov = 70
-      camera.updateProjectionMatrix()
-      camera.position.copy(feet)
-      camera.position.y += eye
-      camera.lookAt(level.focus.x, camera.position.y, level.focus.z)
-      camera.updateMatrixWorld()
-    },
+    camera, feet, start, pause: () => release(), reset,
+    get playing() { return mode === 'play' },
+    get free() { return mode === 'free' },
+    get mode() { return mode },
     update(dt, aiming = false, actors) {
-      controls.pointerSpeed = aiming ? .46 : .84
-      camera.fov = THREE.MathUtils.damp(camera.fov, aiming ? 49 : 70, 16, dt)
+      controls.pointerSpeed = (aiming ? .44 : .83) * settings.sensitivity
+      if (fallback) camera.rotation.y += edge * dt * 2.8 * controls.pointerSpeed
+      camera.fov = THREE.MathUtils.damp(camera.fov, aiming ? 46 : 70, 18, dt)
       camera.updateProjectionMatrix()
       const crouching = keys.has('KeyC')
       const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight')
-      const targetEye = crouching ? 1.02 : 1.64
-      const nextEye = THREE.MathUtils.damp(eye, targetEye, 14, dt)
+      const nextEye = THREE.MathUtils.damp(eye, crouching ? 1.02 : 1.64, 14, dt)
       if (nextEye < eye || level.world.clear(feet, nextEye + .16)) eye = nextEye
       const speed = aiming ? 1.55 : eye < 1.52 || crouching ? 1.75 : sprinting ? 6.2 : 3.35
       direction.set(keys.has('KeyD') - keys.has('KeyA'), 0, keys.has('KeyS') - keys.has('KeyW'))
       direction.normalize().applyAxisAngle(camera.up, camera.rotation.y).multiplyScalar(speed)
-      velocity.lerp(direction, 1 - Math.exp(-13 * dt))
+      velocity.lerp(direction, 1 - Math.exp(-16 * dt))
       level.world.move(feet, velocity.x * dt, velocity.z * dt, eye + .16, actors)
-      camera.position.copy(feet)
-      camera.position.y += eye
+      camera.position.copy(feet).y += eye
       camera.updateMatrixWorld()
       return velocity.length()
     },

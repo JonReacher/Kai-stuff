@@ -4,7 +4,7 @@ import { CollisionWorld } from './collision.js'
 import { mapSettings } from './config.js'
 import { buildStation } from './scenery/station.js'
 import { sixTwelve } from './scenery/six-twelve.js'
-import { addSky } from './scenery/night.js'
+import { addSky, wetRoad } from './scenery/night.js'
 
 const down = new THREE.Vector3(0, -1, 0)
 const up = new THREE.Vector3(0, 1, 0)
@@ -86,8 +86,8 @@ export function planMap(root, world, settings) {
 }
 
 function lightStation(scene, { spawn, focus }) {
-  scene.add(new THREE.HemisphereLight(0xa6beff, 0x73668f, 1.15))
-  const moon = new THREE.DirectionalLight(0x91aaff, 1.18)
+  scene.add(new THREE.HemisphereLight(0xd6ede9, 0x544a47, 1.14))
+  const moon = new THREE.DirectionalLight(0x93bdd4, .95)
   moon.position.set(-6, 10, 4)
   scene.add(moon)
   const lot = spawn.clone().lerp(focus, .47)
@@ -103,13 +103,13 @@ function lightStation(scene, { spawn, focus }) {
 }
 
 export function createLevel(scene, map) {
-  scene.fog = new THREE.FogExp2(0x36356c, .018)
+  scene.fog = new THREE.FogExp2(0x15252a, .025)
   addSky(scene)
   let layout = prepareModel(map, ({ root }) => {
     if (root.name === 'six-twelve') {
       const plan = sixTwelve(root)
       scene.add(root)
-      return { root, ...plan, imported: true }
+      return { root, ...plan, imported: true, station: true, reflect: wetRoad(scene,root) }
     }
     root.scale.multiplyScalar(mapSettings.scale)
     root.rotation.y += mapSettings.yaw

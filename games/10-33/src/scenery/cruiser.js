@@ -4,16 +4,20 @@ import { box, glow, group, label, panel, texture, batch } from './paint.js'
 function tire(parent, x, z) {
   const sign = Math.sign(x)
   for (const [radius, width, offset, color] of [
-    [.395, .26, 0, 0x080915], [.26, .03, .14, 0x686882],
-    [.215, .04, .155, 0x191c36], [.152, .045, .17, 0x777689], [.084, .05, .18, 0x30324d],
+    [.395, .26, 0, 0x0b0c0e], [.26, .03, .14, 0x45484d],
+    [.228, .04, .155, 0x23242a], [.137, .045, .17, 0x8f9293], [.077, .05, .18, 0x575b63],
   ]) {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 12),
-      new THREE.MeshBasicMaterial({ color }))
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 28),
+      new THREE.MeshPhongMaterial({ color, shininess: 35, specular: radius>.35 ? 0x151619 : 0x72747b }))
     wheel.rotation.z = Math.PI / 2
     wheel.position.set(x + sign * offset, .4, z)
     parent.add(wheel)
   }
-  box(parent, 0xcfc6b6, x + sign * .195, .51, z, .012, .04, .14)
+  for (let i=0;i<12;i++) {
+    const angle=i*Math.PI/6
+    box(parent,0x07080c,x+sign*.178,.4+Math.cos(angle)*.184,z+Math.sin(angle)*.184,.009,.046,.055).rotation.x=angle
+  }
+  box(parent, 0xcfc6b6, x + sign * .195, .509, z, .012, .014, .08)
 }
 
 // A boxy black-and-white sedan with a sloped windshield and period light bar.
@@ -49,6 +53,8 @@ export function cruiser(parent) {
     box(car, 0xffcf76, side * .956, .76, 2.672, .092, .213, .05)
     box(car, 0xfff0b8, side * .7, .778, 2.675, .355, .19, .08)
     box(car, 0xffaf59, side * .7, .64, 2.675, .355, .039, .08)
+    box(car, 0x443c37, side * .7, .778, 2.72, .014, .19, .008)
+    for(let i=0;i<4;i++) box(car,0x766042,side*.956,.684+i*.05,2.7,.092,.009,.006)
     box(car, 0xf59b47, x, .74, 2.43, .022, .18, .23)
     glow(car, 0xff8634, side * .72, .78, 2.78, 2.65, 2.26, .79)
     glow(car, 0xffe2ae, side * .72, .78, 2.79, 1.7, .14, .8)
@@ -90,9 +96,29 @@ export function cruiser(parent) {
   box(car, 0x13172c, .72, 1.475, -1.963, .021, 1.058, .021).rotation.x = -.105
   box(car, 0x080a19, 0, .015, 0, 2.14, .015, 5.32)
   batch(car)
+  const phase = { value: 0 }
+  car.children.find(child=>child.isInstancedMesh).material.onBeforeCompile = shader => {
+    shader.uniforms.phase = phase
+    shader.vertexShader = 'varying vec3 bodyPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nbodyPos = (instanceMatrix*vec4(position,1.)).xyz;')
+    shader.fragmentShader = 'uniform float phase; varying vec3 bodyPos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float h = bodyPos.y;
+      float z = bodyPos.z;
+      if(h < 1.52 && z < 2.65) {
+        float sweep = exp(-abs(h-1.29+z*.057)*18.) + .6*exp(-abs(h-.91)*22.);
+        float stripe = smoothstep(.18,.9,h);
+        vec3 hue = mix(vec3(1.,.04,.02),vec3(.016,.19,1.),phase);
+        float spill = exp(-abs(z+.28)*1.23) * smoothstep(.3,1.68,h);
+        outgoingLight *= .24 + .59*stripe;
+        outgoingLight += vec3(.021,.034,.046)*sweep + hue*spill*(.12+.42*sweep);
+      }
+      #include <opaque_fragment>
+    `)
+  }
   return {
     object: car,
     animate(time) {
+      phase.value = .5+.5*Math.sin(time*6)
       for (const { side, flash, flare, spill } of strobes) {
         const k = .55 + .43 * side * Math.sin(time * 6)
         flash.material.opacity = k

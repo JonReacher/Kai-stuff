@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { order, resetBehavior, think } from './behavior.js'
 
 export const reloadTime = 1.8
 const capacity = 30
@@ -15,20 +16,22 @@ export function trace(world, actors, camera) {
   camera.getWorldDirection(probe.direction)
   const surface = world.cast(probe.origin, probe.direction, 85)
   let nearest = surface?.distance ?? 85
-  let hit = null, focus = null, best = Infinity
+  let hit = null, head = false, focus = null, best = Infinity
   for (const npc of actors) {
     if (npc.state === 'down') continue
     const feet = npc.actor.position
+    const scale = (npc.height ?? 1.76)/1.76
     for (const [y, width, height] of zones) {
-      bounds.min.set(-width, y-height/2, -width).add(feet)
-      bounds.max.set(width, y+height/2, width).add(feet)
+      const offset = npc.lower * (y < 1 ? .20 : .44) + (1-scale)*y
+      bounds.min.set(-width, y-height/2-offset, -width).add(feet)
+      bounds.max.set(width, y+height/2-offset, width).add(feet)
       if (probe.intersectBox(bounds, contact)) {
         const d = probe.origin.distanceTo(contact)
-        if (d < nearest) { nearest = d; hit = npc }
+        if (d < nearest) { nearest = d; hit = npc; head = y>1.5 }
       }
     }
     if (!npc.visible || npc.state === 'secured') continue
-    chest.copy(feet).y += 1.22
+    chest.copy(feet).y += 1.22 - .44*npc.lower
     const d = chest.distanceTo(probe.origin)
     const r = probe.distanceToPoint(chest)
     if (d > orderRange || r > Math.min(.65 + d * .076, d * .72)) continue
@@ -36,7 +39,7 @@ export function trace(world, actors, camera) {
     if (score < best) { best = score; focus = npc }
   }
   if (hit) focus = hit.visible && hit.state !== 'secured' && hit.distance <= orderRange ? hit : null
-  return { hit, focus, impact: !hit && surface ? surface.point : null }
+  return { hit, head, focus, impact: !hit && surface ? surface.point : null }
 }
 
 export function createPatrol(world, actors, pickups, effect) {
@@ -47,23 +50,23 @@ export function createPatrol(world, actors, pickups, effect) {
     Object.assign(state, {
       hp: 100, rounds: capacity, cooldown: 0, reload: 0, progress: 0, shots: 0,
       prompt: '', time: 0, result: '', solved: 0, total: suspects.length, hitTime: 0,
-      hurtTime: 0, aiming: false, focus: null, flash: 0, arrests: 0, warning: '',
+      hurtTime: 0, aiming: false, focus: null, flash: 0, arrests: 0,
     })
     holding = null
     pickups.reset()
     for (const npc of actors) {
       npc.actor.position.copy(npc.start)
-      Object.assign(npc, { state: 'watch', timer: 0, flash: 0, sign: 1, health: 2, visible: false, distance: Infinity })
+      resetBehavior(npc)
+      if (npc.visual) {
+        npc.visual.rotation.x = 0
+        npc.visual.position.y = 0
+      }
+      Object.assign(npc, { state: 'watch', timer: 0, flash: 0, health: 2, visible: false, distance: Infinity })
+      if (npc.lower) npc.goal = npc.armed ? 'crouch' : 'hostage'
+      npc.rig?.pose(npc,1,0)
     }
   }
   reset()
-
-  function command(npc) {
-    if (!npc?.armed || npc.state !== 'watch') return
-    npc.state = 'yielding'
-    npc.timer = .85
-    effect('order', npc)
-  }
 
   function shoot(target) {
     if (state.cooldown > 0 || state.reload > 0 || !state.rounds) return
@@ -77,12 +80,16 @@ export function createPatrol(world, actors, pickups, effect) {
     state.hitTime = .17
     if (!npc.armed || npc.state !== 'watch') {
       state.result = npc.armed ? 'Unlawful force' : 'Civilian hit'
-    } else if (--npc.health === 0) {
+    } else if (--npc.health === 0 || target.head) {
       npc.state = 'down'
       npc.timer = 0
+      npc.target = null
       effect('down')
     } else {
-      npc.timer = Math.max(npc.timer, 1.3)
+      npc.stagger = .56
+      npc.cover = 1.5
+      npc.plan = 0
+      npc.timer = 1.5
     }
   }
 
@@ -117,9 +124,9 @@ export function createPatrol(world, actors, pickups, effect) {
       effect('reload')
     }
     state.aiming = !!input.aim && !state.reload
-    state.warning = ''
     for (const npc of actors) {
-      chest.copy(npc.actor.position).y += 1.33
+      npc.threatened = false
+      chest.copy(npc.actor.position).y += 1.33 - .44*npc.lower
       delta.subVectors(camera.position, chest)
       npc.distance = delta.length()
       npc.visible = npc.distance < 13 && !world.cast(chest, delta.normalize(), npc.distance)
@@ -131,48 +138,62 @@ export function createPatrol(world, actors, pickups, effect) {
     const target = trace(world, actors, camera)
     const npc = target.focus
     state.focus = npc
-    if (input.command) command(npc)
-    let closest = Infinity
+    if (input.command) {
+      effect('order',npc)
+      order(npc, effect)
+    }
+    const arrest = npc?.armed && npc.state === 'surrender' && npc.distance <= contactRange
+    const ammo = !arrest && pickups.target(camera)
+    if (input.interact && ammo && pickups.collect(camera)) effect('ammo')
+    secure(arrest ? npc : null, dt, input.hold)
+    const shots = state.shots
+    if (input.fire && !(arrest && input.hold)) shoot(target)
+    if (state.result) return
+    const noise = state.shots>shots ? 16 : input.command ? 9 : input.speed>4.2 ? 6.8 : 0
+    for (const suspect of suspects) think(dt,suspect,actors,world,camera,noise)
+    for (const other of actors) {
+      if (!other.armed) think(dt,other,actors,world,camera,noise)
+      const kneeling = other.goal==='crouch' || other.goal==='hostage' || other.state==='secured' ||
+        (other.goal==='escape' && !other.path.length)
+      other.lower = THREE.MathUtils.damp(other.lower,kneeling ? 1 : 0,10,dt)
+    }
     for (const npc of suspects) {
       if (npc.state !== 'watch') continue
-      if (!npc.visible || npc.distance > orderRange) {
-        npc.timer = Math.max(0, npc.timer - dt * 2)
+      if (npc.target) {
+        if (npc.drawTime <= 0) {
+          npc.target.state = 'down'
+          npc.target = null
+          npc.flash = .075
+          effect('incoming',npc)
+          state.result = 'Hostage lost'
+          return
+        }
         continue
       }
-      if (npc.distance < closest) {
-        closest = npc.distance
-        delta.subVectors(npc.actor.position, camera.position).applyAxisAngle(camera.up, -camera.rotation.y)
-        const angle = Math.atan2(delta.x, -delta.z)
-        state.warning = Math.abs(angle) > 2.48 ? 'SUSPECT BEHIND'
-          : angle < -.46 ? 'SUSPECT LEFT' : angle > .46 ? 'SUSPECT RIGHT' : 'ARMED SUSPECT'
+      if (!npc.shooting) {
+        npc.timer = Math.max(0, npc.timer - dt * 2)
+        continue
       }
       npc.timer += dt
       if (npc.timer >= 3.25) {
         npc.timer -= 1.4
         npc.flash = .075
+        npc.plan = 0
+        npc.cover = 1.2
         state.hp = Math.max(0, state.hp - 20)
         state.hurtTime = .46
         effect('incoming', npc)
         if (!state.hp) { state.result = 'Officer down'; return }
       }
     }
-    const arrest = npc?.armed && npc.state === 'surrender' && npc.distance <= contactRange
-    const ammo = !arrest && pickups.target(camera)
-    if (input.interact && ammo && pickups.collect(camera)) effect('ammo')
-    secure(arrest ? npc : null, dt, input.hold)
-    if (input.fire && !(arrest && input.hold)) shoot(target)
-    if (state.result) return
     state.solved = suspects.filter(n => n.state === 'secured' || n.state === 'down').length
     if (state.solved === suspects.length && suspects.length) {
       state.result = 'Scene secure'
-      state.warning = ''
       effect('clear')
     }
     state.prompt = ''
     if (arrest && npc.state !== 'secured') state.prompt = 'Hold E to restrain'
     else if (ammo && !input.interact) state.prompt = 'Press E to pick up ammo'
-    else if (npc?.state === 'watch') state.prompt = npc.armed ? 'F  •  Order surrender' : 'Civilian  •  Do not fire'
-    else if (npc?.state === 'yielding') state.prompt = 'Complying…'
     else if (npc?.armed && npc.state === 'surrender') state.prompt = 'Move closer to restrain'
     else if (!state.rounds && !state.reload) state.prompt = pickups.reserve ? 'R  •  Reload' : 'Find ammunition'
   }

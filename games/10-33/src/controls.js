@@ -7,14 +7,14 @@ export function patrolControls(canvas, player) {
   window.addEventListener('blur', clear)
   document.addEventListener('pointerlockchange', clear)
   window.addEventListener('keydown', e => {
-    if (!player.playing || e.repeat) return
+    if (!player.playing || e.repeat || e.key === 'Alt') return
     press(e.code)
     if (e.code === 'Space') e.preventDefault()
   })
   window.addEventListener('keyup', e => held.delete(e.code))
   canvas.addEventListener('contextmenu', e => e.preventDefault())
   canvas.addEventListener('mousedown', e => {
-    if (player.playing && document.pointerLockElement) press(e.button)
+    if (player.playing && (e.button === 0 || e.button === 2)) press(e.button)
   })
   window.addEventListener('mouseup', e => held.delete(e.button))
   return function read() {

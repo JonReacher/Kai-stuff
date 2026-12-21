@@ -4,48 +4,56 @@ import { loadModel } from './assets.js'
 import { createLevel } from './level.js'
 import { createPlayer } from './player.js'
 import { createWeapons } from './weapons.js'
+import { loadPeople } from './models/people.js'
 import { createNPCs } from './npcs.js'
 import { createPickups } from './pickups.js'
 import { createPatrol } from './patrol.js'
 import { patrolControls } from './controls.js'
-import { setupMenu, report, playEffect, notify } from './ui.js'
+import { setupMenu, report, playEffect, notify, settings } from './ui.js'
 
 async function boot() {
   const ui = setupMenu()
   const screen = document.getElementById('screen')
-  const renderer = new THREE.WebGLRenderer({ canvas: screen, antialias: false })
+  const renderer = new THREE.WebGLRenderer({ canvas: screen, antialias: true })
   const scene = new THREE.Scene()
   const assets = {}
   await Promise.all([
-    document.fonts.load('16px "Press Start 2P"').catch(() => {}),
+    document.fonts.load('900 128px "Barlow Condensed"').catch(() => {}),
+    document.fonts.load('600 32px "Barlow Condensed"').catch(() => {}),
     ...Object.keys(modelURLs).map(async id => { assets[id] = await loadModel(id, report) }),
   ])
 
+  const people = await loadPeople()
+  if (people.length) report('hazmat',{source:'people.json',meshes:people.map(row=>row.name),clips:['Skeletal poses']})
   const level = createLevel(scene, assets.map)
-  const player = createPlayer(screen, level, ui.setPlaying, notify)
+  const player = createPlayer(screen, level, ui.setPlaying, notify, settings)
   const weapons = createWeapons(player.camera, assets)
-  const npcs = createNPCs(scene, level, assets.hazmat)
+  const npcs = createNPCs(scene, level, assets.hazmat,people)
   const pickups = createPickups(scene, level, assets.ammo)
   // This is also callable from the browser console with names from debug.
   window.toggleAttachment = weapons.toggleAttachment
 
   let titleScene = scene, titleLevel = level
-  if (level.imported) {
+  if (level.imported && !level.station) {
     titleScene = new THREE.Scene()
     titleLevel = createLevel(titleScene, null)
   }
   const menuCamera = new THREE.PerspectiveCamera(49, 16 / 9, .06, 140)
   function resize() {
     const aspect = innerWidth / innerHeight
-    const height = aspect < 1 ? 560 : 360
+    const height = Math.min(930, Math.round(innerHeight * Math.min(1.25,devicePixelRatio)))
     renderer.setSize(Math.round(height * aspect), height, false)
     player.camera.aspect = menuCamera.aspect = aspect
     player.camera.updateProjectionMatrix()
-    const portrait = aspect <= 1
-    const fov = 2 * Math.atan(.81 / Math.max(aspect, 1.03))
-    menuCamera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(fov), 48, 78)
-    menuCamera.position.set(0, 1.78, portrait ? 16 : 14)
-    menuCamera.rotation.set(portrait ? .124 : .047, portrait ? -.229 : 0, 0, 'YXZ')
+    const wide = aspect > 1.18
+    menuCamera.fov = Math.max(39, THREE.MathUtils.radToDeg(2*Math.atan(.607/Math.max(.74,aspect))))
+    if (titleLevel.station) {
+      menuCamera.position.set(.58,.96,1.32)
+      menuCamera.rotation.set(.052,wide ? -.03 : -.24,0,'YXZ')
+    } else {
+      menuCamera.position.set(-1.5,1,11.62)
+      menuCamera.rotation.set(.047,wide ? -.196 : -.47,0,'YXZ')
+    }
     menuCamera.updateProjectionMatrix()
   }
   resize()
@@ -69,8 +77,8 @@ async function boot() {
     }
   })
   let finishTime = 0
-  ui.ready(() => {
-    if (patrol.state.result) {
+  ui.ready(restart => {
+    if (restart || patrol.state.result) {
       patrol.reset()
       player.reset()
       for (const mark of marks) mark.removeFromParent()
@@ -79,7 +87,7 @@ async function boot() {
     }
     player.start()
   })
-  let introduced = false
+  let step = 0
   let previous = performance.now()
   renderer.setAnimationLoop(now => {
     const dt = THREE.MathUtils.clamp((now - previous) / 1000, 0, .08)
@@ -88,11 +96,10 @@ async function boot() {
     const input = readInput()
     const state = patrol.state
     if (player.playing) {
-      if (!introduced) {
-        notify('Detain the armed suspects. F to order surrender, hold E to cuff.')
-        introduced = true
-      }
       const speed = state.result ? 0 : player.update(dt, input.aim && !state.reload, npcs.actors)
+      input.speed = speed
+      step += speed*dt
+      if (step>1.62) { playEffect('step'); step = 0 }
       patrol.update(dt, player.camera, input)
       weapons.update(dt, speed, time, state)
       npcs.update(dt, player.camera)
@@ -104,6 +111,7 @@ async function boot() {
         ui.finish(state)
       }
     }
+    if (player.free) return
     const active = player.playing ? level : titleLevel
     active.animate?.(time, dt, player.feet)
     const camera = player.playing ? player.camera : menuCamera

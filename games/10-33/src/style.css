@@ -55,3 +55,26 @@ dd { margin: 0; color: #fff6db; text-align: right }
   #help dl { font-size: 5.5vw }
 }
 [hidden] { display: none !important }
+#result { position: absolute; left: 8%; top: 36%; text-transform: uppercase; text-shadow: .2em .2em #0b0c23 }
+#result h2 { font-size: clamp(16px,2.22vw,44px); color: var(--gold) }
+#result p { font: clamp(19px,2.4vw,42px) VT323,monospace }
+#objective, #threat { position: absolute; top: 4%; padding: .85em; font-size: .78em; background: #090f28c9 }
+#objective { left: 3%; border-left: 3px solid #689fff }
+#objective span { color: var(--gold) }
+#threat { left: 50%; transform: translateX(-50%); color: #ffda8d; border-bottom: 2px solid #ff5341 }
+#damage { position: absolute; inset: 0; background: radial-gradient(ellipse, transparent 32%, #c41227de); opacity: 0 }
+#reticle.hostile { background: #ff523e; box-shadow: 0 0 0 2px #230b14 }
+#reticle.hit { background: none; box-shadow: none }
+#reticle.hit::before, #reticle.hit::after { content: ''; position: absolute; height: 2px; width: 22px; left: -9px; top: 1px; background: #fff6cd; transform: rotate(45deg) }
+#reticle.hit::after { transform: rotate(-45deg) }
+#progress { position: absolute; left: 40%; bottom: 26%; width: 20%; height: 6px; background: #080d27c4 }
+#progress i { display: block; height: 100%; background: var(--gold) }
+#help { padding: 2.4%; max-height: 88%; overflow: auto }
+#help dl { font-size: min(2.1vw, 3.18vh); line-height: 1.28 }
+#message { max-width: 92%; font-size: clamp(18px,2.3vw,32px) }
+@media (max-aspect-ratio: 1) {
+  #help { padding: 6% }
+  #help dl { font-size: min(5vw,3.2vh) }
+  #threat { top: 11% }
+  #result { left: 5%; top: 9% }
+}

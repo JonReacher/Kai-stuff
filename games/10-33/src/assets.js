@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
+import { localModel } from './models/local.js'
 import { modelURLs } from './config.js'
 
 export function applyPSXStyle(object) {
@@ -34,15 +35,23 @@ export async function loadModel(id, report) {
   const url = modelURLs[id]
   const fbx = url.endsWith('.fbx')
   const failed = error => {
-    console.warn(`[${id}] Using box fallback for ${url}.`, error.message)
+    console.warn(`[${id}] Using built-in model for ${url}.`, error.message)
     report(id, null)
   }
   try {
     const loader = fbx ? new FBXLoader() : new GLTFLoader()
-    const data = await loader.loadAsync(url)
-    const root = fbx ? data : data.scene
+    let data, root
+    try {
+      data = await loader.loadAsync(url)
+      root = fbx ? data : data.scene
+    } catch (error) {
+      root = await localModel(id)
+      if (!root) throw error
+      data = { animations: [], localFile: root.name + '.json' }
+    }
     const clips = data.animations ?? []
     const info = describe(root, clips)
+    if (data.localFile) info.source = data.localFile
     if (!info.meshes.length) throw new Error('No renderable meshes')
     applyPSXStyle(root)
     console.info(`[${id}] mesh names`, info.meshes)

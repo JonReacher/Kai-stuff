@@ -2,35 +2,8 @@ import * as THREE from 'three'
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
 import { findClip, fitModel, prepareModel } from './assets.js'
 import { mount } from './config.js'
-import { box, group } from './scenery/paint.js'
-
-function boxWorker(index) {
-  const suit = [0xd79637, 0xb6bfaa, 0xbc693c, 0xe7ba40][index % 4]
-  const root = new THREE.Group()
-  const torso = group(root, 0, .82, 0)
-  torso.name = 'Torso'
-  box(torso, suit, 0, .284, 0, .502, .646, .342)
-  box(torso, 0x333348, 0, .052, 0, .516, .09, .36)
-  box(torso, suit, 0, .739, 0, .405, .433, .404)
-  box(torso, 0x232437, 0, .732, .15, .357, .252, .158)
-  box(torso, 0x65758e, 0, .788, .238, .281, .071, .021)
-  box(torso, 0x0e1532, 0, .581, .19, .169, .136, .19)
-  box(torso, 0x464556, 0, .357, -.194, .346, .502, .201)
-  for (const side of [-1, 1]) {
-    box(torso, suit, side * .316, .277, 0, .152, .557, .235)
-    box(torso, 0x232342, side * .316, -.023, .024, .158, .165, .222)
-    const leg = group(root, side * .129, .831, 0)
-    leg.name = side > 0 ? 'Left' : 'Right'
-    box(leg, suit, 0, -.312, 0, .205, .635, .277)
-    box(leg, 0x221e36, 0, -.708, .02, .223, .24, .319)
-  }
-  const clips = [
-    new THREE.AnimationClip('Idle', 3, [new THREE.NumberKeyframeTrack('Torso.position[y]', [0, 1.5, 3], [.82, .837, .82])]),
-    new THREE.AnimationClip('Patrol', 1, ['Left', 'Right'].map((leg, i) =>
-      new THREE.NumberKeyframeTrack(leg + '.rotation[x]', [0, .5, 1], i ? [.24, -.24, .24] : [-.24, .24, -.24]))),
-  ]
-  return { root, clips }
-}
+import { group, texture, panel } from './scenery/paint.js'
+import { worker, poseWorker } from './models/worker.js'
 
 function cloneWorker({ root, clips }) {
   const clone = SkeletonUtils.clone(root)
@@ -45,10 +18,24 @@ function cloneWorker({ root, clips }) {
 }
 
 export function createNPCs(scene, level, model) {
+  const shadow = typeof document !== 'undefined' && texture(32,32,ctx => {
+    const grad = ctx.createRadialGradient(16,16,0,16,16,16)
+    grad.addColorStop(0,'#140c21c8')
+    grad.addColorStop(1,'#140c2100')
+    ctx.fillStyle = grad
+    ctx.fillRect(0,0,32,32)
+  })
   const actors = level.people.map((position, i) => {
-    const { visual, clone, clips } = prepareModel(model, cloneWorker) ?? cloneWorker(boxWorker(i))
+    const armed = i === 0 || i === level.people.length - 1
+    const imported = prepareModel(model, cloneWorker)
+    const { visual, clone, clips } = imported ?? cloneWorker(worker(armed,i))
     const actor = group(scene, position.x, position.y, position.z)
     actor.add(visual)
+    if (shadow) {
+      const blob = panel(actor, shadow,0,.035,0,1.21,.97)
+      blob.rotation.x = -Math.PI/2
+      blob.material.depthWrite = false
+    }
     const mixer = new THREE.AnimationMixer(clone)
     const patrol = i % 2 === 1
     const idle = findClip(clips, /idle|stand|breath/i) ?? clips[0]
@@ -60,23 +47,40 @@ export function createNPCs(scene, level, model) {
       action.play()
     }
     const direction = level.patrolAxis.clone()
-    return { actor, mixer, patrol, start: position.clone(), direction, sign: 1 }
+    return { actor, mixer, patrol, start: position.clone(), direction, sign: 1, visual,
+      armed, clone, imported: !!imported, idle, walk, walking: patrol, state: 'watch' }
   })
   const before = new THREE.Vector3()
   return {
     actors,
-    update(dt) {
+    update(dt, camera) {
       for (const npc of actors) {
-        npc.mixer.update(dt)
-        if (!npc.patrol) continue
-        const { actor, direction, sign, start } = npc
-        const step = sign * dt * .63
-        before.copy(actor.position)
-        level.world.move(actor.position, direction.x * step, direction.z * step, 1.77)
-        if (actor.position.distanceTo(start) > 1.02 || actor.position.distanceTo(before) < Math.abs(step) * .25) {
-          npc.sign *= -1
+        const { actor, direction, sign, start, mixer, walk, idle } = npc
+        const watching = npc.armed && npc.visible && npc.distance < 10
+        const moving = npc.patrol && !watching && npc.state === 'watch'
+        if (moving !== npc.walking && walk && idle) {
+          mixer.clipAction(moving ? idle : walk).fadeOut(.18)
+          mixer.clipAction(moving ? walk : idle).reset().fadeIn(.18).play()
         }
-        actor.rotation.y = Math.atan2(direction.x * npc.sign, direction.z * npc.sign)
+        npc.walking = moving
+        mixer.update(dt)
+        if (!npc.imported) poseWorker(npc, dt, mixer.time)
+        if (moving) {
+          const step = sign * dt * .63
+          before.copy(actor.position)
+          level.world.move(actor.position, direction.x * step, direction.z * step, 1.77)
+          if (camera && Math.hypot(actor.position.x-camera.position.x, actor.position.z-camera.position.z) < .46) {
+            actor.position.copy(before)
+          }
+          if (actor.position.distanceTo(start) > 1.02 || actor.position.distanceTo(before) < Math.abs(step) * .25) npc.sign *= -1
+        }
+        const goal = moving ? Math.atan2(direction.x * npc.sign, direction.z * npc.sign)
+          : camera && npc.visible ? Math.atan2(camera.position.x-actor.position.x, camera.position.z-actor.position.z) : 0
+        const delta = goal - actor.rotation.y
+        actor.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1-Math.exp(-11*dt))
+        const down = npc.state === 'down'
+        npc.visual.rotation.x = THREE.MathUtils.damp(npc.visual.rotation.x, down ? -1.53 : 0, 9, dt)
+        npc.visual.position.y = THREE.MathUtils.damp(npc.visual.position.y, down ? .23 : 0, 10, dt)
       }
     },
   }

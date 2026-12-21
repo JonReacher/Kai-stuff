@@ -62,17 +62,34 @@ export function createPlayer(screen, level, setPlaying, notify) {
       // to also catch browsers that return a rejected permission promise.
       try { screen.requestPointerLock()?.catch(useDragLook) } catch { useDragLook() }
     },
-    update(dt) {
+    pause() {
+      if (controls.isLocked) controls.unlock()
+      else change(false)
+    },
+    reset() {
+      feet.copy(level.spawn)
+      eye = 1.64
+      camera.fov = 70
+      camera.updateProjectionMatrix()
+      camera.position.copy(feet)
+      camera.position.y += eye
+      camera.lookAt(level.focus.x, camera.position.y, level.focus.z)
+      camera.updateMatrixWorld()
+    },
+    update(dt, aiming = false, actors) {
+      controls.pointerSpeed = aiming ? .46 : .84
+      camera.fov = THREE.MathUtils.damp(camera.fov, aiming ? 49 : 70, 16, dt)
+      camera.updateProjectionMatrix()
       const crouching = keys.has('KeyC')
       const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight')
       const targetEye = crouching ? 1.02 : 1.64
       const nextEye = THREE.MathUtils.damp(eye, targetEye, 14, dt)
       if (nextEye < eye || level.world.clear(feet, nextEye + .16)) eye = nextEye
-      const speed = eye < 1.52 || crouching ? 1.75 : sprinting ? 6.2 : 3.35
+      const speed = aiming ? 1.55 : eye < 1.52 || crouching ? 1.75 : sprinting ? 6.2 : 3.35
       direction.set(keys.has('KeyD') - keys.has('KeyA'), 0, keys.has('KeyS') - keys.has('KeyW'))
       direction.normalize().applyAxisAngle(camera.up, camera.rotation.y).multiplyScalar(speed)
       velocity.lerp(direction, 1 - Math.exp(-13 * dt))
-      level.world.move(feet, velocity.x * dt, velocity.z * dt, eye + .16)
+      level.world.move(feet, velocity.x * dt, velocity.z * dt, eye + .16, actors)
       camera.position.copy(feet)
       camera.position.y += eye
       camera.updateMatrixWorld()

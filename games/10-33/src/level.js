@@ -3,6 +3,7 @@ import { prepareModel } from './assets.js'
 import { CollisionWorld } from './collision.js'
 import { mapSettings } from './config.js'
 import { buildStation } from './scenery/station.js'
+import { sixTwelve } from './scenery/six-twelve.js'
 import { addSky } from './scenery/night.js'
 
 const down = new THREE.Vector3(0, -1, 0)
@@ -105,6 +106,11 @@ export function createLevel(scene, map) {
   scene.fog = new THREE.FogExp2(0x36356c, .018)
   addSky(scene)
   let layout = prepareModel(map, ({ root }) => {
+    if (root.name === 'six-twelve') {
+      const plan = sixTwelve(root)
+      scene.add(root)
+      return { root, ...plan, imported: true }
+    }
     root.scale.multiplyScalar(mapSettings.scale)
     root.rotation.y += mapSettings.yaw
     const world = new CollisionWorld(root, mapSettings.ignoreCollision)

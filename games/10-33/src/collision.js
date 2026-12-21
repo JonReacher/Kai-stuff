@@ -8,6 +8,7 @@ const down = new THREE.Vector3(0, -1, 0)
 const body = new THREE.Line3()
 const bounds = new THREE.Box3()
 const ray = new THREE.Ray()
+const contact = new THREE.Vector3()
 const trial = new THREE.Vector3()
 
 // Bake positions only. A GLTF scene can mix indexed, non-indexed and
@@ -58,11 +59,20 @@ export class CollisionWorld {
   constructor(root, ignorePattern) {
     this.tree = new MeshBVH(bakeTriangles(root, ignorePattern))
     this.bounds = this.tree.getBoundingBox(new THREE.Box3())
+    this.blockers = []
   }
 
   cast(origin, direction, distance) {
     ray.set(origin, direction)
-    return this.tree.raycastFirst(ray, THREE.DoubleSide, .001, distance)
+    let hit = this.tree.raycastFirst(ray, THREE.DoubleSide, .001, distance)
+    for (const box of this.blockers) {
+      if (!ray.intersectBox(box, contact)) continue
+      const d = contact.distanceTo(origin)
+      if (d >= .001 && d < (hit?.distance ?? distance)) {
+        hit = { distance: d, point: contact.clone(), blocker: box }
+      }
+    }
+    return hit
   }
 
   clear(feet, height) {
@@ -71,6 +81,7 @@ export class CollisionWorld {
     body.start.y += stepUp + radius
     body.end.y += height - radius
     bounds.makeEmpty().expandByPoint(body.start).expandByPoint(body.end).expandByScalar(radius)
+    if (this.blockers.some(box => bounds.intersectsBox(box))) return false
     return !this.tree.shapecast({
       intersectsBounds: box => box.intersectsBox(bounds),
       intersectsTriangle: triangle => triangle.closestPointToSegment(body) < radius - .0001,
@@ -82,18 +93,24 @@ export class CollisionWorld {
   ground(candidate, height) {
     candidate.y += stepUp
     const hit = this.cast(candidate, down, stepUp + stepDown)
-    if (!hit || Math.abs(hit.face.normal.y) < .62) return false
+    if (!hit?.face || Math.abs(hit.face.normal.y) < .62) return false
     candidate.y = hit.point.y
     return this.clear(candidate, height)
   }
 
-  move(feet, dx, dz, height) {
+  move(feet, dx, dz, height, actors = []) {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (radius * .4)))
     const attempt = (x, z) => {
       trial.copy(feet)
       trial.x += x
       trial.z += z
       if (!this.ground(trial, height)) return false
+      for (const npc of actors) {
+        if (npc.state === 'down') continue
+        const other = npc.actor.position
+        const next = trial.distanceToSquared(other)
+        if (next < .45 ** 2 && next < feet.distanceToSquared(other)) return false
+      }
       feet.copy(trial)
       return true
     }

@@ -4,7 +4,7 @@ Pick a game to open its folder and guide. The last column takes you straight to 
 
 | Game | What you do | Platform | Get started |
 | --- | --- | --- | --- |
-| [10-33](games/10-33/) | Patrol a gas station at night and collect ammo in a first-person starter | Desktop browser | [Run locally](games/10-33/README.md#run-locally) |
+| [10-33](games/10-33/) | Secure two armed suspects and protect bystanders at a gas station | Desktop browser | [Run locally](games/10-33/README.md#run-locally) |
 | [Bayline](games/bayline/) | Design a railway and keep rush hour moving | Browser, Windows | [Offline HTML](games/bayline/Bayline.html?raw=true) · [Windows build](games/bayline/README.md#build) |
 | [BREACH](games/breach/) | Lead a four-officer team through 20 cases | GBA | [Breach.gba](games/breach/Breach.gba?raw=true) |
 | [Ghostlink](games/ghostlink/) | Solve circuit puzzles to rescue lost saves | GBA | [Ghostlink.gba](games/ghostlink/release/Ghostlink.gba?raw=true) |

@@ -28,6 +28,9 @@
             <g id="letters" transform="translate(20 4) skewX(-11)" shape-rendering="crispEdges"></g>
           </svg>
         </div>
+        <section id="result" hidden>
+          <h2></h2><p></p>
+        </section>
         <nav id="options" aria-label="Game menu">
           <button id="start" class="selected">Start patrol</button>
           <button id="controls">Controls</button>
@@ -47,6 +50,11 @@
             <dt>Look</dt><dd>Mouse</dd>
             <dt>Sprint</dt><dd>Shift</dd>
             <dt>Crouch</dt><dd>Hold C</dd>
+            <dt>Aim</dt><dd>Right click / Q</dd>
+            <dt>Fire</dt><dd>Left click / Space</dd>
+            <dt>Reload</dt><dd>R</dd>
+            <dt>Order surrender</dt><dd>F</dd>
+            <dt>Restrain</dt><dd>Hold E</dd>
             <dt>Pick up ammo</dt><dd>E</dd>
             <dt>Debug overlay</dt><dd>~</dd>
             <dt>Pause</dt><dd>Esc</dd>
@@ -55,10 +63,14 @@
         </section>
       </div>
       <div id="hud" hidden>
-        <div id="unit"><b>◆</b> UNIT 07</div>
+        <div id="damage"></div>
+        <div id="objective">SECURE SUSPECTS   <span></span></div>
+        <div id="threat" hidden></div>
+        <div id="unit">HP <b>100</b></div>
         <div id="reticle"></div>
+        <div id="progress" hidden><i></i></div>
         <div id="prompt" role="status"></div>
-        <div id="ammo">AK-47  <b>30</b> / <span id="reserve">60</span></div>
+        <div id="ammo"><span id="weapon">AK-47</span>  <b>30</b> / <span id="reserve">60</span></div>
       </div>
       <aside id="debug" hidden>
         <strong>DEBUG   <span id="fps"></span></strong>

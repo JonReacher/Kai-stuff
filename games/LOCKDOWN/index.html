@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<title>LOCKDOWN — Westbridge Mall</title>
+<meta name="theme-color" content="#0b0e10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff7938' d='M1 27L10 5H16L7 27M10 27L19 5H25L16 27M19 27L28 5H34L25 27'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6l-6 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="keys" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="2"/><path d="M5 9h.4m3 0h.4m3 0h.4m3 0h.4m3 0h.4M5 12h.4m3 0h.4m3 0h.4m3 0h.4m3 0h.4M8 15h8"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="m10 2-.7 2.5-2.1.9L5 4.2 2.6 8l1.9 2v3.6l-1.9 2L5 20l2.3-1.2 2.1.8L10 22h4l.7-2.5 2.1-.9L19 20l2.5-4.2-1.9-2V10l1.9-2L19 4l-2.2 1.3-2.1-.9L14 2z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+<symbol id="arrows" viewBox="0 0 24 24"><path d="m4 4 8 8-8 8m9-16 8 8-8 8" stroke-width="2.6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></symbol>
+</defs></svg>
+<div id="view"></div>
+<section id="hud" hidden>
+ <div id="fps" hidden></div>
+ <div id="threshold"></div><div id="hurt"></div><div id="shade"></div>
+ <div id="location"><div class="fine"><svg><use href="#pin"/></svg><span id="area"></span></div><div id="objective">Stop the shooter</div></div>
+ <div id="compass"><div id="tape"></div><div id="soundMark"></div></div>
+ <div id="topBtns"><button id="mapBtn" aria-label="Tactical map"><svg><use href="#map"/></svg></button><button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path stroke-width="3" d="M9 5v14m6-14v14"/></svg></button></div>
+ <div id="reticle"><i></i><i></i><i></i><i></i></div><div id="hit"></div><div id="dot"></div>
+ <div id="prompt"></div><div id="radio"></div>
+ <div id="vitals"><span class="plus">✚</span> <b id="hp"></b><span id="health"><i></i></span><span id="stance"></span></div>
+ <div id="weapon"><span id="weaponName">GLOCK 17 &nbsp; / &nbsp; SEMI</span><div><b id="mag"></b><span id="reserve"></span></div></div>
+ <div id="touch"><div id="stick"><div></div></div><button id="use" data-key="KeyF">CALL</button><button data-key="KeyR">R</button><button data-key="KeyC">LOW</button><button data-key="aim">AIM</button><button data-key="fire">FIRE</button></div>
+</section>
+<section id="menu" aria-label="Lockdown">
+ <div id="art" aria-hidden="true"></div>
+ <main id="actions" aria-label="Main menu">
+  <button id="deploy" data-item="deploy">Deploy</button>
+  <button data-page="brief" data-item="brief">Briefing</button>
+  <button data-page="controls" data-item="controls">Controls</button>
+  <button data-page="settings" data-item="settings">Settings</button>
+  <button id="full" data-item="full">Fullscreen</button>
+  <button data-page="credits" data-item="credits">Credits</button>
+ </main>
+ <nav id="pauseList" aria-label="Paused" hidden>
+  <button data-item="resume">Resume</button>
+  <button data-item="tacmap">Tactical map</button>
+  <button data-item="controls">Controls</button>
+  <button data-item="settings">Settings</button>
+  <button data-item="retry">Restart mission</button>
+  <button data-item="quit">Main menu</button>
+ </nav>
+ <nav id="categories" aria-label="Settings" hidden></nav>
+ <div id="details" hidden></div>
+ <div id="ticket"></div>
+ <div id="status" role="status"></div>
+</section>
+<section id="panel" hidden><article><button id="back" aria-label="Close"><svg><use href="#close"/></svg></button><div id="content"></div></article></section>
+<script type="module" src="./src/main.js"></script>
+</body></html>

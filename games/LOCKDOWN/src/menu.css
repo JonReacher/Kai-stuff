@@ -1,0 +1,156 @@
+/* All dimensions on the front screen use a 1920 by 1080 layout. */
+#menu{
+ --u:min(.0520833333vw,.0925925926vh);
+ --red:#ae423e;--ink:#070608;--paper:#faf9f8;
+ --fiber:url('./tape.webp?inline');
+ background:#8f9083;isolation:isolate;color:var(--paper);
+}
+#menu #art{background:url(/cover.webp) center/cover no-repeat;z-index:-1}
+#actions,#categories,#pauseList{position:absolute;inset:0}
+#menu .ink{display:block;height:calc(46 * var(--u));width:auto;max-width:75%;stroke-width:5.25;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke:currentColor;overflow:visible}
+#menu .strip{
+ --angle:0deg;--dx:0;--dy:0;--cut:polygon(1% 0,100% 1%,99.5% 99%,0 100%);
+ position:absolute;left:calc(50% + var(--dx) * var(--u));top:calc(50% + var(--dy) * var(--u));
+ width:calc(836 * var(--u));height:calc(94 * var(--u));
+ transform:translate(-50%,-50%) rotate(var(--angle));isolation:isolate;
+ color:white;border:none;background:none;text-align:center;outline:none;
+ transition:color .1s;touch-action:manipulation;
+}
+#menu .strip::before,#menu .strip::after{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;clip-path:var(--cut)
+}
+#menu .strip::before{
+ background:var(--fiber) var(--pos,50% 20%)/116% auto,#040405;
+ box-shadow:inset 0 -3px 1px #0e0d10,inset 0 0 8px #000;
+}
+#menu .strip::after{
+ background:linear-gradient(168deg,#e8d6ff09,transparent 16% 91%,#ddd6fe09),
+ linear-gradient(3deg,#0002,transparent 55%,#0006);
+}
+#menu .strip>.ink{transform:translate(calc(-65 * var(--u)),calc(-3 * var(--u)))}
+#menu .strip.current{color:var(--red)}
+#menu .strip:focus-visible{outline:1px dashed #fff9;outline-offset:3px}
+#menu .strip:active>.ink{opacity:.7}
+#menu .strip:nth-child(1){
+ --dx:112;--dy:-345;--angle:.3deg;--pos:30% 80%;
+ --cut:polygon(1.9% 1%,35% 9%,62% 13%,85% 9%,99% 4%,99.5% 93%,87% 97%,41% 98%,21% 97.5%,0 100%,.1% 96%,.4% 92%,.3% 84%,.7% 77%,.6% 70%,1% 62%,1% 46%,1.9% 10%);
+}
+#menu .strip:nth-child(2){
+ --dx:44;--dy:-225;--angle:2.2deg;--pos:100% 30%;
+ --cut:polygon(1.5% 1%,31% 6%,61% 11%,77% 10%,99.5% 8%,99.8% 99%,58% 98%,35% 96%,.1% 99%,.4% 92%,.2% 86%,.9% 49%);
+}
+#menu .strip:nth-child(3){
+ --dx:-58;--dy:-106;--angle:2.05deg;--pos:25% 48%;
+ --cut:polygon(.2% 1%,32% 4%,69% 2%,99.9% 3%,99.6% 22%,99.7% 32%,99.2% 46%,98.45% 99%,58% 97%,33% 97%,13% 94%,0 100%,.2% 80%,.1% 74%,.46% 67%,.05% 63%);
+}
+#menu .strip:nth-child(4){
+ --dx:-9;--dy:14;--angle:1.24deg;--pos:42% 6%;
+ --cut:polygon(2% 0,18% 4%,29% 8%,64% 2%,97.4% 1%,97% 5%,97.75% 9%,97.1% 15%,97.9% 21%,97.25% 24%,98.1% 30%,98% 36%,98.5% 41%,98.1% 45%,98.65% 51%,98.2% 55%,98.9% 61%,98.5% 64%,99.3% 74%,99% 76%,100% 97%,82% 94%,54% 99%,18% 96%,1% 98%,1.2% 79%,.5% 75%,.8% 70%,0 53%,.7% 33%,.35% 30%,1.1% 23%,.4% 14%,1% 11%);
+}
+#menu .strip:nth-child(4)::after{
+ background:linear-gradient(10deg,transparent 47%,#000a 48% 69%,transparent 85%),
+ linear-gradient(5deg,#000b 28%,transparent 30% 52%,#b9b3ca0b 58%,transparent 63%,#7e809017 75%,#0009 88%),
+ linear-gradient(24deg,transparent 27%,#bfc4ca21 27.6%,transparent 28%);
+}
+#menu .strip:nth-child(5){
+ --dx:49;--dy:134;--angle:1.18deg;--pos:20% 59%;
+ --cut:polygon(.6% 3%,46% 4%,86% 2%,100% 0,99.2% 96%,77% 99%,42% 97%,10% 96%,.5% 100%);
+}
+#menu .strip:nth-child(6){
+ --dx:-47;--dy:254;--angle:-1.17deg;--pos:97% 95%;
+ --cut:polygon(.6% 8%,21% 5%,48% 0,81% 6%,99.9% 9%,99.4% 34%,100% 37%,99.1% 51%,99.5% 61%,99.3% 86%,99.65% 93%,73% 96%,46% 99.6%,22% 96%,.3% 100%,.55% 93%,0 87%,.55% 79%,0 74%,.8% 67%,.1% 58%,.45% 51%,0 41%,.65% 35%,.35% 18%);
+}
+#menu .strip:nth-child(7){
+ --dx:23;--dy:373;--angle:-.86deg;--pos:83% 55%;
+ --cut:polygon(.6% 1%,24% 1%,59% 5%,99.9% 3%,98.8% 99%,80% 97%,52% 97%,18% 94%,.4% 100%,.8% 69%,.15% 63%,.7% 55%);
+}
+#menu .confirm{position:absolute;right:0;top:0;width:15.1%;height:100%;display:none;align-items:center;justify-content:center;transform:rotate(-4deg)}
+#menu.with-pad .current .confirm{display:flex}
+#menu .confirm::before{
+ content:"";position:absolute;inset:-2% 0 -2%;background:linear-gradient(175deg,#0004,#000e 64%),var(--fiber) 80% 26%/700% auto,#000;
+ clip-path:polygon(0 5%,9% 1%,11% 4%,27% 1%,36% 3%,70% 1%,83% 2%,95% 0,93% 4%,99% 3%,97% 8%,99% 12%,100% 36%,99% 38%,100% 50%,99% 54%,100% 100%,82% 98%,51% 96%,2% 99%,3% 81%,1% 66%,3% 61%,1% 44%,2% 38%);
+}
+#menu .confirm svg{position:relative;width:64%;height:auto;stroke-width:2.15;stroke:#b83d3c;fill:#0a0000;transform:rotate(3deg)}
+#menu .confirm path{stroke:#803823;stroke-width:5.8;fill:none}
+#ticket{position:absolute;right:calc(19 * var(--u));bottom:calc(13 * var(--u));width:calc(249 * var(--u));height:calc(122 * var(--u));background:white;color:#0c0c0d;pointer-events:none}
+#ticket .ink{margin:2% 0 0 6.5%;height:calc(26 * var(--u));stroke-width:5}
+#ticket .code{position:absolute;inset:34% 6% 5% 6.7%;width:87.3%;height:63%;fill:#303030;stroke:none}
+#ticket text{font:500 15px Mono;letter-spacing:4px;fill:#111}
+#menu #status:not(:empty){position:absolute;bottom:2.5vh;left:50%;transform:translateX(-50%);font:14px Mono;padding:.6em;background:#080609}
+
+/* The settings subpages use the same stock and lettering as their tabs. */
+#details{position:absolute;inset:0;display:grid;place-items:center;--size:clamp(16px,2.5vh,25px)}
+#details .sheet{
+ width:min(91vw,clamp(490px,51vw,890px));max-height:89dvh;
+ display:flex;flex-direction:column;
+ padding:clamp(18px,4vh,48px) clamp(18px,3.5vw,72px) clamp(12px,3.4vh,40px);
+ background:linear-gradient(110deg,#0002,#07040988),var(--fiber) center top/125% auto,#060407;
+ color:#fbfafa;font:var(--size)/1.1 Cond;isolation:isolate;
+ clip-path:polygon(.85% .4%,47% 1%,99.6% 0,100% 12%,99% 59%,99.5% 99.2%,62% 100%,.1% 98.8%,.7% 71%,0 60%);
+}
+#details .sheet h2{margin:.22em 0 .5em;color:#ce504b;transform:rotate(-1deg);font-size:calc(var(--size)*1.6)}
+#details h2 .ink{height:1em}
+#details .fields{overflow-y:auto;touch-action:pan-y;scrollbar-color:#7b7172 #181519;scrollbar-width:thin;padding:0 .25em}
+#details .mrow{display:flex;align-items:center;justify-content:space-between;gap:.9em;min-height:1.96em;border-bottom:1px solid #ffffff2b;padding:.28em 0}
+#details .mrow>strong{text-align:right;font:500 .77em Barlow;color:#dedadb}
+#details .mrow a{color:#fff;text-underline-offset:4px}
+#details p{font:500 max(14px, .805em)/1.38 Barlow;margin:.95em 0 .4em;color:#d4d0d0;letter-spacing:0}
+#details select{padding:.24em .5em;max-width:54%;border:none;border-radius:0;color:#131014;background:#f5f2ee;font:600 .8em Barlow}
+#details input{accent-color:#c64c45}
+#details .adjust{display:flex;gap:.5em;align-items:center;justify-content:flex-end;max-width:56%}
+#details input[type=range]{width:clamp(64px,14vw,195px);height:1.5em;touch-action:none}
+#details output{font:.8em Mono;width:3ch;text-align:right}
+#details input[type=checkbox]{width:1.18em;height:1.18em;font-size:inherit;margin:.12em .1em;flex:none}
+#details #done{margin-top:.85em;align-self:flex-start;background-color:var(--paper);color:#0d0b0b;padding:.5em 1.8em;min-height:2em;transform:rotate(-1.4deg);clip-path:polygon(2% 2%,99% 0,100% 100%,0 96%)}
+#details #done .ink{height:1em;max-width:none}
+#details #done:hover,#details #done:focus-visible{background:#ad403d;color:white}
+@media(max-width:700px),(max-height:540px){
+ #details .sheet{max-height:94dvh;width:min(93vw,540px)}
+ #menu:has(#details:not([hidden])) #ticket{display:none}
+}
+@media(max-aspect-ratio:6/5){
+ #menu{--u:min(.097vw,.1vh)}
+ #menu #art{background-position:81% center}
+ #menu .strip{top:calc(50% + var(--dy) * .087vh);left:calc(50% + var(--dx) * var(--u) * .61);height:min(8.1vh,13.8vw)}
+ #menu .strip>.ink{height:min(4vh,7vw);max-width:66%}
+ #menu .confirm{height:100%}
+ #menu .confirm svg{max-height:98%}
+ #ticket{width:calc(320 * var(--u));height:calc(157 * var(--u));right:3vw;bottom:2vh}
+ #ticket .ink{height:calc(33 * var(--u))}
+}
+@media(max-height:480px) and (min-aspect-ratio:6/5){
+ #menu .strip{width:min(72vw,98vh)}
+ #menu .strip>.ink{height:4.9vh}
+ #details .sheet{padding-top:12px;padding-bottom:10px}
+ #details .mrow{min-height:1.8em}
+ #details .sheet h2{margin:.12em 0 .24em}
+ #details #done{margin-top:.48em}
+}
+
+@media(max-height:514px) and (min-width:645px){
+ #details .sheet:has(.mapping){width:min(94vw,840px);padding-left:3.7vw;padding-right:3.7vw}
+ #details .mapping{display:grid;grid-template-columns:1fr 1fr;gap:0 3vw}
+ #details .mapping p{grid-column:span 2}
+ #details .mapping .mrow{min-height:1.78em;padding:.18em 0}
+}
+@media(max-aspect-ratio:3/5){
+ #menu #art{background-size:auto 100%;background-position:82% center}
+}
+
+/* Recenter the shorter lists and reserve the badge area only on a pad. */
+#menu #actions,#menu #pauseList{transform:translateY(calc(55 * var(--u)))}
+#menu #categories{transform:translateY(calc(115 * var(--u)))}
+#menu:not(.with-pad) .strip>.ink{transform:translateY(calc(-3 * var(--u)))}
+#menu.with-pad .strip:focus-visible{outline:none}
+#menu.with-pad #details .mrow:focus-within{background:#902f2c;color:#fff}
+#menu.with-pad #details #done:focus{background:#ad403d;color:#fff}
+#menu.with-pad #details select:focus,#menu.with-pad #details input:focus{outline:none}
+#menu.with-pad #details a:focus{outline:2px solid white}
+#menu.with-pad .fields{scroll-padding:6px}
+#menu.with-pad .mrow{padding-inline:.35em}
+#menu.with-pad .strip{cursor:none}
+#panel.pad-ui article button.pad-choice{outline:3px solid #ff874b;outline-offset:3px}
+@media(max-aspect-ratio:6/5){
+ #menu #actions,#menu #pauseList{transform:translateY(5vh)}
+ #menu #categories{transform:translateY(10vh)}
+}

@@ -1,0 +1,10 @@
+import fs from 'node:fs'
+const get=p=>fs.readFileSync('dist/'+p,'utf8')
+const encode=p=>fs.readFileSync('dist/'+p).toString('base64')
+const dir=fs.readdirSync('dist/assets')
+let css=get('assets/'+dir.find(s=>s.endsWith('.css'))).replace(/url\((["']?)(?:\.\.\/|\.\/|\/)?(fonts\/[\w-]+\.woff2|cover.webp)\1\)/g,(_,q,path)=>'url(data:'+(path.endsWith('webp')?'image/webp':'font/woff2')+';base64,'+encode(path)+')')
+let js=get('assets/'+dir.find(s=>s.endsWith('.js')))
+let t=get('index.html').replace(/<script type="module".*?<\/script>/,'').replace(/<link rel="stylesheet".*?>/,()=>'<style>'+css+'</style>')
+let notices=fs.readdirSync('dist').filter(x=>x.endsWith('.txt')).concat(fs.readdirSync('dist/fonts').filter(x=>x.endsWith('.txt')).map(x=>'fonts/'+x)).map(get).join('\n')
+t=t.replace('</body>',()=>'<script type="text/plain" id="baked">'+encode('mall.bin')+'</script><script type="module">'+js.replace(/<\/script/ig,'<\\/script')+'</script><template id="licenses">'+notices+'</template></body>')
+fs.writeFileSync('Lockdown.html',t)

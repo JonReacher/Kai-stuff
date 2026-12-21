@@ -1,0 +1,113 @@
+# LOCKDOWN · Westbridge Mall
+
+You are the only police officer in a two-level shopping mall. Your job is to stop the armed suspect and protect 37 civilians.
+
+## Play
+
+Download [Lockdown.html](Lockdown.html?raw=true) and open it in a current desktop browser. The HTML contains the models, textures, sounds, fonts, code and both renderers. You can play offline. No installation or asset import is needed.
+
+**Fast** is the default. It runs the 3D renderer in WebAssembly on the CPU and adjusts the internal resolution as you play. The FPS counter under the map and pause buttons shows how many frames the game draws each second. You can turn it off in Settings.
+
+**Original** uses WebGL 2 and works best with hardware acceleration. To use the original lighting, anti-aliasing and native resolution, choose Settings → Video → Renderer → Original and set Max render scale to Native. Renderer changes take effect on deployment or restart. Floor reflections and the scale limit can be adjusted during a mission.
+
+You start in the south parking lot. Walk straight ahead across the crosswalk and press **F** on the keyboard or **A** on the controller at the sliding doors. Entry is one-way. The game releases the parking scene, its collision data and its dedicated graphics resources. Restart to return outside.
+
+## Controls
+
+Use **Enter** or **Space** to select an item with the keyboard. Keyboard **A** only moves left during play. The title and pause menus both have a Controls guide. Settings contains Video, Sound, Language and Gameplay.
+
+For a standard browser gamepad, press a button to let the browser detect it. Use the D-pad or left stick to navigate, **A** to select, **B** to go back and left or right to adjust settings. The A badge and controller instructions appear while using a detected controller. Switching to a keyboard, mouse or touchscreen hides them. Disconnecting the active controller pauses play.
+
+| Action | Keyboard and mouse | Controller |
+| --- | --- | --- |
+| Move | W A S D | Left stick |
+| Sprint | Hold Shift while moving | Click the left stick while moving |
+| Look | Mouse or arrows | Right stick |
+| Aim / fire | Right click / left click | LT / RT |
+| Crouch | C toggles, Ctrl holds | B or click the right stick |
+| Lean | Q / E | LB / RB |
+| Reload | R | X |
+| Open doors, direct civilians or refill reserve | F | A |
+| Request surrender within 15 m | Hold F | Hold A |
+| Tactical map | M | Y or View |
+| Pause / resume | P or Escape | Menu or Start |
+
+If the browser restricts mouse capture, drag to look and click to fire. On touchscreens use landscape orientation, the left stick to move, and swipes to turn. Tap OPEN at the entrance. Inside, tap CALL to direct civilians or hold it to demand surrender.
+
+## Mission
+
+The mall is 120 m long. You and the NPCs can use the central escalators to travel between the ground floor and upper gallery. The steps are stationary. The orange compass marker points toward recent gunfire for a few seconds. The map keeps a marker on the floor where the last shot was heard.
+
+The suspect starts at a reachable random position on either floor. Redeploying in the same session changes the location, character model and firearm. The suspect can roam, change floors and run to cover. Civilians can shelter before running, head for exits immediately, or wait for your command.
+
+Your Glock starts with 17 rounds and 68 in reserve. A hit to the suspect's animated head ends the encounter in one shot. Two other hits stop the suspect. The player uses a health meter. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
+
+A civilian hit by the player, three civilian casualties, or losing all your health ends the mission in failure. The debrief counts everyone who reached an exit before the handoff to the evacuation team.
+
+## Edit and build
+
+The project includes ready-to-use game data in **public/mall.bin**. You can build it without Blender, the original ZIP files or a Google Drive connection.
+
+Use Node.js 22.12 or newer and npm from the project directory.
+
+```sh
+npm ci
+npm run dev
+npm test
+npm run build
+```
+
+Vite creates the hosted build in **dist/**. The final build step writes **Lockdown.html** in the project directory. Serve the whole dist directory together for web play.
+
+The project includes the compiled **src/fast.wasm**. Only changes to **src/fast.c** require recompiling it. With Zig 0.14.1 on your PATH, run these commands from the project directory.
+
+```sh
+sh tools/compile.sh
+npm run build
+```
+
+You can set the ZIG environment variable to the Zig executable if needed.
+
+- **src/parking.js** builds and disposes of the parking lot and doors.
+- **src/mall.js** builds the mall, shops, lighting and reflections.
+- **src/fast.js** stages the active scene and passes transforms and animated skeletons to the CPU renderer.
+- **src/fast.c** handles projection, clipping, visibility, depth, lighting and textured triangles in Fast mode.
+- **src/visibility.js** culls individual objects outside the direct and reflected WebGL views.
+- **src/assets.js** manages packed geometry, texture uploads and the baked skylight.
+- **src/crowd.js** draws visible NPCs together in WebGL while retaining their individual poses and hit detection.
+- **src/space.js** and **src/routes.js** handle collisions, sightlines and navigation across floors.
+- **src/actors.js** retargets movement and controls character poses.
+- **src/ragdoll.js** takes the current skeletal pose into a 23-point physics simulation.
+- **src/session.js** manages the encounter, crowd behavior, hit detection and mission results.
+- **src/equipment.js** and **src/weapon.js** handle the nine suspect weapons, Glock 17 and first-person arms.
+- **src/gamepad.js** reads analog sticks, triggers, button presses and menu repeats.
+- **src/menu.js** manages the title and pause menus.
+- **src/main.js** manages controls, game states, map and HUD.
+- **tools/simulation.test.mjs** exercises the shipped meshes, animation and game rules without a graphics device.
+- **tools/renderer.test.mjs** tests the shipped WebAssembly module offline, including clipping and reuse of static geometry.
+
+## Rendering and recovery
+
+Both renderers use the same 3D models, 512 × 512 character textures, movement, hit testing and crowd simulation. The four exits share shortest-path trees for navigation. Floor reflections are enabled by default.
+
+Fast mode uses simpler lighting, filtered textures without multisample anti-aliasing, and a smaller reflection updated less frequently. It precomputes static lighting on entry, checks opaque depth before drawing occluded meshes, and reuses the opaque background and its depth while the camera is still. Characters and the weapon continue to animate every frame. The internal resolution changes according to measured frame time. The HUD and menus stay at display resolution.
+
+Original mode renders at native scale by default. The GPU draws the visible crowd as a single skinned mesh per pass with a texture array. WebGL uses anti-aliasing and the original lighting shaders.
+
+Textures load in pairs for the active scene. The game releases decoded source images after upload and keeps compressed data for restarts. Only the current suspect weapon and its ammunition enter graphics memory alongside the player's equipment. On replay, the parking lot has its own scene and buffers. A short transition at the doors lets the browser release exterior resources before uploading indoor textures.
+
+The 2048 × 3072 skylight depth map is stored at full precision in twelve bands in **public/mall.bin**. Changing static architecture requires updating this baked lighting to match. WebGL reflections use the original 640 × 360 render target and can reuse their last projection for up to 30 ms when the view is nearly stationary. The latest 128 impact marks and eight suspect casings use fixed-size pools.
+
+A temporary WebGL context loss pauses the game. If the browser restores the context, the game reloads the graphics from the embedded assets and displays Resume. A browser tab that closes completely loses its in-memory mission state.
+
+## Assets and credits
+
+The supplied **AI_Game Assets.zip** provided the 31 non-police character models from Characters_psx_1.2, GGBot's cars 01, 02, 03, 04, 07 and 08, fixtures and surfaces from Gas_station, a 9 mm box texture from Bullets and Boxes, and 20 recordings from the Stone, Stairs, Metal and Wood footstep sets.
+
+The first-person view uses the supplied **glock-17.zip** and the gloved rig from **psx-first-person-arms-free-game-assets.zip**. The two copies of the arms archive were identical.
+
+The **PSX gun pack** is by [Radint](https://radint.itch.io/). It provided the suspect's AKM, M1897, M4A1, MAC-10, AUG, SCAR, USP, USP V2 and XM8 models, plus casing meshes. Please retain Radint's profile credit.
+
+Joint trajectories sampled from Microsoft Rocketbox's run, walk, idle and crouch animations drive the supplied character skeletons. The game layers hand positioning, head movement, surrender and other reactions onto these poses. The title artwork and retail display texture sheet were generated for this game.
+
+The project includes Three.js, fflate, Rocketbox and font notices in public and embeds them in the standalone file. Bundled third-party art retains its original ownership and terms. Check those terms before redistributing the game.

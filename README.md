@@ -11,6 +11,7 @@ Pick a game to open its folder and guide. The last column takes you straight to 
 | [Holdout](games/holdout/) | Defend a house through five waves or try the sandbox | Desktop browser | [Build and run](games/holdout/README.md#build-and-test) |
 | [Into The Abyss](games/into-the-abyss/) | Pilot a submarine and found three colonies for 60 people | Nintendo DS | [IntoTheAbyss-1.1.nds](games/into-the-abyss/IntoTheAbyss-1.1.nds?raw=true) |
 | [Last Clearance](games/last-clearance/) | Check documents on the day or night shift | GBA demo | [LastClearance.gba](games/last-clearance/LastClearance.gba?raw=true) |
+| [LOCKDOWN](games/LOCKDOWN/) | Stop an armed suspect and protect civilians in a two-level mall | Browser, keyboard or controller | [Offline HTML](games/LOCKDOWN/Lockdown.html?raw=true) · [Controls](games/LOCKDOWN/README.md#controls) |
 | [Pulsebound](games/pulsebound/) | Chain hits and break the core in five sectors | Browser, GBA | [Offline HTML](games/pulsebound/Pulsebound.html?raw=true) · [Pulsebound.gba](games/pulsebound/Pulsebound.gba?raw=true) |
 | [Signal Forge](games/signal-forge/) | Grow an AI company in Port Ember | GBA | [SignalForge.gba](games/signal-forge/SignalForge.gba?raw=true) |
 | [Test Range](games/testrange/) | Try the weapons and extract the briefcase in Old Town | Roblox | [Studio setup](core/docs/setup.md) · [Controls](core/docs/controls.md) |

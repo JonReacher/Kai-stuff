@@ -1,3 +1,4 @@
+import { beam } from '../torch.js'
 import * as THREE from 'three'
 import { texture, randomStream } from '../scenery/paint.js'
 
@@ -123,9 +124,10 @@ export function litStore(material,name) {
     shader.uniforms.room = {value:roomLight()}
     shader.uniforms.plaster = material.userData.plaster
     shader.uniforms.siren = siren
+    shader.uniforms.torch = beam
     shader.vertexShader = 'varying vec3 site;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nsite = (modelMatrix*vec4(position,1.)).xyz;')
-    shader.fragmentShader = 'uniform sampler2D room; uniform float plaster; uniform float siren; varying vec3 site;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
+    shader.fragmentShader = 'uniform sampler2D room; uniform float plaster; uniform float siren; uniform float torch; varying vec3 site;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 p = site;
       float base = smoothstep(0.1,1.8,p.y);
       if (p.z < -14.32 && p.x < 10.5 && p.x > -1.55) {
@@ -153,6 +155,7 @@ export function litStore(material,name) {
         outgoingLight *= vec3(.12,.19,.25)+vec3(.11,.29,.27)*roof+entry*vec3(.89,.59,.34)+flash*wash*.95;
         outgoingLight *= .49+.51*base;
       }
+      if (torch>.5) outgoingLight*=1.+3.1*smoothstep(.9,.992,-normalize((viewMatrix*vec4(site,1.)).xyz).z);
       #include <opaque_fragment>
     `)
   }

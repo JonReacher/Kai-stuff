@@ -10,7 +10,8 @@ export function createPlayer(screen, level, setPlaying, notify, settings) {
   const down = code => keys.has(code) || taps.has(code)
   const velocity = new THREE.Vector3(), direction = new THREE.Vector3()
   let eye = 1.64, mode = 'menu', pending = false, fallback = false
-  let edge = 0
+  let edge = 0, lean = 0
+  const lateral = new THREE.Vector3()
   const locked = () => document.pointerLockElement === screen
   function change(next) {
     mode = next
@@ -48,7 +49,7 @@ export function createPlayer(screen, level, setPlaying, notify, settings) {
   }
   controls.addEventListener('lock', capture)
   controls.addEventListener('unlock', () => {
-    if (mode === 'play' && !pending && !fallback) release()
+    if (mode === 'play' && !pending && !fallback) release('free')
   })
   document.addEventListener('pointerlockerror', denied)
   screen.addEventListener('mousemove', event => {
@@ -65,7 +66,11 @@ export function createPlayer(screen, level, setPlaying, notify, settings) {
       if (!e.repeat) mode === 'play' ? release('free') : start()
       return
     }
-    if (e.code === 'Escape') return release()
+    if (e.code === 'Backquote') {
+      e.preventDefault()
+      if (!e.repeat) release()
+      return
+    }
     if (mode === 'play' && !e.repeat) {
       keys.add(e.code)
       taps.add(e.code)
@@ -78,6 +83,7 @@ export function createPlayer(screen, level, setPlaying, notify, settings) {
   window.addEventListener('blur', () => { if (mode !== 'menu' || pending) release() })
   function reset() {
     feet.copy(level.spawn)
+    lean = 0
     eye = 1.64
     camera.fov = 70
     camera.updateProjectionMatrix()
@@ -87,7 +93,7 @@ export function createPlayer(screen, level, setPlaying, notify, settings) {
   }
   reset()
   return {
-    camera, feet, start, pause: () => release(), reset,
+    camera, feet, start, setLevel(next) { level=next; reset() }, pause: () => release(), reset,
     get playing() { return mode === 'play' },
     get free() { return mode === 'free' },
     get mode() { return mode },
@@ -109,6 +115,7 @@ export function createPlayer(screen, level, setPlaying, notify, settings) {
       }
       const speed = aiming ? 1.55 : eye < 1.52 || crouching ? 1.75 : sprinting ? 6.2 : 3.35
       direction.set(down('KeyD') - down('KeyA'), 0, down('KeyS') - down('KeyW'))
+      const side = Number(down('KeyE')) - Number(down('KeyQ'))
       taps.clear()
       direction.normalize().applyAxisAngle(camera.up, camera.rotation.y).multiplyScalar(speed)
       const braking = direction.dot(velocity) <= 0
@@ -116,6 +123,17 @@ export function createPlayer(screen, level, setPlaying, notify, settings) {
       if (velocity.lengthSq()<.0001) velocity.setScalar(0)
       else level.world.move(feet,velocity.x*dt,velocity.z*dt,eye+.16,actors)
       camera.position.copy(feet).y += eye
+      lean = THREE.MathUtils.damp(lean,side*.405,17,dt)
+      if (Math.abs(lean)<.0005) lean=0
+      if (lean) {
+        const sign = Math.sign(lean), yaw = camera.rotation.y
+        lateral.set(Math.cos(yaw)*sign,0,-Math.sin(yaw)*sign)
+        const hit = level.world.cast(camera.position,lateral,Math.abs(lean)+.115)
+        if (hit) lean=sign*Math.min(Math.abs(lean),Math.max(0,hit.distance-.115))
+        camera.position.addScaledVector(lateral,Math.abs(lean))
+        camera.position.y -= .15*Math.abs(lean)
+      }
+      camera.rotation.z = -.38*lean
       camera.updateMatrixWorld()
       return velocity.length()
     },

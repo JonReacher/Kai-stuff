@@ -39,24 +39,59 @@ export function trace(world, actors, camera) {
     if (score < best) { best = score; focus = npc }
   }
   if (hit) focus = hit.visible && hit.state !== 'secured' && hit.distance <= orderRange ? hit : null
-  return { hit, head, focus, surfaceDistance: surface?.distance ?? 85, impact: !hit && surface ? surface.point : null }
+  return { hit, head, focus, door: !hit && surface?.distance<=2.28 ? surface.door : null, surfaceDistance: surface?.distance ?? 85, impact: !hit && surface ? surface.point : null }
 }
 
 export function createPatrol(world, actors, pickups, effect) {
   const state = {}
   const suspects = actors.filter(npc => npc.armed)
-  let holding
+  const civilians=actors.filter(n=>!n.armed)
+  let holding, operating
+  function drop(n) {
+    if (!n.evidence || n.role==='vest' || n.bluff || n.collected) return
+    const p=n.evidence.position
+    p.copy(n.actor.position)
+    p.x+=.36
+    if (!world.ground(p,.85)) p.copy(n.actor.position)
+    p.y+=.024
+    n.evidence.visible=true
+  }
+  function itemInReach(limit) {
+    let item
+    for (const n of suspects) {
+      for (const type of ['weapon','report']) {
+        const weapon=type==='weapon'
+        if (weapon ? !n.evidence?.visible : n.state!=='down' || n.reported) continue
+        chest.copy(weapon ? n.evidence.position : n.actor.position)
+        chest.y+=weapon ? .06 : .23
+        const d=probe.origin.distanceTo(chest)
+        if (d>limit || d>2.6 || probe.distanceToPoint(chest)>(weapon?.23:.51)) continue
+        if (world.cast(probe.origin,delta.subVectors(chest,probe.origin).normalize(),d-.04)) continue
+        item={n,weapon}
+        if (weapon) return item
+        limit=d
+      }
+    }
+    return item
+  }
   function reset() {
     Object.assign(state, {
       hp: 100, rounds: capacity, cooldown: 0, reload: 0, progress: 0, shots: 0,
       prompt: '', time: 0, result: '', solved: 0, total: suspects.length, hitTime: 0,
-      hurtTime: 0, aiming: false, focus: null, flash: 0, arrests: 0,
+      evidence:0, reports:0, safe:0, civilians:civilians.length, hurtTime: 0, aiming: false, focus: null, flash: 0, arrests: 0,
     })
-    holding = null
+    holding = operating = null
+    world.doors?.reset()
     pickups.reset()
+    let stagger=0
     for (const npc of actors) {
       npc.actor.position.copy(npc.start)
       resetBehavior(npc)
+      npc.plan=stagger++*.085
+      npc.poseAge=0
+      npc.reported = npc.collected = false
+      if (npc.evidence) npc.evidence.visible=false
+      if (npc.vest) npc.vest.visible=npc.role==='vest'
       if (npc.visual) {
         npc.visual.rotation.x = 0
         npc.visual.position.y = 0
@@ -84,6 +119,7 @@ export function createPatrol(world, actors, pickups, effect) {
       npc.state = 'down'
       npc.timer = 0
       npc.target = null
+      drop(npc)
       effect('down')
     } else {
       npc.stagger = .56
@@ -101,7 +137,10 @@ export function createPatrol(world, actors, pickups, effect) {
       if (state.progress >= 1) {
         npc.state = 'secured'
         state.progress = 0
-        state.arrests++
+        if (npc.armed) {
+          state.arrests++
+          if (npc.bluff) { npc.bluff=0; drop(npc) }
+        } else state.safe++
         effect('cuffs')
       }
     }
@@ -112,6 +151,11 @@ export function createPatrol(world, actors, pickups, effect) {
     for (const npc of suspects) npc.flash = Math.max(0, npc.flash - dt)
     if (state.result) return
     state.time += dt
+    if (operating) {
+      if (!input.hold) { operating.slow=false; operating=null }
+      else operating.slow=true
+    }
+    world.doors?.update(dt,input.feet ?? camera.position,actors)
     state.cooldown = state.cooldown > 0 ? state.cooldown - dt : 0
     if (state.reload > 0) {
       state.reload = Math.max(0, state.reload-dt)
@@ -129,7 +173,16 @@ export function createPatrol(world, actors, pickups, effect) {
       chest.copy(npc.actor.position).y += 1.33 - .44*npc.lower
       delta.subVectors(camera.position, chest)
       npc.distance = delta.length()
-      npc.visible = npc.distance < 13 && !world.cast(chest, delta.normalize(), npc.distance)
+      if (npc.state==='surrender' && npc.bluff>0) {
+        npc.bluff-=dt
+        if (npc.bluff<=0) {
+          npc.bluff=0
+          npc.state='watch'
+          npc.timer=2.25
+          npc.plan=0
+        }
+      }
+      npc.visible = npc.state!=='down' && npc.state!=='secured' && npc.distance < 13 && !world.cast(chest, delta.normalize(), npc.distance)
       if (npc.state === 'yielding') {
         npc.timer -= dt
         if (npc.timer <= 0) npc.state = 'surrender'
@@ -138,27 +191,59 @@ export function createPatrol(world, actors, pickups, effect) {
     const target = trace(world, actors, camera)
     const npc = target.focus
     state.focus = npc
-    if (input.command) {
-      effect('order',npc)
+    const close=npc && npc.distance<=contactRange
+    const arrest=close && (npc.state==='surrender' || (!npc.armed && npc.state==='watch' && !suspects.some(n=>n.target===npc)))
+    const ammo = target.hit ? null : pickups.target(camera,target.surfaceDistance)
+    const item = !ammo && !target.hit && itemInReach(target.surfaceDistance+.1)
+    const door = !ammo && !item && target.door
+    const command = input.command || (input.action && !ammo && !door && !item && !arrest)
+    if ((input.action || input.interact) && ammo) {
+      if (pickups.collect(camera,ammo)) effect('ammo')
+    } else if (input.action && door) {
+      operating=door
+      world.doors.toggle(door,camera.position)
+      effect('door')
+    } else if (input.action && item) {
+      if (item.weapon) {
+        item.n.evidence.visible=false
+        item.n.collected=true
+        state.evidence++
+        effect('evidence')
+      } else {
+        item.n.reported=true
+        state.reports++
+        effect('report')
+      }
+    } else if (command) {
       order(npc, effect)
+      effect('order',npc)
+      if (npc?.state==='yielding') drop(npc)
     }
-    const arrest = npc?.armed && npc.state === 'surrender' && npc.distance <= contactRange
-    const ammo = !arrest && pickups.target(camera,target.surfaceDistance)
-    if (input.interact && ammo && pickups.collect(camera,ammo)) effect('ammo')
-    secure(arrest ? npc : null, dt, input.hold)
+    const restrain=arrest && !ammo && !item && !door && !operating
+    secure(restrain ? npc : null, dt, input.hold)
     const shots = state.shots
     if (input.fire && !(arrest && input.hold)) shoot(target)
     if (state.result) return
-    const noise = state.shots>shots ? 16 : input.command ? 9 : input.speed>4.2 ? 6.8 : 0
+    const noise = state.shots>shots ? 16 : command ? 9 : input.speed>4.2 ? 6.8 : 0
     for (const suspect of suspects) think(dt,suspect,actors,world,camera,noise)
     for (const other of actors) {
-      if (!other.armed) think(dt,other,actors,world,camera,noise)
-      const kneeling = other.goal==='crouch' || other.goal==='hostage' || other.state==='secured' ||
+      if (!other.armed) {
+        other.assisting=other===npc && restrain && input.hold
+        think(dt,other,actors,world,camera,noise)
+      }
+      const kneeling = other.goal==='crouch' || other.goal==='hostage' || other.state==='surrender' || other.state==='secured' ||
         (other.goal==='escape' && !other.path.length)
       other.lower = THREE.MathUtils.damp(other.lower,kneeling ? 1 : 0,10,dt)
     }
     for (const npc of suspects) {
       if (npc.state !== 'watch') continue
+      if (npc.role==='vest' && npc.rushed && npc.visible && npc.distance<1.6 && !npc.stagger) {
+        state.result='Vest detonated'
+        state.hp=0
+        state.hurtTime=.46
+        effect('incoming',npc)
+        return
+      }
       if (npc.target) {
         if (npc.drawTime <= 0) {
           npc.target.state = 'down'
@@ -175,8 +260,9 @@ export function createPatrol(world, actors, pickups, effect) {
         continue
       }
       npc.timer += dt
-      if (npc.timer >= 3.25) {
-        npc.timer -= 1.4
+      const aggressive = npc.role==='aggressive' || npc.role==='felon'
+      if (npc.timer >= (aggressive ? .62 : 3.25)) {
+        npc.timer -= aggressive ? .76 : 1.4
         npc.flash = .075
         npc.plan = 0
         npc.cover = 1.2
@@ -188,13 +274,16 @@ export function createPatrol(world, actors, pickups, effect) {
     }
     state.solved = 0
     for (const n of suspects) if (n.state === 'secured' || n.state === 'down') state.solved++
-    if (state.solved === suspects.length && suspects.length) {
+    if (state.solved === suspects.length && suspects.length && state.safe===state.civilians) {
       state.result = 'Scene secure'
       effect('clear')
     }
     state.prompt = ''
-    if (arrest && npc.state !== 'secured') state.prompt = 'Hold E to restrain'
-    else if (ammo && !input.interact) state.prompt = 'Press E to pick up ammo'
+    if (ammo && !input.interact && !input.action) state.prompt = 'F  •  Pick up ammo'
+    else if (door) state.prompt = door.goal ? 'F  •  Close door' : 'F  •  Open door   /   Hold to ease open'
+    else if (item) state.prompt = item.weapon ? 'F  •  Collect weapon' : 'F  •  Report downed suspect'
+    else if (restrain && npc.state!=='secured') state.prompt = npc.armed ? 'Hold F to restrain' : 'Hold F to secure civilian'
+    else if (state.solved===suspects.length && state.safe<state.civilians) state.prompt = 'Secure civilians  •  '+state.safe+' / '+state.civilians
     else if (npc?.armed && npc.state === 'surrender') state.prompt = 'Move closer to restrain'
     else if (!state.rounds && !state.reload) state.prompt = pickups.reserve ? 'R  •  Reload' : 'Find ammunition'
   }

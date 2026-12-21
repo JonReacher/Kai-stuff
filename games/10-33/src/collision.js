@@ -72,7 +72,7 @@ export class CollisionWorld {
         hit = { distance: d, point: contact.clone(), blocker: box }
       }
     }
-    return hit
+    return this.doors?.intersect(ray,hit?.distance ?? distance) ?? hit
   }
 
   clear(feet, height) {
@@ -81,6 +81,7 @@ export class CollisionWorld {
     body.start.y += stepUp + radius
     body.end.y += height - radius
     bounds.makeEmpty().expandByPoint(body.start).expandByPoint(body.end).expandByScalar(radius)
+    if (this.doors?.blocked(feet)) return false
     if (this.blockers.some(box => bounds.intersectsBox(box))) return false
     return !this.tree.shapecast({
       intersectsBounds: box => box.intersectsBox(bounds),

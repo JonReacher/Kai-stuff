@@ -4,12 +4,19 @@ import * as THREE from 'three'
 // Flood costs let actors compare reachable positions on either side of shelves.
 export function makeRoutes(level) {
   const { world, people } = level
+  if (level.upper) {
+    const layers=[false,true].map(upper=>makeRoutes({world,people:people.filter(p=>(p.y>2)===upper)}))
+    return (p,score,limit)=>layers[p.y>2 ? 1 : 0](p,score,limit)
+  }
+  // Bake reachability with all doorways clear. Movement still uses live leaves.
+  const doors = world.doors
+  world.doors = null
   const nodes = [], cells = new Map()
   const bounds = new THREE.Box3().setFromPoints(people)
   const v = new THREE.Vector3()
   const step = .43, floor = people[0].y
   bounds.expandByScalar(3.3)
-  for (let i=0; i<55; i++) for (let j=0; j<55; j++) {
+  for (let i=0; i<90; i++) for (let j=0; j<90; j++) {
     const x = bounds.min.x+i*step, z = bounds.min.z+j*step
     if (x>bounds.max.x || z>bounds.max.z) continue
     v.set(x,floor,z)
@@ -26,6 +33,7 @@ export function makeRoutes(level) {
     cells.set(i*100+j,node)
     nodes.push(node)
   }
+  world.doors = doors
   const queue = []
   return (position, score, limit = 8) => {
     let first, closest = 1.1

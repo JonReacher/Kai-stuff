@@ -65,9 +65,10 @@ export function unpack(rows, id) {
   const shelves=[]
   for (const [index, [name, material, points, indices]] of rows.entries()) {
     const stock = !rifle && /^Foods/.test(material)
-    const key = rifle ? name : name === 'Door_03' ? 'Entry_' + material
+    const door = !rifle && /^(?:Toilet_cubicles_)?Door(?:_\d+)?$/.test(name)
+    const key = rifle ? name : door ? name+'::'+material
       : stock ? material+'_'+Math.round((points[2]+15)/3) : material
-    if (!batches.has(key)) batches.set(key, { xyz: [], uv: [], original: [], rgb: [], material,
+    if (!batches.has(key)) batches.set(key, { xyz: [], uv: [], original: [], rgb: [], material, door:door && name,
       stock: stock ? distantStock() : null })
     const batch = batches.get(key)
     batch.stock?.add(points,index)
@@ -98,6 +99,7 @@ export function unpack(rows, id) {
     if (rifle) geo.computeVertexNormals()
     const mesh = new THREE.Mesh(geo, surface(data.material, rifle))
     mesh.name = name
+    if (data.door) mesh.userData.door=data.door
     if (!rifle) {
       // Draw foreground occluders before distant walls, ceilings and ground.
       if (/^(Tiles|Plaster|Office_Ceiling|Brick)/.test(data.material)) mesh.renderOrder=2

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { bindSheet } from './textures.js'
 import { texture, randomStream, box, group, batch } from '../scenery/paint.js'
 
@@ -189,8 +190,15 @@ function characterMesh(data) {
 
 const v = new THREE.Vector3(), q = new THREE.Quaternion(), zero = new THREE.Quaternion()
 
+const templates = new WeakMap()
+// Register the full wardrobe before the texture picker becomes usable.
+// A later call can feature someone who was absent from the first scene.
+export function preparePeople(pack) {
+  for (const data of pack) if (!templates.has(data)) templates.set(data,characterMesh(data))
+}
 export function person(data,armed) {
-  const mesh=characterMesh(data)
+  if (!templates.has(data)) templates.set(data,characterMesh(data))
+  const mesh=clone(templates.get(data))
   const joint = Object.fromEntries(mesh.skeleton.bones.map(b=>[b.name,b]))
   const hip=joint.Hips.position.clone()
   const grip = group(joint.RightHand,0,-.083,.022)
@@ -236,7 +244,7 @@ export function person(data,armed) {
     joint.Head.rotation.x = (npc.armed ? -.09 : .25)*low-.05
     joint.Head.rotation.y = npc.look ? 0 : Math.sin(time*1.64)*.3
     const torso=joint.Spine.quaternion
-    grip.visible=armed && npc.state==='watch' && (npc.goal!=='crouch' || reach>.1)
+    grip.visible=armed && npc.role!=='vest' && npc.state==='watch' && (npc.goal!=='crouch' || reach>.1)
     flare.visible=!!npc.flash
     for(const side of [-1,1]){
       const limb=side<0?'Right':'Left'

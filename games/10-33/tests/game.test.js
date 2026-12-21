@@ -126,7 +126,7 @@ test('NPC rigs get independent bones, clip clocks, and mixers', () => {
   assert.equal(second.mixer.time, 0)
 })
 
-test('E pickup requires range, aim and line of sight and adds reserve once', () => {
+test('F pickup requires range, aim and line of sight and adds reserve once', () => {
   const scene = new THREE.Scene()
   const root = new THREE.Group()
   block(root, 'AmmoBox', [1, .5, .7], [0, 0, 0])

@@ -85,7 +85,7 @@ export function planMap(root, world, settings) {
   return { spawn, focus, pickups, people, patrolAxis: new THREE.Vector3(1, 0, 0) }
 }
 
-function lightStation(scene, { spawn, focus }) {
+export function lightStation(scene, { spawn, focus }) {
   scene.add(new THREE.HemisphereLight(0xd6ede9, 0x544a47, 1.14))
   const moon = new THREE.DirectionalLight(0x93bdd4, .95)
   moon.position.set(-6, 10, 4)
@@ -121,6 +121,7 @@ export function createLevel(scene, map) {
   if (!layout) {
     layout = buildStation(scene)
     layout.world = new CollisionWorld(layout.colliders)
+    layout.world.doors=layout.doors
   }
   lightStation(scene, layout)
   return layout

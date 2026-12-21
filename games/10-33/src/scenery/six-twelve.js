@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { group, box, batch, label, panel, glow, texture, randomStream } from './paint.js'
 import { CollisionWorld } from '../collision.js'
 import { siren } from '../models/store-materials.js'
+import { Hinges } from '../doors.js'
 import { cruiser } from './cruiser.js'
 
 const at = (x, z, y = .125) => new THREE.Vector3(x, y, z)
@@ -18,7 +19,12 @@ function detailShop(root) {
   glow(shop, rose, 4.12, 2.36, -13.96, 3, 1.544)
   panel(shop, label('ICE', '#0d5299'), -1.05, 1.36, -13.26, 1.61, .66)
   panel(shop, label('24 HOURS', '#102849', '#ffe38b'), 8.83, 2.3, -14.08, 2.16, .55)
-  panel(shop, label('STAFF ONLY', '#f5e7c8', '#181432'), 8.4, 1.97, -24.52, .82, .22)
+  panel(shop,label('RECEIVING   /   06', '#31383d','#ead8ac'), 7.3,2.12,-28.35,2.01,.42)
+  panel(shop,label('EXIT', '#aaffdb','#004333'),10.17,2.8,-27.45,.68,.27,-Math.PI/2)
+  for (const x of [2.6,7.9]) {
+    box(shop,0xffe2ac,x,2.98,-26.3,1.9,.065,.28)
+    glow(shop,0xffca72,x,2.85,-26.3,4.2,2.2,.26)
+  }
   for (const x of [1, 6.9, 9.7]) {
     glow(shop, 0xffb35b, x, 2.78, -15.1, 6.6, 4.67, .29)
   }
@@ -74,8 +80,13 @@ function detailShop(root) {
 // Coordinates refer to the assembled Gas_station export, in meters, Y up.
 // Keep the movable glass door out of the static triangle hierarchy.
 export function sixTwelve(root) {
-  const door = new THREE.Group()
-  for (const mesh of [...root.children]) if (mesh.name.startsWith('Entry_')) door.add(mesh)
+  const doors = new Hinges(), leaves = new Map()
+  for (const mesh of [...root.children]) {
+    const id = mesh.userData.door
+    if (!id) continue
+    if (!leaves.has(id)) leaves.set(id,new THREE.Group())
+    leaves.get(id).add(mesh)
+  }
   const patrol = cruiser(root)
   patrol.object.position.set(2.48, 0, -6.25)
   const solid = new THREE.Group()
@@ -88,25 +99,22 @@ export function sixTwelve(root) {
   root.add(solid)
   const world = new CollisionWorld(root)
   root.remove(solid)
-  root.add(door, patrol.object)
-  const closed = new THREE.Box3().setFromObject(door)
-  const doorBounds = closed.clone()
-  world.blockers.push(doorBounds)
+  root.add(patrol.object)
+  for (const [id,leaf] of leaves) {
+    doors.add(root,leaf,id)
+    if (id==='Door') panel(leaf, label('STAFF ONLY', '#f5e7c8', '#181432'), 8.4, 1.97, -24.52, .82, .22)
+  }
+  world.doors = doors
   detailShop(root)
-  let slide = 0
   return {
     world, spawn: at(6.18, -2.9, 0), focus: at(6.18,-17.6,0),
     pickups: [at(2.4,-13.68,1.037), at(7.97,-17.47,1.244), at(6.35,-23.94,1.18), at(9.88,-21.59,1.239)],
-    people: [at(7.02,-16.97), at(2.7,-19.23), at(6.64,-21.55), at(2.64,-22.7)],
+    people: [at(7.02,-16.97), at(2.7,-19.23), at(6.64,-21.55), at(2.64,-22.7), at(7.5,-26.53)],
+    roles: [['wary','nervous'],null,null,['aggressive','volatile'],['wary','defiant']],
     patrolAxis: new THREE.Vector3(1,0,0),
     animate(time, dt, feet) {
       patrol.animate(time)
       siren.value = .5+.5*Math.sin(time*6)
-      const near = Math.hypot(feet.x-6.19, feet.z+14.25) < 2.95
-      slide = THREE.MathUtils.damp(slide, near ? 1 : 0, 12, dt)
-      door.position.x = -1.05 * slide
-      door.position.z = .24 * slide
-      doorBounds.copy(closed).translate(door.position)
     },
   }
 }

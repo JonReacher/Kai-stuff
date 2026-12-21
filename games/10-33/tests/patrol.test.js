@@ -53,7 +53,7 @@ test('nonlethal completion requires two orders and uninterrupted holds at close 
   assert.deepEqual(effects, ['order','cuffs','order','cuffs','clear'])
 })
 
-test('sliding door blocks player, commands and fire in both directions until it opens', () => {
+test('a temporary barrier blocks player, commands and fire in both directions until it opens', () => {
   const { step, actors, state, world, camera } = fixture()
   const door = new THREE.Box3(new THREE.Vector3(-1,0,-1.04),new THREE.Vector3(1,2.6,-.96))
   world.blockers.push(door)
@@ -97,7 +97,7 @@ test('a surrender stops incoming fire and prohibits shooting the suspect', () =>
   step({command:true})
   step({}, 90)
   assert.equal(state.hp, 100)
-  assert.equal(state.prompt,'Hold E to restrain')
+  assert.equal(state.prompt,'Hold F to restrain')
   step({fire:true})
   assert.equal(state.result,'Unlawful force')
 })
@@ -215,4 +215,75 @@ test('a nervous suspect may reconsider, a defiant one keeps resisting', () => {
     step({},16)
     assert.equal(actors[0].state,role==='nervous'?'surrender':'watch')
   }
+})
+
+test('the same action key shouts, takes ammunition or issues an order, according to aim',()=>{
+  const {step,effects,camera,pickups,actors}=fixture()
+  camera.lookAt(1,1.1,-1)
+  step({action:true})
+  assert.equal(pickups.reserve,90)
+  assert.deepEqual(effects,['ammo'])
+  camera.lookAt(-4,1,0)
+  step({action:true})
+  assert.equal(actors[0].state,'watch')
+  camera.lookAt(0,1.32,-2)
+  step({action:true})
+  step({},22)
+  assert.deepEqual(effects,['ammo','order','order'])
+  assert.equal(actors[0].state,'surrender')
+  assert.ok(actors[0].lower>.9)
+})
+
+test('civilians must also be secured before the call is complete',()=>{
+  const {step,actors,camera,state}=fixture([[0,-2,true],[1.8,-.1,false]])
+  step({action:true})
+  step({hold:true},32)
+  assert.equal(state.arrests,1)
+  assert.equal(state.result,'')
+  camera.lookAt(1.8,1,-.1)
+  step({hold:true},15)
+  assert.equal(actors[1].state,'secured')
+  assert.equal(state.safe,1)
+  assert.equal(state.result,'Scene secure')
+})
+
+test('experienced and aggressive suspects fire promptly on sight and resist',()=>{
+  for (const role of ['aggressive','felon']) {
+    const {step,actors,state,reset}=fixture()
+    actors[0].roles=[role]
+    reset()
+    step({},14)
+    assert.equal(state.hp,80)
+    step({action:true})
+    assert.equal(actors[0].state,'watch')
+  }
+})
+
+test('a deceptive surrender can be secured or lapse, while a trainee never fires',()=>{
+  for (const hold of [false,true]) {
+    const {step,actors,state,reset}=fixture()
+    actors[0].roles=['deceptive']
+    reset()
+    step({action:true})
+    step({},18)
+    assert.equal(actors[0].state,'surrender')
+    step({hold},65)
+    assert.equal(actors[0].state,hold?'secured':'watch')
+    actors[0].roles=['training']
+    reset()
+    step({},200)
+    assert.equal(state.hp,100)
+  }
+})
+
+test('an intact wall blocks the close-range vest event',()=>{
+  const {step,actors,state,reset,world}=fixture([[0,-1.1,true]])
+  actors[0].roles=['vest']
+  reset()
+  world.blockers.push(new THREE.Box3(new THREE.Vector3(-1,0,-.6),new THREE.Vector3(1,2,-.5)))
+  step({},4)
+  assert.equal(state.result,'')
+  world.blockers.length=0
+  step()
+  assert.equal(state.result,'Vest detonated')
 })

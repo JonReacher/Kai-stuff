@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>10-33 • Pine County Police</title>
+    <title>10-33 • Emergency Traffic</title>
     <meta name="theme-color" content="#0b1115">
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/src/style.css">
   </head>
   <body>
     <main id="app">
-      <canvas id="screen" aria-label="First-person gas station scene"></canvas>
+      <canvas id="screen" aria-label="10-33 first-person patrol"></canvas>
       <div id="menu">
         <div id="sheet">
           <header>
@@ -18,7 +18,7 @@
               <path fill="none" stroke="currentColor" stroke-width="3" d="M25 3Q14 11 5 9L2 15C6 23 3 31 7 38Q11 46 25 53Q39 46 43 38C47 31 44 23 48 15L45 9Q36 11 25 3Z"/>
               <path fill="currentColor" d="M25 12L29 22L40 23L31 30L34 41L25 34L16 41L19 30L10 23L21 22Z"/>
             </svg>
-            PINE COUNTY POLICE
+            LOS ANGELES &nbsp; / &nbsp; PATROL
           </header>
           <section id="home">
             <div id="title">
@@ -27,11 +27,37 @@
             </div>
             <section id="result" hidden><h2></h2><p></p></section>
             <nav id="options" aria-label="Main menu">
+              <button id="next" hidden>Next call</button>
               <button id="start" disabled>Loading</button>
               <button id="restart" hidden>Restart call</button>
+              <button id="files">Case files</button>
+              <button id="training">Training</button>
+              <button id="equipment">Equipment</button>
               <button id="controls">Controls</button>
               <button id="settings">Options</button>
             </nav>
+          </section>
+          <section id="cases" class="sub" hidden>
+            <h2>Case files</h2>
+            <div id="caseList"></div>
+            <button class="return">Back</button>
+          </section>
+          <section id="briefing" class="sub" hidden>
+            <p class="meta" id="when"></p><h2 id="callName"></h2>
+            <p class="meta" id="where"></p>
+            <p class="narrative" id="story"></p>
+            <p class="narrative" id="lead"></p>
+            <p class="meta">Solo patrol &nbsp; / &nbsp; First on scene</p>
+            <button id="deploy">Respond</button>
+            <button id="listBack">Back</button>
+          </section>
+          <section id="gear" class="sub" hidden>
+            <h2>Equipment</h2>
+            <p class="meta">AK-47 &nbsp; / &nbsp; 30 loaded &nbsp; / &nbsp; 60 reserve</p>
+            <p class="narrative">Standard patrol kit includes cuffs, evidence bags and a flashlight. Press T to switch the light during a call.</p>
+            <button id="trigger">Fire mode <span></span></button>
+            <button id="light">Starting light <span></span></button>
+            <button class="return">Back</button>
           </section>
           <section id="help" class="sub" hidden>
             <h2>Controls</h2>
@@ -41,11 +67,13 @@
               <dt>Fire</dt><dd>Left mouse</dd>
               <dt>Aim down sights</dt><dd>Right mouse</dd>
               <dt>Reload</dt><dd>R</dd>
-              <dt>Shout command</dt><dd>F</dd>
-              <dt>Restrain</dt><dd>Hold E</dd>
-              <dt>Take ammo</dt><dd>E</dd>
+              <dt>Lean left / right</dt><dd>Q / E</dd>
+              <dt>Act / shout command</dt><dd>F</dd>
+              <dt>Restrain / ease door</dt><dd>Hold F</dd>
+              <dt>Flashlight</dt><dd>T</dd>
               <dt>Free cursor</dt><dd>Alt</dd>
-              <dt>Pause</dt><dd>Esc</dd>
+              <dt>Pause / resume</dt><dd>&#96;</dd>
+              <dt>Diagnostics</dt><dd>F3</dd>
             </dl>
             <button id="back" class="return">Back</button>
           </section>
@@ -53,12 +81,23 @@
             <h2>Options</h2>
             <button id="sense">Mouse sensitivity <span></span></button>
             <button id="quality">Graphics <span></span></button>
+            <button id="limit">Frame limit <span></span></button>
+            <button id="voices">Command voice <span></span></button>
             <button id="audio">Sound <span></span></button>
             <button id="display">HUD <span></span></button>
             <button id="sheets" hidden>Local textures <span>Choose files</span></button>
             <input type="file" id="picker" accept="image/png,image/jpeg,image/webp" multiple hidden>
             <button id="inspect">Diagnostics <span></span></button>
             <button class="return">Back</button>
+          </section>
+          <section id="voicePage" class="sub" hidden>
+            <h2>Command voice</h2>
+            <p class="narrative">Choose a voice or add your own takes. Name files command-1, command-2 and command-3. WAV, MP3 and OGG files stay in this tab.</p>
+            <button id="voiceMode">Playback <span></span></button>
+            <button id="voiceImport">Import takes <span>0 / 3</span></button>
+            <input type="file" id="voicePicker" accept="audio/wav,audio/mpeg,audio/ogg" multiple hidden>
+            <button id="listen">Preview command</button>
+            <button id="voiceBack">Back</button>
           </section>
         </div>
         <footer><span><kbd>↑</kbd> <kbd>↓</kbd> Select</span><span><kbd>Enter</kbd> Confirm</span></footer>

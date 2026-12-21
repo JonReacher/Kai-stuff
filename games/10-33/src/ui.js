@@ -1,13 +1,15 @@
+import { cases } from './cases.js'
+import { setupVoices, commandVoice, silence } from './voice.js'
 import { enableSheets } from './models/textures.js'
 import { drawLogo } from './logo.js'
 import { modelURLs } from './config.js'
 
 const get = id => document.getElementById(id)
 let messageTimer
-export function notify(text) {
+export function notify(text,ms=3000) {
   clearTimeout(messageTimer)
   get('message').textContent = text
-  messageTimer = setTimeout(() => { get('message').textContent = '' }, 3000)
+  messageTimer = setTimeout(() => { get('message').textContent = '' }, ms)
 }
 
 export function report(id, info) {
@@ -38,7 +40,7 @@ export function beep(frequency = 440) {
   osc.stop(now + .16)
 }
 
-export const settings = { sensitivity: 1, hud: true, quality: 'Auto' }
+export const settings = { sensitivity: 1, hud: true, quality: 'High', limit:true, torch:false, initialLight:false, single:false }
 export function setupMenu() {
   for (const id of Object.keys(modelURLs)) {
     const item = document.createElement('div')
@@ -48,6 +50,36 @@ export function setupMenu() {
   }
   const menu = get('menu'), start = get('start')
   let page = 'home', chosen, onStart, ended = false, paused = false
+  let current=0, selected=0, prepare
+  let cleared=[]
+  try { cleared=JSON.parse(localStorage.getItem('10-33.records')||'[]') } catch {}
+  if (!Array.isArray(cleared)) cleared=[]
+  const list=cases.slice(0,7).map((mission,i)=>{
+    const el=document.createElement('button')
+    el.textContent='0'+(i+1)+'   /   '+mission.name
+    el.append(document.createElement('span'))
+    el.onclick=()=>brief(i)
+    get('caseList').append(el)
+    return el
+  })
+  function files(){
+    list.forEach((el,i)=>{el.lastChild.textContent=cleared[i] ? 'CLEARED' : cases[i].date.split(' ')[0]+' '+cases[i].date.split(' ')[1]})
+    show('cases')
+    choose(list[current]??list[0])
+  }
+  function brief(i){
+    selected=i
+    const c=cases[i]
+    get('when').textContent=c.date+'   /   1997'
+    get('where').textContent=c.address
+    get('callName').textContent=c.name
+    get('story').textContent=c.brief
+    get('lead').textContent=cleared[i] ? c.lead : 'Resolve every threat and secure each civilian.'
+    get('deploy').disabled=!onStart
+    show('briefing')
+    prepare?.(i)
+  }
+  setupVoices(notify,()=>sound)
   function buttons() {
     return [...get(page).querySelectorAll('button')].filter(el=> !el.hidden && !el.disabled)
   }
@@ -58,7 +90,9 @@ export function setupMenu() {
     chosen.classList.add('selected')
   }
   function show(id) {
-    for (const name of ['home','help','prefs']) get(name).hidden = name!==id
+    const title= id==='briefing'?selected:current
+    get('location').textContent=cases[title].address+'   /   '+cases[title].date+'   /   1997'
+    for (const name of ['home','help','prefs','cases','briefing','voicePage','gear']) get(name).hidden = name!==id
     page = id
     choose(buttons()[0])
     document.activeElement?.blur()
@@ -67,6 +101,20 @@ export function setupMenu() {
     el.onmouseenter = el.onfocus = () => { if (!el.disabled) choose(el) }
     el.addEventListener('click',()=>beep(410))
   }
+  get('files').onclick=files
+  get('next').onclick=()=>brief(current+1)
+  get('equipment').onclick=()=>{ refresh(); show('gear') }
+  get('trigger').onclick=()=>{ settings.single=!settings.single; refresh() }
+  get('light').onclick=()=>{ settings.initialLight=!settings.initialLight; refresh() }
+  get('training').onclick=()=>brief(7)
+  get('deploy').onclick=()=>{
+    if (!onStart) return
+    current=selected
+    onStart(true,current)
+  }
+  get('listBack').onclick=()=>selected===7?show('home'):files()
+  get('voices').onclick=()=>show('voicePage')
+  get('voiceBack').onclick=()=>{silence();show('prefs')}
   get('controls').onclick = () => show('help')
   get('settings').onclick = () => show('prefs')
   for (const el of menu.querySelectorAll('.return')) el.onclick = () => show('home')
@@ -74,6 +122,9 @@ export function setupMenu() {
   function refresh() {
     value('sense', Math.round(settings.sensitivity*100)+'%')
     value('quality',settings.quality)
+    value('limit',settings.limit?'30 FPS':'Off')
+    value('trigger',settings.single?'Single':'Automatic')
+    value('light',settings.initialLight?'On':'Off')
     value('audio',sound?'On':'Off')
     value('display',settings.hud?'On':'Off')
     value('inspect',get('debug').hidden?'Off':'On')
@@ -89,7 +140,8 @@ export function setupMenu() {
     settings.quality = modes[(modes.indexOf(settings.quality)+1)%modes.length]
     refresh()
   }
-  get('audio').onclick = () => { sound=!sound; refresh() }
+  get('limit').onclick=()=>{ settings.limit=!settings.limit; refresh() }
+  get('audio').onclick = () => { sound=!sound; if(!sound) silence(); refresh() }
   get('display').onclick = () => { settings.hud=!settings.hud; refresh() }
   get('inspect').onclick = () => {
     get('debug').hidden=!get('debug').hidden
@@ -102,12 +154,18 @@ export function setupMenu() {
   get('restart').onclick = () => onStart?.(true)
   get('released').onclick = () => onStart?.(false)
   document.addEventListener('keydown', e => {
-    if (e.code==='Backquote') { if (!e.repeat) get('inspect').click(); e.preventDefault(); return }
+    if (e.code==='F3') { if (!e.repeat) get('inspect').click(); e.preventDefault(); return }
+    if (e.code==='Backquote' && paused) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (!e.repeat) start.click()
+      return
+    }
     if (menu.hidden || e.repeat) return
     const list = buttons()
     if (e.key==='Escape') {
       if (page!=='home') show('home')
-      else if (paused) start.click()
+      silence()
     } else if (e.key==='ArrowDown' || e.key==='ArrowUp') {
       choose(list[(list.indexOf(chosen)+(e.key==='ArrowUp'?-1:1)+list.length)%list.length])
       beep(280)
@@ -123,7 +181,9 @@ export function setupMenu() {
   const shown = {}
   let frames = 0, last = performance.now()
   return {
-    ready(fn) {
+    ready(fn,build) {
+      prepare=build
+      if (page==='briefing') {get('deploy').disabled=false; prepare(selected); choose(get('deploy'))}
       drawLogo()
       enableSheets(get('sheets'),get('picker'))
       onStart = fn
@@ -134,15 +194,22 @@ export function setupMenu() {
     finish(s) {
       ended = true
       paused = false
+      const pass=s.result==='Scene secure'
+      get('next').hidden=!pass || current>=6
+      if (pass) {
+        cleared[current]=true
+        try { localStorage.setItem('10-33.records',JSON.stringify(cleared)) } catch {}
+      }
       get('result').querySelector('h2').textContent = s.result
       get('result').querySelector('p').textContent =
-        `${s.arrests} detained   /   ${s.shots} shots   /   ${Math.round(s.time)}s`
+        `Arrests ${s.arrests}   /   Safe ${s.safe}   /   Shots ${s.shots}\nWeapons ${s.evidence}   /   Reports ${s.reports}   /   ${Math.round(s.time)}s`+(pass?'\n'+cases[current].lead:'')
       get('result').hidden = false
       get('title').hidden = get('restart').hidden = true
-      start.textContent = 'New patrol'
+      start.textContent = 'Replay call'
       show('home')
     },
     setPlaying(mode) {
+      silence()
       frames = 0
       last = performance.now()
       menu.hidden = mode !== 'menu'
@@ -150,6 +217,7 @@ export function setupMenu() {
       get('released').hidden = mode !== 'free'
       paused = mode==='menu' && !ended
       if (mode==='play') {
+        get('next').hidden=true
         ended = false
         get('title').hidden = false
         get('result').hidden = true
@@ -158,7 +226,7 @@ export function setupMenu() {
         get('title').hidden = true
         get('result').hidden = false
         get('result').querySelector('h2').textContent = 'Paused'
-        get('result').querySelector('p').textContent = 'Armed robbery  /  Protect the hostages'
+        get('result').querySelector('p').textContent = cases[current].name+'  /  '+cases[current].address
         start.textContent = 'Resume'
         get('restart').hidden = false
         show('home')
@@ -200,6 +268,7 @@ export function setupMenu() {
       if (get('debug').hidden || now - last < 400) return
       get('fps').textContent = Math.round(frames * 1000 / (now - last)) + ' FPS  /  ' + get('screen').height + 'p'
       get('position').textContent = 'XYZ  ' + player.feet.toArray().map(v => v.toFixed(2)).join('   ')
+      silence()
       frames = 0
       last = now
     },
@@ -219,19 +288,24 @@ function makeSample(gun) {
 }
 
 export function playEffect(type) {
-  if (type === 'ammo') notify('+30 reserve ammo')
+  if (type==='order') return commandVoice(notify,sound)
+  if (type==='ammo') notify('+30 reserve ammo')
+  if (type==='evidence') notify('Weapon logged')
+  if (type==='report') notify('Dispatch  /  Medical requested')
   if (!sound || !context) return
-  if (type==='order' && window.speechSynthesis && speechSynthesis.getVoices().some(v=>v.lang.startsWith('en') && v.localService)) {
-    const order = new SpeechSynthesisUtterance('Police! Hands up!')
-    order.voice = speechSynthesis.getVoices().find(v=>v.lang.startsWith('en') && v.localService)
-    order.pitch = .72
-    order.rate = 1.25
-    speechSynthesis.cancel()
-    speechSynthesis.speak(order)
-  }
-  const tones = { clear: 410 }
+  const tones = { clear:410, report:620, evidence:310, radio:890 }
   if (tones[type]) beep(tones[type])
-  if (!['incoming','fire','reload','ready','cuffs','order','step'].includes(type)) return
+  if (type==='bell') {
+    const osc=context.createOscillator(), gain=context.createGain()
+    osc.frequency.value=310
+    const t=context.currentTime
+    gain.gain.setValueAtTime(.15,t)
+    gain.gain.exponentialRampToValueAtTime(.0001,t+2.3)
+    osc.connect(gain).connect(context.destination)
+    osc.start(t); osc.stop(t+2.3)
+    return
+  }
+  if (!['incoming','fire','reload','ready','cuffs','step','door','glass','radio'].includes(type)) return
   const gun = type === 'incoming' || type === 'fire'
   const burst = samples[gun ? 1 : 0] ??= makeSample(gun)
   const src = context.createBufferSource()
@@ -239,7 +313,7 @@ export function playEffect(type) {
   filter.type = gun || type==='step' ? 'lowpass' : 'highpass'
   filter.frequency.value = type==='step' ? 210 : type === 'incoming' ? 920 : 2450
   src.buffer = burst
-  src.playbackRate.value = .98 + Math.random()*.04
+  src.playbackRate.value = (type==='door'?.52:type==='glass'?.37:.98) + Math.random()*.04
   src.connect(filter).connect(context.destination)
   src.start()
 }

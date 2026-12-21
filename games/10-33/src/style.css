@@ -16,7 +16,7 @@ h1{margin:4.7% 0 2%;line-height:0}
 #logo{width:100%;height:auto}
 .caption{color:#e4b574;letter-spacing:.48em;font-size:calc(1.13 * var(--s));gap:1em;white-space:nowrap}
 .caption i{height:1px;background:#bb8b58;flex:1;opacity:.82}
-nav{margin-top:14%;display:flex;align-items:flex-start;flex-direction:column}
+nav{margin-top:10%;display:flex;align-items:flex-start;flex-direction:column}
 button{position:relative;cursor:pointer;color:#aaafb0;text-transform:uppercase;font:600 calc(1.94 * var(--s))/1.13 var(--font);letter-spacing:.095em;background:transparent;padding:.26em 0;border:none;text-align:left}
 button.selected,button:focus-visible{color:var(--accent);outline:none}
 button.selected:before{content:'';position:absolute;top:50%;left:-.91em;transform:translateY(-50%);border:.23em solid transparent;border-left:.33em solid currentColor}
@@ -64,3 +64,19 @@ button span{font:500 .77em var(--mono);align-self:center}
  #sheet{left:10%;width:calc(35 * var(--s))}
  #location{display:none}footer{left:10%}
 }
+#caseList{margin-top:1.25em;display:grid;gap:.04em}
+#caseList button,#gear button,#voicePage button{width:100%;display:flex;align-items:center;justify-content:space-between}
+#caseList button{border-bottom:1px solid #ece2ce25;padding:.59em 0}
+#caseList span{font-size:.58em;color:#dab780}
+#menu:has(#briefing:not([hidden])),#menu:has(#cases:not([hidden])),#menu:has(#voicePage:not([hidden])){background:linear-gradient(90deg,#04080dfc 5%,#080d11e8 36%,#0a0f17aa 51%,#090f1633 78%)}
+.meta{color:#f1b65f;font:500 calc(1 * var(--s))/1.6 var(--mono);letter-spacing:.09em}
+.narrative{font:500 calc(1.21 * var(--s))/1.65 var(--mono);text-transform:none;color:#e4e1db}
+#lead{color:#dbc5a3}
+#deploy{margin-right:1.8em}
+#briefing h2{font-size:calc(3.86 * var(--s))}
+#voicePage span{color:#ecc185}
+#help dl{gap:.39em 1em}
+#prefs button{padding:.36em 0}
+#message{width:min(87vw,720px);line-height:1.5}
+#result p{font-size:calc(1.06 * var(--s))}
+#result:not([hidden]) + nav{margin-top:7%}

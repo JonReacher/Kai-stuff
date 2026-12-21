@@ -14,7 +14,7 @@ export function renderBudget() {
     reset()
     return height
   }
-  function frame(now, play) {
+  function frame(now, play, limit=false) {
     if (mode === 'High') return height
     if (playing !== play) {
       playing = play
@@ -26,7 +26,7 @@ export function renderBudget() {
     if (first || ms<=0) return height
     // A slow burst can be shader compilation. Wait for several actual frames
     // before backing off and require sustained headroom before increasing.
-    const target = play ? 1000/60 : 1000/30
+    const target = play && !limit ? 1000/60 : 1000/30
     total += ms
     frames++
     slow = ms>target*2 ? slow+1 : 0
@@ -46,4 +46,17 @@ export function renderBudget() {
     return height
   }
   return { resize, frame }
+}
+
+// Time against an absolute deadline. Advancing from the last rAF instead
+// would turn a slightly late 60 Hz frame into a 20 FPS cadence.
+export function framePacer() {
+  let next=0
+  return (now,limit,reset=false)=>{
+    const step=1000/limit
+    if (reset || !limit) next=now
+    if (now+.8<next) return false
+    next=limit ? now-next>step ? now+step : next+step : now
+    return true
+  }
 }

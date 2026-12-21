@@ -1,13 +1,13 @@
 // A tap is buffered until the next simulation frame, even at low frame rates.
-// Escape and tab switches clear every held action, including automatic fire.
-export function patrolControls(canvas, player) {
+// Pausing and tab switches clear every held action, including automatic fire.
+export function patrolControls(canvas, player, settings={}) {
   const held = new Set(), taps = new Set()
   function press(key) { held.add(key); taps.add(key) }
   function clear() { held.clear(); taps.clear() }
   window.addEventListener('blur', clear)
   document.addEventListener('pointerlockchange', clear)
   window.addEventListener('keydown', e => {
-    if (e.key==='Alt' || e.code==='Escape') {
+    if (e.key==='Alt' || e.code==='Backquote') {
       if (!e.repeat) clear()
       return
     }
@@ -24,9 +24,10 @@ export function patrolControls(canvas, player) {
   return function read() {
     if (!player.playing) clear()
     const down = key => held.has(key) || taps.has(key)
+    const trigger=key=>settings.single ? taps.has(key) : down(key)
     const input = {
-      command: taps.has('KeyF'), interact: taps.has('KeyE'), hold: held.has('KeyE'),
-      reload: taps.has('KeyR'), fire: down(0) || down('Space'), aim: down(2) || down('KeyQ'),
+      action: taps.has('KeyF'), hold: held.has('KeyF'),
+      torch: taps.has('KeyT'), reload: taps.has('KeyR'), fire: trigger(0) || trigger('Space'), aim: down(2),
     }
     taps.clear()
     return input

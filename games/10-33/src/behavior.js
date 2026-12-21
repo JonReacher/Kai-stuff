@@ -24,7 +24,7 @@ export function resetBehavior(npc) {
     role: roles[Math.floor(Math.random()*roles.length)], orders: 0, defiant: 0,
     goal: 'patrol', alert: 0, last: npc.start.clone(), path: [], plan: 0,
     raised: 0, reach: 0, gait: 0, moving: false, cover: 0, fear: 0, target: null, threatened: false, drawTime: 0,
-    attempted: false, look: null, stagger: 0, shooting: false, seen: false,
+    bluff: 0, rushed: false, called: false, attempted: false, look: null, stagger: 0, shooting: false, seen: false,
   })
   npc.lower = npc.role === 'volatile' || !npc.armed ? 1 : 0
   npc.actor.rotation.y = 0
@@ -33,9 +33,10 @@ export function resetBehavior(npc) {
 export function order(npc, effect) {
   if (!npc?.armed || npc.state !== 'watch' || npc.defiant > 0) return
   npc.orders++
-  if (npc.role === 'wary' || (npc.role === 'nervous' && (npc.health < 2 || (npc.orders > 1 && npc.distance < 5)))) {
+  if ((npc.role==='deceptive' && npc.orders===1) || npc.role==='training' || npc.role === 'wary' || (npc.role === 'nervous' && (npc.health < 2 || (npc.orders > 1 && npc.distance < 5)))) {
     npc.state = 'yielding'
     npc.timer = .74
+    if (npc.role==='deceptive') npc.bluff=2.9
     npc.target = null
     npc.path = []
     npc.moving = false
@@ -66,6 +67,7 @@ function planRoute(npc, actors, world, goal) {
     }
     a.copy(p).y += 1.33
     const dist = a.distanceTo(origin)
+    if (goal==='rush') return -Math.hypot(p.x-origin.x,p.z-origin.z)-cost*.1
     if (dist < 1.6) return -Infinity
     const flank = ((p.x-from.x)*dz-(p.z-from.z)*dx)/length
     const angle = Math.abs(flank) + .35*lateral*flank
@@ -82,7 +84,7 @@ function planRoute(npc, actors, world, goal) {
     return score + (blocked===cover ? bonus : cover || seek ? 0 : -3)
   }, goal === 'patrol' ? 3 : escape || seek ? 8 : 4.6)
   npc.side *= -1
-  npc.plan = goal === 'patrol' ? 3.4 : escape ? 2.65 : 1.75
+  npc.plan = goal === 'rush' ? .44 : goal === 'patrol' ? 3.4 : escape ? 2.65 : 1.75
 }
 
 // Decisions are based on sound, recent sightings and lines of fire. An actor
@@ -104,7 +106,28 @@ export function think(dt, npc, actors, world, camera, noise) {
     npc.alert = sees ? 6 : Math.max(3,npc.alert)
     npc.last.copy(camera.position)
   }
+  if (npc.armed && sees && !npc.called && ['aggressive','felon'].includes(npc.role)) {
+    npc.called=true
+    for (const ally of actors) {
+      if (ally===npc || !ally.armed || ally.alert || ally.actor.position.distanceToSquared(p)>42) continue
+      ally.last.copy(p)
+      ally.alert=3
+      ally.plan=0
+    }
+  }
+  if (npc.role==='vest' && npc.alert && npc.armed) {
+    npc.look=npc.last
+    if (sees) npc.rushed=true
+    if (npc.route && (!npc.plan || npc.goal!=='rush')) planRoute(npc,actors,world,'rush')
+    return
+  }
   if (!npc.armed) {
+    if (npc.drill || npc.assisting) {
+      npc.goal='hostage'
+      npc.path=[]
+      npc.look=camera.position
+      return
+    }
     if (npc.threatened) {
       npc.path = []
       npc.fear = 5
@@ -116,6 +139,7 @@ export function think(dt, npc, actors, world, camera, noise) {
     } else if (npc.goal !== 'escape') npc.goal = 'hostage'
     return
   }
+  if (npc.role==='training') { npc.look=camera.position; return }
   if (npc.role === 'volatile' && !npc.attempted && !npc.target && !npc.orders && !(heard && sees)) {
     npc.goal = 'crouch'
     if (sees) npc.look = npc.last
@@ -186,7 +210,7 @@ export function advance(npc, actors, world, camera, dt) {
   npc.moving = false
   if (npc.state !== 'watch' || npc.stagger || npc.target || !npc.path?.length) return
   const dest = npc.path[0]
-  const speed = npc.goal === 'patrol' ? .82 : npc.armed ? (npc.shooting ? 1.32 : 2.06) : 2.25
+  const speed = npc.goal==='rush' ? 3.45 : npc.goal === 'patrol' ? .82 : npc.armed ? (npc.shooting ? 1.32 : 2.06) : 2.25
   const d = Math.hypot(dest.x-pos.x,dest.z-pos.z)
   const scale = Math.min(1,dt*speed/Math.max(d,.001))
   before.copy(pos)
@@ -195,5 +219,10 @@ export function advance(npc, actors, world, camera, dt) {
   npc.moving = pos.distanceToSquared(before)>1e-7
   if (npc.moving) npc.heading = Math.atan2(pos.x-before.x,pos.z-before.z)
   if (pos.distanceToSquared(dest) < .013) npc.path.shift()
-  else if (!npc.moving) { npc.path = []; npc.plan = Math.min(npc.plan,.24) }
+  else if (!npc.moving) {
+    const leaf = npc.alert && npc.armed && world.doors?.blocked(dest)
+    if (leaf && !leaf.goal) world.doors.toggle(leaf,pos)
+    npc.path = []
+    npc.plan = Math.min(npc.plan,.24)
+  }
 }

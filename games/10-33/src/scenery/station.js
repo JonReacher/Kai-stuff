@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { group, box, batch, glow, panel, label, cable, randomStream, texture } from './paint.js'
+import { Hinges } from '../doors.js'
 import { cruiser } from './cruiser.js'
 import { roadside, wetRoad } from './night.js'
 
@@ -32,8 +33,20 @@ function store(parent, solid) {
     }
   })
   panel(shop, floor, 0, .025, -3.5, 16, 7).rotation.x = -Math.PI / 2
-  box(shop, 0xdbb98a, 0, 1.71, -7, 16, 3.42, .21)
-  solid(0, 1.7, -13, 16, 3.4, .22)
+  for (const side of [-1,1]) {
+    box(shop,0xdbb98a,side*4.32,1.7,-7,7.36,3.4,.22)
+    solid(side*4.32,1.7,-13,7.36,3.4,.22)
+    box(shop,0x75514d,side*3,1.7,-8.91,.19,3.4,3.82)
+    solid(side*3,1.7,-14.91,.19,3.4,3.82)
+  }
+  box(shop,0xdbb98a,0,1.7,-10.82,6,3.4,.19)
+  solid(0,1.7,-16.82,6,3.4,.19)
+  box(shop,0x734c46,0,-.09,-8.92,6,.19,3.82)
+  solid(0,-.09,-14.92,6,.19,3.82)
+  box(shop,0xaa8a7e,0,3.27,-8.92,6,.16,3.82)
+  box(shop,cream,0,3.16,-8.92,2.1,.07,.37)
+  shelf(shop,-2,-10.27,1.59,4)
+  solid(-2,1,-16.27,1.59,2,.88)
   for (const side of [-1, 1]) {
     box(shop, 0xcc956b, side * 8, 1.7, -3.5, .2, 3.4, 7)
     solid(side * 8, 1.7, -9.5, .2, 3.4, 7)
@@ -51,13 +64,13 @@ function store(parent, solid) {
       box(shop, 0xfffddc, side * 3.7, 3.02, z, 5.69, .074, .33)
       glow(shop, 0xffb452, side * 3.7, 2.33, z, 8, 5, .29)
     }
-    shelf(shop, side * 3.82, -6.33, 7, 5)
+    shelf(shop, side * 4, -6.33, 6.62, 5)
   }
   shelf(shop, 4.1, -2.9, 4.32)
   shelf(shop, -4.9, -4.18, 3.48, 2)
   solid(4.1, .811, -8.9, 4.32, 1.623, .84)
   solid(-4.9, .56, -10.18, 3.48, 1.12, .84)
-  for (const x of [-3.82, 3.82]) solid(x, 1.3, -12.33, 7, 2.6, .86)
+  for (const x of [-4, 4]) solid(x, 1.3, -12.33, 6.62, 2.6, .86)
   box(shop, 0x814642, -4, .49, -1.82, 4.3, .98, .81)
   box(shop, 0xf1c494, -4, 1.015, -1.82, 4.45, .106, .94)
   solid(-4, .53, -7.82, 4.45, 1.07, .94)
@@ -137,6 +150,15 @@ export function buildStation(scene) {
   pylon(root)
   box(colliders, 0, 9.05, 2, -2.16, 1.88, 4, .47, -.33)
   batch(root)
+  const doors=new Hinges()
+  for(const [z,width,title] of [[-6,1.88,'OPEN'],[-13,1.27,'STAFF ONLY']]) {
+    const leaf=new THREE.Group()
+    box(leaf,0x4e484d,0,1.35,z,width,2.7,.08)
+    box(leaf,0x855d59,0,1.53,z,width-.16,1.92,.088)
+    panel(leaf,label(title,'#ffedc6','#242039'),0,1.89,z+.054,.98,.32)
+    box(leaf,cream,width/2-.19,1.21,z+.072,.21,.065,.11)
+    doors.add(base,leaf,title)
+  }
   const patrol = cruiser(root)
   box(colliders, 0, patrol.object.position.x, .75, patrol.object.position.z, 2.1, 1.51, 5.38, patrol.object.rotation.y)
   roadside(root)
@@ -144,10 +166,11 @@ export function buildStation(scene) {
   // Positions below are local to the store, with Z increasing toward the lot.
   const at = (x, z, y = 0) => base.localToWorld(new THREE.Vector3(x, y, z))
   return {
-    root, colliders, reflect, animate: patrol.animate,
+    root, colliders, doors, reflect, animate: patrol.animate,
     spawn: at(-3.64, 6.2), focus: at(0, -6),
     pickups: [at(-2.5, -7.7, 1.074), at(-5.49, -7.7, 1.074), at(2.52, -8.9, 1.625), at(-4.4, -10.18, 1.112)],
-    people: [at(-2.39, -9.02), at(1.24, -10.67), at(4.41, -7.34), at(6.96, -10.4)],
+    people: [at(-2.39, -9.02), at(1.24, -10.67), at(4.41, -7.34), at(6.96, -10.4),at(1.29,-15.38)],
+    roles:[['wary','nervous'],null,null,['aggressive','volatile'],['wary','defiant']],
     patrolAxis: new THREE.Vector3(1, 0, 0).applyQuaternion(base.quaternion),
   }
 }

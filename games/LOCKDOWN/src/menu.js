@@ -1,3 +1,4 @@
+import {demoSheet} from './sandbox.js'
 import {controlsSheet} from './bindings.js'
 import {ink,barcode,marker} from './lettering.js'
 
@@ -6,13 +7,13 @@ export function createMenu(root,options,apply,active,coarse,actions,binds){
  const find=id=>root.querySelector('#'+id)
  const home=find('actions'),pause=find('pauseList'),settings=find('categories'),detail=find('details'),tag=find('ticket')
  const pages=['video','sound','language','gameplay','back']
- const en={home:'Lockdown',deploy:'Deploy',brief:'Briefing',controls:'Controls',settings:'Settings',sound:'Sound',full:'Fullscreen',exit:'Exit fullscreen',pause:'Paused',resume:'Resume',tacmap:'Tactical map',retry:'Restart mission',quit:'Main menu',credits:'Credits',video:'Video',language:'Language',gameplay:'Gameplay',back:'Back'}
- const es={home:'Lockdown',deploy:'Iniciar',brief:'Informe',controls:'Controles',settings:'Ajustes',sound:'Sonido',full:'Pantalla completa',exit:'Salir de pantalla completa',pause:'Pausa',resume:'Continuar',tacmap:'Mapa',retry:'Reiniciar misión',quit:'Menú principal',credits:'Créditos',video:'Vídeo',language:'Idioma',gameplay:'Juego',back:'Volver'}
+ const en={home:'Lockdown',deploy:'Deploy',brief:'Briefing',start:'Start mission',sandbox:'Sandbox mode',controls:'Controls',settings:'Settings',sound:'Sound',full:'Fullscreen',exit:'Exit fullscreen',pause:'Paused',resume:'Resume',tacmap:'Tactical map',retry:'Restart mission',quit:'Main menu',credits:'Credits',video:'Video',language:'Language',gameplay:'Gameplay',back:'Back'}
+ const es={home:'Lockdown',deploy:'Iniciar',brief:'Informe',start:'Iniciar misión',sandbox:'Modo libre',controls:'Controles',settings:'Ajustes',sound:'Sonido',full:'Pantalla completa',exit:'Salir de pantalla completa',pause:'Pausa',resume:'Continuar',tacmap:'Mapa',retry:'Reiniciar misión',quit:'Menú principal',credits:'Créditos',video:'Vídeo',language:'Idioma',gameplay:'Juego',back:'Volver'}
  let spanish=false
  try{spanish=localStorage.lockdownMenuLanguage==='es'}catch{}
  let l=spanish?es:en
  const tr=(a,b)=>spanish?b:a
- let editing=null,device='keys'
+ let editing=null,device='keys',activeDemo=null
  let current='home',parent=home,list=home,base=home,usingPad=false
  const stack=()=>Array.from(list.querySelectorAll('button'))
  function select(button,focus=false){
@@ -38,7 +39,7 @@ export function createMenu(root,options,apply,active,coarse,actions,binds){
   pause.setAttribute('aria-label',l.pause)
   for(const b of root.querySelectorAll('[data-item]')){
    b.className='strip'
-   label(b,l[b.dataset.item])
+   label(b,activeDemo&&b.dataset.item==='retry'?l.sandbox:l[b.dataset.item])
   }
   sync()
  }
@@ -50,7 +51,10 @@ export function createMenu(root,options,apply,active,coarse,actions,binds){
   select(next.querySelector('[data-item="'+selected+'"]')||next.firstElementChild,focus)
  }
  function goBack(byKey){
-  if(!detail.hidden)openList(parent,current,byKey)
+  if(!detail.hidden){
+   const from=parent===pause&&(current==='brief'||current==='sandbox')?'retry':current==='brief'?'deploy':current
+   openList(parent,from,byKey)
+  }
   else if(!settings.hidden)openList(base,'settings',byKey)
   else if(base===pause)actions.resume()
  }
@@ -79,6 +83,7 @@ export function createMenu(root,options,apply,active,coarse,actions,binds){
      para(tr('Active shooter reported inside the mall. Stop the threat and protect civilians.','Se ha reportado un tirador en el centro comercial. Detén la amenaza y protege a los civiles.'))+
      para(tr('Press '+key+' at the south doors. Tap '+key+' to direct civilians to an exit. Hold '+key+' within 15 m of the suspect to order surrender.','Pulsa '+key+' en la entrada sur o para guiar a los civiles. Mantén '+key+' a menos de 15 m del sospechoso para exigir su rendición.'))
    }
+   case 'sandbox':return demoSheet(tr,activeDemo)
    case 'controls':return controlsSheet(binds,device,tr)
    case 'video':return choice('engine',tr('Renderer','Motor gráfico'),[['Fast',tr('Fast','Rápido')],['Original','Original']])+
     choice('quality',tr('Max render scale','Escala máxima'),[['Native',tr('Native','Nativa')],['85%','85%'],['70%','70%']])+
@@ -101,10 +106,24 @@ export function createMenu(root,options,apply,active,coarse,actions,binds){
   if(id==='controls')device=usingPad?'pad':'keys'
   current=id;home.hidden=pause.hidden=settings.hidden=true
   tag.innerHTML=barcode(l[id])
-  detail.innerHTML='<div class="sheet" role="region" aria-label="'+l[id]+'"><h2 aria-label="'+l[id]+'">'+ink(l[id])+'</h2><div class="fields'+(id==='controls'?' mapping':'')+'">'+fields(id)+'</div><button id="done" aria-label="'+l.back+'">'+ink(l.back)+'</button></div>'
+  const main=id==='brief'?'<button id="startMission" aria-label="'+l.start+'">'+ink(l.start)+'</button>':''
+  const back='<button id="done" aria-label="'+l.back+'">'+ink(l.back)+'</button>'
+  const footer=main?'<div class="missionActions">'+main+back+'</div>':back
+  detail.innerHTML='<div class="sheet" role="region" aria-label="'+l[id]+'"><h2 aria-label="'+l[id]+'">'+ink(l[id])+'</h2><div class="fields'+(id==='controls'?' mapping':'')+'">'+fields(id)+'</div>'+footer+'</div>'
   detail.hidden=false
   find('done').onclick=e=>goBack(!e.detail)
-  if(byKey||usingPad)(detail.querySelector('[data-bind]')||detail.querySelector('input,select,a,button')).focus({preventScroll:true})
+  if(main)find('startMission').onclick=()=>actions.start()
+  if(id==='sandbox'){
+   for(const btn of detail.querySelectorAll('[data-demo]')){
+    btn.onclick=()=>actions.start(btn.dataset.demo,find('demoGun').value)
+   }
+  }
+  if(byKey||usingPad||main||id==='sandbox'){
+   const currentDemo=activeDemo&&detail.querySelector('[data-demo="'+activeDemo.id+'"]')
+   const first=currentDemo||detail.querySelector('[data-bind], [data-demo]')||detail.querySelector('input,select,a,button')
+   first.focus({preventScroll:true})
+   if(currentDemo)first.scrollIntoView({block:'nearest'})
+  }
  }
  function redrawBinds(focus){
   const box=detail.querySelector('.mapping')
@@ -180,10 +199,11 @@ export function createMenu(root,options,apply,active,coarse,actions,binds){
   b.addEventListener('focus',()=>select(b))
   b.addEventListener('click',e=>{
    find('status').textContent=''
-   if(actions[item])actions[item]()
+   if(item==='deploy'||item==='retry')showDetails(activeDemo?'sandbox':'brief',!e.detail)
+   else if(actions[item])actions[item]()
    else if(item==='settings')openList(settings,'video',!e.detail&&!usingPad)
    else if(item==='back')goBack(!e.detail)
-   else if(item!=='deploy'&&item!=='full')showDetails(item,!e.detail)
+   else if(item!=='full')showDetails(item,!e.detail)
   })
  }
  window.addEventListener('keydown',e=>{
@@ -192,7 +212,10 @@ export function createMenu(root,options,apply,active,coarse,actions,binds){
   if(!pauseKey&&(e.altKey||e.metaKey||e.ctrlKey))return
   if(pauseKey||e.code==='Backspace'&&(!detail.hidden||list===settings)){
    if(!e.repeat)goBack(true)
+  }else if(!detail.hidden&&(current==='brief'||current==='sandbox')&&e.code.startsWith('Arrow')&&document.activeElement.tagName!=='SELECT'){
+   navigate(e.code.slice(5).toLowerCase())
   }else if(!detail.hidden){
+   if((current==='brief'||current==='sandbox')&&e.repeat&&['Enter','Space'].includes(e.code))e.preventDefault()
    // Keep the game's Enter-to-deploy shortcut off the options sheets.
    if(e.code==='Enter')e.stopImmediatePropagation()
    return
@@ -206,7 +229,9 @@ export function createMenu(root,options,apply,active,coarse,actions,binds){
  })
  translate()
  openList(home,'deploy')
- function show(paused=false){
+ function show(paused=false,demo=null){
+  activeDemo=paused?demo:null
+  label(pause.querySelector('[data-item="retry"]'),activeDemo?l.sandbox:l.retry)
   base=paused?pause:home
   root.hidden=false
   find('status').textContent=''
@@ -223,7 +248,7 @@ export function createMenu(root,options,apply,active,coarse,actions,binds){
    if(value&&!b.querySelector('.confirm'))b.insertAdjacentHTML('beforeend',marker)
    if(!value)b.querySelector('.confirm')?.remove()
   }
-  if(!editing&&!detail.hidden&&current==='brief')showDetails(current,value)
+  if(!detail.hidden&&current==='brief')detail.querySelector('.fields').innerHTML=fields('brief')
   else if(!editing&&!detail.hidden&&current==='controls'&&value&&device!=='pad'){device='pad';redrawBinds()}
   else if(!detail.hidden&&value&&!detail.contains(document.activeElement))detail.querySelector('input,select,a,button').focus()
  }
@@ -240,7 +265,12 @@ export function createMenu(root,options,apply,active,coarse,actions,binds){
   const i=Math.max(0,all.indexOf(document.activeElement)),el=all[i]
   // Follow the rows and columns actually displayed, including the
   // single-column layout at narrow widths.
-  if(current==='controls'&&dir!=='select'){
+  if(current==='brief'&&dir!=='select'){
+   all[1-i].focus({preventScroll:true})
+   return
+  }
+  const adjust=el.tagName==='SELECT'&&(dir==='left'||dir==='right')
+  if((current==='controls'||current==='sandbox')&&dir!=='select'&&!adjust){
    const rows=[]
    for(const button of all){
     const y=button.getBoundingClientRect().top
@@ -281,5 +311,5 @@ export function createMenu(root,options,apply,active,coarse,actions,binds){
   }
   el.dispatchEvent(new Event('input',{bubbles:true}))
  }
- return {sync,show,hide,setPad,navigate,bindPad}
+ return {sync,show,hide,setPad,navigate,bindPad,brief:()=>showDetails('brief',true),demos:()=>showDetails('sandbox',true)}
 }

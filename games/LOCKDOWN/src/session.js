@@ -42,7 +42,7 @@ export class Session{
   this.shadowBatch.instanceMatrix.setUsage(T.DynamicDrawUsage)
   this.shadowBatch.frustumCulled=false;scene.add(this.shadowBatch)
  }
- get space(){return this.lot?.space||this.world.space}
+ get space(){return this.lot?.space||this.sandbox?.targets?.space||this.world.space}
  get activeScene(){return this.lot?.scene||this.scene}
  shadows(){
   this.crowd?.update(this.settings.reflections!==false)
@@ -58,6 +58,7 @@ export class Session{
   this.lot?.dispose();this.lot=null;this.transition=0
  }
  release(){
+  this.sandbox?.dispose();this.sandbox=null
   this.leaveLot();this.world.release()
   this.crowd?.dispose();this.crowd=null
   this.sound.reset?.()
@@ -70,12 +71,16 @@ export class Session{
   this.effects=[];this.actors=[];this.shadowBatch.count=0
   this.enemy=null;this.shells=[];this.drop=null
  }
- begin(){
+ begin(sandbox=null){
   this.release()
+  this.sandbox=sandbox
   this.p={x:0,z:6.5,y:0,yaw:0,pitch:.112,vx:0,vz:0,head:1.61,lean:0,low:false,hp:100,ads:0,run:0,motion:0,step:0,kick:0,damage:0,swayX:0,swayY:0,mag:CAPACITY,reserve:RESERVE,loading:0,delay:0,hits:0,shot:0}
   this.timer=0;this.lastRadio=0;this.hit=0;this.prompt='';this.heard=null;this.command=0;this.called=0;this.evacuated=0;this.losses=0;this.ending=0;this.result='';this.finished=false
-  this.nextGun=pick(Object.keys(loadouts).filter(k=>k!==this.previous?.gun))
-  this.lot=parking();this.transition=0;this.fade=0;this.firedAtHead=false;this.incoming=false
+  this.nextGun=sandbox?.gun||pick(Object.keys(loadouts).filter(k=>k!==this.previous?.gun))
+  this.transition=0;this.fade=0;this.firedAtHead=false;this.incoming=false
+  // Indoor demonstrations do not need to construct the parking lot.
+  if(sandbox&&sandbox.id!=='entry'){this.message=null;return}
+  this.lot=parking()
   this.radio('Dispatch','Proceed to the south entrance. Open the doors to enter.',4.3)
   this.move(.01,{})
  }
@@ -113,13 +118,13 @@ export class Session{
   const entry=[[-3.35,45],[2.6,41],[-7.87,36],[4,32],[1.7,29],[-1.45,24]]
   const start=this.routes.random(Math.random()<.5?0:1,n=>Math.abs(n.x)<15&&n.z<34&&n.z>-51&&(n.y||entry.every(([x,z])=>Math.hypot(n.x-x,n.z-z)>2))&&(!this.previous||dist(n,this.previous)>9))
   const id=pick(ids.filter(k=>k!==this.previous?.id)),gun=this.nextGun
-  this.previous={x:start.x,z:start.z,id,gun}
+  if(!this.sandbox)this.previous={x:start.x,z:start.z,id,gun}
   const e=this.enemy=place(id,start,'subject',gun)
   Object.assign(e,{hp:2,cool:0,rounds:profiles[gun].capacity,burst:0,reloadTime:0,ambientWait:rand(.45,.95),target:null,see:0,timer:0,danger:this.timer+26,rest:0,route:'',coverCooldown:0,exposed:0,alarmed:false})
   this.roam()
   e.animate(.02,true)
   const pool=ids.filter(k=>k!==id)
-  for(let i=0;i<37;i++){
+  for(let i=0;i<(this.sandbox?.population??37);i++){
    const upper=i>=21
    const n=i<entry.length?this.routes.near({x:entry[i][0],z:entry[i][1],y:0}):
     this.routes.random(+upper,v=>Math.abs(v.x)<15.35&&this.actors.every(a=>floor(a)!==+upper||dist(a,v)>1.7))
@@ -144,7 +149,8 @@ export class Session{
    if(!a.react&&a.state==='flee')a.speed=a.pace
    a.animate(.04,true)
   }
-  this.radio('Dispatch','Shots reported in '+location(e)+'. Protect civilians.',4.6)
+  if(this.sandbox)this.sandbox.prepare(this)
+  else this.radio('Dispatch','Shots reported in '+location(e)+'. Protect civilians.',4.6)
   for(const a of this.actors)a.root.updateMatrixWorld(true)
   if(!this.world.cpu)this.crowd=crowd(this.actors,this.scene,this.camera)
   this.shadows()
@@ -477,18 +483,21 @@ export class Session{
   if(this.lot){this.outside(dt,input);return}
   this.fade=Math.max(0,this.fade-dt*3.4)
   if(this.incoming&&!input.KeyF)this.incoming=false
-  if(this.timer-this.enteredAt>=5.2&&this.timer-this.enteredAt-dt<5.2&&!this.ending&&this.message.until<this.timer){
+  if(!this.sandbox&&this.timer-this.enteredAt>=5.2&&this.timer-this.enteredAt-dt<5.2&&!this.ending&&this.message.until<this.timer){
    const touch=matchMedia('(pointer:coarse)').matches
    this.radio('Control',touch?'Tap CALL near civilians. Hold CALL to demand surrender.':'F directs civilians. Hold F for surrender. M opens the map.',4.7)
   }
   this.move(dt,input)
   if(this.ending>0){
-   this.prompt='';this.ending-=dt
+   this.prompt=''
+   // Keep the result visible for inspection until a new feature is chosen.
+   if(!this.sandbox)this.ending-=dt
    if(this.ending<=0){this.end(this.result);return}
   }else{
    if(!this.incoming)this.action(dt,input)
-   if(!this.ending)this.hostile(dt)
+   if(!this.ending&&this.sandbox?.live!==false)this.hostile(dt)
   }
+  this.sandbox?.update(this)
   this.civilians(dt)
   for(const a of this.actors){
    if(!a.root.visible)continue

@@ -138,7 +138,8 @@
 }
 
 /* Recenter the shorter lists and reserve the badge area only on a pad. */
-#menu #actions,#menu #pauseList{transform:translateY(calc(55 * var(--u)))}
+#menu #actions{transform:translateY(calc(132 * var(--u)))}
+#menu #pauseList{transform:translateY(calc(55 * var(--u)))}
 #menu #categories{transform:translateY(calc(115 * var(--u)))}
 #menu:not(.with-pad) .strip>.ink{transform:translateY(calc(-3 * var(--u)))}
 #menu.with-pad .strip:focus-visible{outline:none}
@@ -151,12 +152,13 @@
 #menu.with-pad .strip{cursor:none}
 #panel.pad-ui article button.pad-choice{outline:3px solid #ff874b;outline-offset:3px}
 @media(max-aspect-ratio:6/5){
- #menu #actions,#menu #pauseList{transform:translateY(5vh)}
+ #menu #actions{transform:translateY(8vh)}
+ #menu #pauseList{transform:translateY(5vh)}
  #menu #categories{transform:translateY(10vh)}
 }
 
 #gameTitle{
- position:absolute;left:50%;top:calc(50% - 432 * var(--u));transform:translate(-50%,-50%);
+ position:absolute;left:50%;top:calc(50% - 415 * var(--u));transform:translate(-50%,-50%);
  width:calc(642 * var(--u));margin:0;padding:calc(15 * var(--u)) calc(28 * var(--u));
  background:#000;pointer-events:none;line-height:0;
 }
@@ -179,3 +181,32 @@
 #details .mapping p{margin:.25em 0 .5em;font-size:clamp(13px,.76em,18px)}
 #details .resetBindings{justify-self:start;margin-top:.35em}
 @media(max-width:620px){#details .mapping{grid-template-columns:1fr}}
+
+/* Briefing and sandbox use the same printed stock as the menu. */
+#details .missionActions{display:flex;gap:.8em;margin-top:1.3em;align-items:center}
+#details .missionActions #done{margin:0;align-self:center;padding-inline:1em}
+#details #startMission{background:#a63732;color:white;min-height:2.25em;padding:.6em 1.4em;transform:rotate(.5deg)}
+#details #startMission .ink{height:1em;max-width:none}
+#details #startMission:hover,#details #startMission:focus-visible,#menu.with-pad #startMission:focus{background:#cc4e44;outline:1px solid #fff;outline-offset:3px}
+#details .sheet:has(.demos){width:min(94vw,960px);padding:clamp(14px,3.2vh,38px) clamp(17px,3vw,44px)}
+#details .demos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1em;padding:.25em 0}
+#details .demos button{border-top:1px solid #fff4;gap:.64em;justify-content:flex-start;padding:.52em .45em;text-align:left}
+#details .demos button i{color:#e5665d;font:500 .72em Mono}
+#details .demos button b{font:700 1em Cond;text-transform:uppercase;letter-spacing:.045em}
+#details .demos button small{display:block;font:500 max(13px,.69em)/1.25 Barlow;color:#c4c0bf;margin-top:.13em}
+#menu:not(.with-pad) #details .demos button:hover,#details .demos button:focus-visible,#menu.with-pad .demos button:focus{background:#772b28;outline:none;color:white}
+#details .demos button:is(:hover,:focus) :is(i,small){color:white}
+#details .demoWeapon{grid-column:1/-1;border-top:1px solid #fff4;display:flex;align-items:center;justify-content:space-between;padding:.65em .4em .1em}
+#details .demoWeapon select{min-width:34%;padding:.36em .65em}
+#menu.with-pad .demoWeapon:focus-within{background:#772b28}
+#details .sheet:has(.demos) #done{margin-top:.6em}
+#features{pointer-events:auto;position:absolute;left:3vw;top:calc(5vh + 58px);background:#0b1015cf;color:#fff;border-left:2px solid var(--accent);padding:.55em .85em;font:clamp(11px,.88vw,15px) Mono;text-transform:uppercase;letter-spacing:.06em}
+@media(max-width:650px){
+ #details .demos{grid-template-columns:1fr}
+ #details .missionActions{font-size:min(4.2vw,18px)}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #features{top:calc(5vh + 41px);font-size:10px}
+ #details .demos button{padding:.28em .45em}
+}
+@media(max-aspect-ratio:1/1){#features{top:20vh}}

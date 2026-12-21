@@ -10,6 +10,7 @@ import {prepareMotion} from './actors.js'
 import {weapon} from './weapon.js'
 import {Sound} from './audio.js'
 import {Session} from './session.js'
+import {Sandbox} from './sandbox.js'
 import {H,zone,wrap,clamp} from './space.js'
 
 const $=s=>document.getElementById(s),menu=$('menu'),hud=$('hud'),panel=$('panel'),content=$('content'),view=$('view')
@@ -27,7 +28,7 @@ const timer=t=>String(Math.floor(t/60)).padStart(2,0)+':'+String(Math.floor(t%60
 const binds=new Bindings()
 let mapFromPause=false
 const front=createMenu(menu,settings,apply,()=>!menu.hidden&&panel.hidden&&(state==='menu'||state==='pause'),coarse,{
- resume,quit,retry:deploy,tacmap:()=>showPage('map',true)
+ resume,quit,start:deploy,tacmap:()=>showPage('map',true)
 },binds)
 const pad=new Controller(enabled=>{
  front.setPad(enabled)
@@ -73,7 +74,7 @@ function showPage(next,fromPause=false){
  if(state==='play'){state='pause';unlock();sound.ctx?.suspend()}
  if(next==='pause'){
   content.replaceChildren();pad.enterMenu()
-  panel.hidden=true;hud.hidden=true;front.show(true);return
+  panel.hidden=true;hud.hidden=true;front.show(true,session.sandbox);return
  }
  if(next==='map'){
   mapFromPause=fromPause
@@ -90,7 +91,7 @@ function showPage(next,fromPause=false){
  }else if(next==='loading'){
   $('back').hidden=true;content.innerHTML=title('Westbridge Mall','Deploying')+'<p id="loadText">Preparing the scene…</p>'
  }
- for(let [id,func] of Object.entries({resume,quit,retry:deploy})){
+ for(let [id,func] of Object.entries({resume,quit,retry:briefing})){
   let button=$(id);if(button)button.onclick=func
  }
  panel.querySelector('article').scrollTop=0
@@ -219,7 +220,17 @@ function loadError(e){
  $('error').textContent=e.message
  $('reloadPage').onclick=()=>location.reload()
 }
-async function deploy(){
+function briefing(){
+ state='menu';page='';panel.hidden=true;hud.hidden=true
+ front.show();front.brief()
+}
+function chooseFeature(){
+ if(!session?.sandbox||state!=='play'||session.transition)return
+ showPage('pause')
+ front.demos()
+}
+$('features').onclick=chooseFeature
+async function deploy(demoId,gunId){
  if(['loading','entering','recovering'].includes(state))return
  const id=++epoch
  state='loading';panel.hidden=true;front.show();showPage('loading')
@@ -229,9 +240,19 @@ async function deploy(){
   if(epoch!==id)return
   if(!renderer||settings.engine!==(renderer.cpu?'Fast':'Original'))await mountEngine()
   if(epoch!==id)return
-  session.begin();renderer.renderLists?.dispose()
-  $('loadText').textContent='Arriving at the south entrance…'
-  await swapTextures(renderer,'lot')
+  const demo=demoId?new Sandbox(demoId,gunId):null
+  session.begin(demo);renderer.renderLists?.dispose()
+  $('features').hidden=!demo
+  if(!session.lot){
+   $('loadText').textContent=demo.name+'…'
+   await indoorTextures()
+   if(epoch!==id)return
+   world.activate()
+   session.enter()
+  }else{
+   $('loadText').textContent='Arriving at the south entrance…'
+   await swapTextures(renderer,'lot')
+  }
   if(epoch!==id)return
   render();await waitFrame()
   if(epoch!==id)return
@@ -275,7 +296,7 @@ function lostGraphics(event){
  event.preventDefault()
  if(recovery)return
  epoch++
- recovery={state,zone:session?.lot?'lot':'mall',page}
+ recovery={state,zone:session?.lot?'lot':'mall',page,demo:session?.sandbox}
  state='recovering';unlock();sound.ctx?.suspend()
  discardBindings();world?.release();clearTextures()
  hud.hidden=true;showPage('loading')
@@ -291,7 +312,7 @@ async function restoreGraphics(){
    recovery=null;quit();return
   }
   if(saved.state==='loading'||!session?.p){
-   recovery=null;state='menu';await deploy();return
+   recovery=null;state='menu';await deploy(saved.demo?.id,saved.demo?.gun);return
   }
   if(saved.zone==='lot')await swapTextures(renderer,'lot')
   else{
@@ -308,7 +329,6 @@ async function restoreGraphics(){
   showPage(state)
  }catch(e){recovery=null;loadError(e)}
 }
-$('deploy').onclick=deploy
 function resume(){
  front.hide();hud.hidden=false;panel.hidden=true;state='play';page=''
  view.focus({preventScroll:true});lock();resetMonitor();sound.start()
@@ -349,6 +369,7 @@ window.addEventListener('keydown',e=>{
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
   return
  }
+ if(e.code==='Tab'&&state==='play'&&session.sandbox){e.preventDefault();chooseFeature();return}
  if(action(e.code,true)){e.preventDefault();return}
  if(state!=='play')return
  if(e.code.startsWith('Arrow'))input[e.code]=true
@@ -421,12 +442,20 @@ for(let i=-12;i<=24;i++){
  el.style.left=i*47+'px';$('tape').append(el)
 }
 function txt(id,val){let el=$(id);if(el.textContent!==String(val))el.textContent=val}
+function featureButton(){return !Object.values(binds.pad).includes(3)}
 function updateHud(){
- const p=session.p,h=session.heard,m=session.message
+ const p=session.p,h=session.heard,m=session.message,demo=session.sandbox
  $('threshold').style.opacity=session.fade
  txt('use',session.lot?'OPEN':'CALL')
- txt('area',session.lot?'P1 / South parking':(p.y>H/2?'02':'01')+' / '+zone(p.x,p.z))
- txt('objective',session.lot?'Enter Westbridge Mall':session.ending?(['Threat stopped','Suspect surrendered'].includes(session.result)?'Threat contained':'Mission failed'):'Stop the shooter')
+ if(demo){
+  txt('area','Sandbox / '+String(demo.index+1).padStart(2,'0'))
+  txt('objective',demo.name)
+  const shortcut=pad.using?(featureButton()?'Y':''):coarse?'':'Tab'
+  txt('features',shortcut?shortcut+' · Features':'Features')
+ }else{
+  txt('area',session.lot?'P1 / South parking':(p.y>H/2?'02':'01')+' / '+zone(p.x,p.z))
+  txt('objective',session.lot?'Enter Westbridge Mall':session.ending?(['Threat stopped','Suspect surrendered'].includes(session.result)?'Threat contained':'Mission failed'):'Stop the shooter')
+ }
  txt('mag',String(p.mag).padStart(2,0));txt('reserve','/ '+p.reserve)
  txt('hp',p.hp);txt('stance',p.low||input.ControlLeft?'LOW':p.run>.55?'SPRINT':'')
  $('health').firstElementChild.style.width=p.hp+'%'
@@ -452,7 +481,7 @@ function updateHud(){
  if(m?.from==='Control'&&message.includes('surrender.')&&(pad.using||!coarse)){
   message='Tap '+use+' to direct civilians. Hold '+use+' for surrender. Press '+binds.name('map',pad.using)+' for the map.'
  }
- const line=m&&m.until>session.timer?'<strong>'+m.from.toUpperCase()+'</strong>'+message:''
+ const line=demo?demo.guide(session,binds,pad.using,!pad.using&&coarse):m&&m.until>session.timer?'<strong>'+m.from.toUpperCase()+'</strong>'+message:''
  if($('radio').innerHTML!==line)$('radio').innerHTML=line
 }
 function render(){
@@ -513,6 +542,7 @@ function controllerInput(){
  if(state==='play'){
   if(pad.action('pause'))showPage('pause')
   else if(pad.action('map'))showPage('map')
+  else if(session.sandbox&&featureButton()&&pad.pressed(3))chooseFeature()
   return
  }
  if(state==='pause'&&(pad.action('pause')||(page==='map'&&pad.action('map')))){

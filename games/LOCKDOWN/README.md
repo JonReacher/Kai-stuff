@@ -6,9 +6,11 @@ You are the only police officer in a two-level shopping mall. Your job is to sto
 
 Download [Lockdown.html](Lockdown.html?raw=true) and open it in a current desktop browser. The HTML contains the models, textures, sounds, fonts, code and both renderers. You can play offline. No installation or asset import is needed.
 
-**Fast** is the default. It runs the 3D renderer in WebAssembly on the CPU and adjusts the internal resolution as you play. The FPS counter under the map and pause buttons shows how many frames the game draws each second. You can turn it off in Settings.
+**Fast** is the default. It prefers hardware-accelerated WebGL 2 and uses the WebAssembly CPU renderer when needed. The FPS counter identifies the active path as **WEBGL** or **FAST**. You can hide the counter in Settings.
 
-**Original** uses WebGL 2 and works best with hardware acceleration. To use the original lighting, anti-aliasing and native resolution, choose Settings → Video → Renderer → Original and set Max render scale to Native. Renderer changes take effect on deployment or restart. Floor reflections and the scale limit can be adjusted during a mission.
+**Original** requests WebGL 2. Native is the default render scale. The scale stays fixed during play unless you change it. Renderer changes take effect on deployment or restart. You can adjust floor reflections and render scale during a mission.
+
+See the [session handoff](HANDOFF.md) for the current release checksum, performance results and rebuild instructions.
 
 You start in the south parking lot. Walk straight ahead across the crosswalk and press **F** on the keyboard or **X** on the controller at the sliding doors. Entry is one-way. The game releases the parking scene, its collision data and its dedicated graphics resources. Restart to return outside.
 
@@ -46,7 +48,7 @@ The suspect starts at a reachable random position on either floor. Redeploying i
 
 Shots can pass through glass storefronts and balcony panes in either direction. Glass still blocks movement. Solid walls and metal handrails still stop shots.
 
-Your Glock starts with 17 rounds and 68 in reserve. A hit to the suspect's animated head ends the encounter in one shot. Two other hits stop the suspect. The player uses a health meter. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
+Your Glock starts with 17 rounds and 68 in reserve. A confirmed head or neck hit stops the suspect in one shot. Two other hits stop the suspect. The player uses a health meter. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
 
 A civilian hit by the player, three civilian casualties, or losing all your health ends the mission in failure. The debrief counts everyone who reached an exit before the handoff to the evacuation team.
 
@@ -54,25 +56,21 @@ A civilian hit by the player, three civilian casualties, or losing all your heal
 
 The project includes ready-to-use game data in **public/mall.bin**. You can build it without Blender, the original ZIP files or a Google Drive connection.
 
-Use Node.js 22.12 or newer and npm from the project directory.
+The [release build](HANDOFF.md#source-history-and-rebuild) combines this repository's asset pack with the newer uploaded game module and both optimization passes under **tools/release/**. From the project directory, use Node.js 22.12 or later, npm and Python 3.
 
 ```sh
 npm ci
-npm run dev
+npm run build
 npm test
-npm run build
 ```
 
-Vite creates the hosted build in **dist/**. The final build step writes **Lockdown.html** in the project directory. Serve the whole dist directory together for web play.
+A successful build writes **Lockdown.html** and the hosted version in **dist/**. Use `npm run preview` to try that hosted version locally.
 
-The project includes the compiled **src/fast.wasm**. Only changes to **src/fast.c** require recompiling it. With Zig 0.14.1 on your PATH, run these commands from the project directory.
+### Earlier modular sources
 
-```sh
-sh tools/compile.sh
-npm run build
-```
+The **src/** tree and `npm run dev` predate the fixes and optimizations described in the handoff. To inspect a build of just those sources, use `npm run build:source`. This writes **.release/source.html** and replaces **dist/** with the development version. The release step checks its inputs before replacing the playable file.
 
-You can set the ZIG environment variable to the Zig executable if needed.
+The older source tree includes **src/fast.wasm**. To rebuild it after editing **src/fast.c**, use Zig 0.14.1 and `sh tools/compile.sh`. You can set the ZIG environment variable to the Zig executable. The current release rebuilds its WebAssembly from the uploaded module using WABT instead.
 
 - **src/parking.js** builds and disposes of the parking lot and doors.
 - **src/mall.js** builds the mall, shops, lighting and reflections.
@@ -98,9 +96,9 @@ You can set the ZIG environment variable to the Zig executable if needed.
 
 Both renderers use the same 3D models, 512 × 512 character textures, movement, hit testing and crowd simulation. The four exits share shortest-path trees for navigation. Floor reflections are enabled by default.
 
-Fast mode uses simpler lighting, filtered textures without multisample anti-aliasing, and a smaller reflection updated less frequently. It precomputes static lighting on entry, checks opaque depth before drawing occluded meshes, and reuses the opaque background and its depth while the camera is still. Characters and the weapon continue to animate every frame. The internal resolution changes according to measured frame time. The HUD and menus stay at display resolution.
+The CPU fallback uses filtered textures, precomputed static lighting and a smaller reflection updated less frequently. It distributes rows among available workers at full selected scale, subject to the existing pixel budget. Stationary views reuse opaque color and depth while characters and the weapon continue to animate. The HUD and menus stay at display resolution.
 
-Original mode renders at native scale by default. The GPU draws the visible crowd as a single skinned mesh per pass with a texture array. WebGL uses anti-aliasing and the original lighting shaders.
+WebGL uses anti-aliasing and the original lighting shaders. The crowd shares a skinned mesh and a texture array. The renderer reuses the index buffer as people enter and leave the view.
 
 Textures load in pairs for the active scene. The game releases decoded source images after upload and keeps compressed data for restarts. Only the current suspect weapon and its ammunition enter graphics memory alongside the player's equipment. On replay, the parking lot has its own scene and buffers. A short transition at the doors lets the browser release exterior resources before uploading indoor textures.
 

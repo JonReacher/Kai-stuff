@@ -5,8 +5,10 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test tools/*.test.mjs",
-    "build": "vite build && node tools/offline.mjs",
-    "dev": "vite"
+    "build": "npm run build:source && python3 tools/release/build.py",
+    "dev": "vite",
+    "build:source": "vite build && node tools/offline.mjs",
+    "preview": "vite preview"
   },
   "keywords": [],
   "author": "",
@@ -20,5 +22,8 @@
     "fflate": "^0.8.2",
     "three": "^0.180.0",
     "vite": "^7.1.12"
+  },
+  "devDependencies": {
+    "wabt": "1.0.39"
   }
 }

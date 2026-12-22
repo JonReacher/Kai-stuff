@@ -10,7 +10,7 @@ Pick a game to open its folder and guide. The last column takes you straight to 
 | [Ghostlink](games/ghostlink/) | Solve circuit puzzles to rescue lost saves | GBA | [Ghostlink.gba](games/ghostlink/release/Ghostlink.gba?raw=true) |
 | [Holdout](games/holdout/) | Defend a house through five waves or try the sandbox | Desktop browser | [Build and run](games/holdout/README.md#build-and-test) |
 | [Into The Abyss](games/into-the-abyss/) | Pilot a submarine and found three colonies for 60 people | Nintendo DS | [IntoTheAbyss-1.1.nds](games/into-the-abyss/IntoTheAbyss-1.1.nds?raw=true) |
-| [Last Clearance](games/last-clearance/) | Check documents on the day or night shift | GBA demo | [LastClearance.gba](games/last-clearance/LastClearance.gba?raw=true) |
+| [Last Clearance](games/last-clearance/) | Check documents on the day or night shift | GBA | [LastClearance.gba](games/last-clearance/LastClearance.gba?raw=true) |
 | [LOCKDOWN](games/LOCKDOWN/) | Stop an armed suspect and protect civilians in a two-level mall | Browser, keyboard or controller | [Offline HTML](games/LOCKDOWN/Lockdown.html?raw=true) · [Controls](games/LOCKDOWN/README.md#controls) |
 | [Pulsebound](games/pulsebound/) | Chain hits and break the core in five sectors | Browser, GBA | [Offline HTML](games/pulsebound/Pulsebound.html?raw=true) · [Pulsebound.gba](games/pulsebound/Pulsebound.gba?raw=true) |
 | [Signal Forge](games/signal-forge/) | Grow an AI company in Port Ember | GBA | [SignalForge.gba](games/signal-forge/SignalForge.gba?raw=true) |
@@ -21,6 +21,6 @@ Open Game Boy Advance (`.gba`) files in [mGBA](https://mgba.io/). For Bayline or
 
 ## Working on a game
 
-- Each project lives in [games/](games/). Run its build and test commands from its own folder. Last Clearance includes only the demo ROM and a guide.
+- Each project lives in [games/](games/). Run its build and test commands from its own folder. Last Clearance builds on the original demo using [extension source and tests](games/last-clearance/#building-the-game).
 - Test Range and Treadstone share [GunSystem](core/). See the [Roblox code map](core/README.md#where-to-edit), [gameplay guides](core/README.md#player-guides) and [server API](core/README.md#the-server-api). The Studio places and gun model pack are saved separately.
 - For a new game, create `games/<name>/`, put setup and controls in its README, and add a row above. For Roblox, follow the [Rojo project instructions](core/README.md#starting-a-new-game).

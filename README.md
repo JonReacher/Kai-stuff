@@ -7,6 +7,7 @@ Pick a game to open its folder and guide. The last column takes you straight to 
 | [10-33](games/10-33/) | Secure two armed suspects and protect bystanders at a gas station | Desktop browser | [Run locally](games/10-33/README.md#run-locally) |
 | [Bayline](games/bayline/) | Design a railway and keep rush hour moving | Browser, Windows | [Offline HTML](games/bayline/Bayline.html?raw=true) · [Windows build](games/bayline/README.md#build) |
 | [BREACH](games/breach/) | Lead a four-officer team through 20 cases | GBA | [Breach.gba](games/breach/Breach.gba?raw=true) |
+| [Earthshift](games/earthshift/) | Restore a lunar station and choose a new module | Windows x64 | [Windows demo](games/earthshift/Earthshift.exe?raw=true) · [Controls](games/earthshift/README.md#play-on-windows) |
 | [Ghostlink](games/ghostlink/) | Solve circuit puzzles to rescue lost saves | GBA | [Ghostlink.gba](games/ghostlink/release/Ghostlink.gba?raw=true) |
 | [Holdout](games/holdout/) | Defend a house through five waves or try the sandbox | Desktop browser | [Build and run](games/holdout/README.md#build-and-test) |
 | [Into The Abyss](games/into-the-abyss/) | Pilot a submarine and found three colonies for 60 people | Nintendo DS | [IntoTheAbyss-1.1.nds](games/into-the-abyss/IntoTheAbyss-1.1.nds?raw=true) |

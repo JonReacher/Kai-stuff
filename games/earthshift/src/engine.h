@@ -1,0 +1,321 @@
+#pragma once
+const int signs[] = {-1, 1};
+const float farSides[] = {-.8f, .8f}, bands[] = {.18f, 1.86f, 2.21f};
+#include <stdint.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "../build/embedded.h"
+
+const float PI = 3.14159265f;
+float hi(float a, float b) {
+    return a > b ? a : b;
+}
+float lo(float a, float b) {
+    return a < b ? a : b;
+}
+float clamp(float a, float l = 0, float h = 1) {
+    return lo(h, hi(a, l));
+}
+float smooth(float a) {
+    a = clamp(a);
+    return a * a * (3 - 2 * a);
+}
+float sq(float a) {
+    return a * a;
+}
+struct V {
+    float x, y, z;
+    V operator+(V b) const { return {x + b.x, y + b.y, z + b.z}; }
+    V operator-(V b) const { return {x - b.x, y - b.y, z - b.z}; }
+    V operator*(float b) const { return {x * b, y * b, z * b}; }
+    V operator-() const { return {-x, -y, -z}; }
+    float dot(V b) const { return x * b.x + y * b.y + z * b.z; }
+    V cross(V b) const { return {y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x}; }
+    float len() const { return sqrtf(dot(*this)); }
+    V unit() const { return *this * (1 / hi(.000001f, len())); }
+};
+const V X = {1, 0, 0}, Y = {0, 1, 0}, Z = {0, 0, 1};
+V mix(V a, V b, float k) {
+    return a + (b - a) * k;
+}
+V rgb(int n) {
+    return V{float(n >> 16 & 255), float(n >> 8 & 255), float(n & 255)} * (1.f / 255);
+}
+uint32_t seed = 745;
+float rnd() {
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
+    return (seed & 65535) / 65535.f;
+}
+void fail(const char *s);
+void *loadGL(const char *);
+const unsigned char *pixels();
+#ifdef _WIN32
+#define API __stdcall
+#else
+#define API
+#endif
+using U = unsigned int;
+using I = int;
+using B = unsigned char;
+using F = float;
+#define GL_REFS(M)                                                                                           \
+    M(void, Viewport, I, I, I, I)                                                                            \
+    M(void, ClearColor, F, F, F, F) M(void, Clear, U) M(void, Enable, U) M(void, Disable, U) M(              \
+        void, BlendFunc, U, U) M(void, DepthMask, B) M(void, GenTextures, I, U *) M(void, BindTexture, U, U) \
+        M(void, TexParameteri, U, U, I) M(void, TexImage2D, U, I, I, I, I, I, U, U, const void *)            \
+            M(void, CopyTexSubImage2D, U, I, I, I, I, I, I, I) M(void, ActiveTexture, U)                     \
+                M(void, GenBuffers, I, U *) M(void, BindBuffer, U, U)                                        \
+                    M(void, BufferData, U, intptr_t, const void *, U) M(U, CreateShader, U)                  \
+                        M(void, ShaderSource, U, I, const char **, const int *) M(void, CompileShader, U)    \
+                            M(void, GetShaderiv, U, U, I *) M(void, GetShaderInfoLog, U, I, I *, char *) M(  \
+                                U, CreateProgram) M(void, AttachShader, U, U) M(void, LinkProgram, U)        \
+                                M(void, GetProgramiv, U, U, I *) M(void, GetProgramInfoLog, U, I, I *,       \
+                                                                   char *) M(void, UseProgram, U)            \
+                                    M(I, GetUniformLocation, U, const char *) M(void, Uniform1f, I, F)       \
+                                        M(void, Uniform1i, I, I) M(void, Uniform2f, I, F, F)                 \
+                                            M(void, Uniform3f, I, F, F, F) M(void, Uniform4f, I, F, F, F, F) \
+                                                M(void, BindAttribLocation, U, U, const char *)              \
+                                                    M(void, EnableVertexAttribArray, U)                      \
+                                                        M(void, VertexAttribPointer, U, I, U, B, I,          \
+                                                          const void *) M(void, DrawArrays, U, I, I)         \
+                                                            M(void, ReadPixels, I, I, I, I, U, U, void *)    \
+                                                                M(U, GetError) M(const B *, GetString, U)
+#define DECLARE(ret, name, ...) ret(API *gl##name)(__VA_ARGS__);
+GL_REFS(DECLARE)
+#define LOAD(ret, name, ...)                                                                                 \
+    gl##name = (decltype(gl##name))loadGL("gl" #name);                                                       \
+    if (!gl##name)                                                                                           \
+        fail("OpenGL 2.1 required. Missing gl" #name);
+void glInit() {
+    GL_REFS(LOAD)
+}
+const U TEX = 3553, RGB = 6407, RGBA = 6408, DEPTH = 2929, BLEND = 3042, BUFFER = 34962;
+void bind(int slot, U tex) {
+    glActiveTexture(33984 + slot);
+    glBindTexture(TEX, tex);
+}
+U texture(int w, int h, U fmt, const void *data, bool tile = false, bool mips = false) {
+    U t;
+    glGenTextures(1, &t);
+    bind(0, t);
+    glTexParameteri(TEX, 10241, mips ? 9987 : 9729);
+    glTexParameteri(TEX, 10240, 9729);
+    glTexParameteri(TEX, 10242, tile ? 10497 : 33071);
+    glTexParameteri(TEX, 10243, tile ? 10497 : 33071);
+    if (mips)
+        glTexParameteri(TEX, 33169, 1); // GL_GENERATE_MIPMAP on compatibility contexts
+    glTexImage2D(TEX, 0, fmt, w, h, 0, fmt, 5121, data);
+    return t;
+}
+U shader(U type, const char *s) {
+    U a = glCreateShader(type);
+    glShaderSource(a, 1, &s, 0);
+    glCompileShader(a);
+    int ok;
+    glGetShaderiv(a, 35713, &ok);
+    if (!ok) {
+        char log[4096] = {};
+        glGetShaderInfoLog(a, 4095, 0, log);
+        fail(log);
+    }
+    return a;
+}
+U program(const char *v, const char *f) {
+    U a = glCreateProgram();
+    glAttachShader(a, shader(35633, v));
+    glAttachShader(a, shader(35632, f));
+    const char *names[] = {"position", "normal", "tint", "coord"};
+    for (U i = 0; i < 4; i++)
+        glBindAttribLocation(a, i, names[i]);
+    glLinkProgram(a);
+    I ok;
+    glGetProgramiv(a, 35714, &ok);
+    if (!ok) {
+        char log[4096] = {};
+        glGetProgramInfoLog(a, 4095, 0, log);
+        fail(log);
+    }
+    return a;
+}
+U prog;
+void use(U p) {
+    glUseProgram(prog = p);
+}
+I loc(const char *s) {
+    return glGetUniformLocation(prog, s);
+}
+void uniform(const char *s, V a) {
+    glUniform3f(loc(s), a.x, a.y, a.z);
+}
+void uni(const char *s, float a) {
+    glUniform1f(loc(s), a);
+}
+struct Vertex {
+    V p, n, c, uv;
+};
+struct Batch {
+    U buf;
+    int count;
+};
+Vertex *verts;
+int count;
+const int MAXV = 600000;
+void upload(Batch &b, bool stream = false) {
+    if (!b.buf)
+        glGenBuffers(1, &b.buf);
+    glBindBuffer(BUFFER, b.buf);
+    b.count = count;
+    glBufferData(BUFFER, count * sizeof(Vertex), verts, stream ? 35040 : 35044);
+    count = 0;
+}
+void draw(Batch b) {
+    if (!b.count)
+        return;
+    glBindBuffer(BUFFER, b.buf);
+    for (int j = 0; j < 4; j++) {
+        glEnableVertexAttribArray(j);
+        glVertexAttribPointer(j, 3, 5126, 0, sizeof(Vertex), (void *)(j * sizeof(V)));
+    }
+    glDrawArrays(4, 0, b.count);
+}
+Batch scratch;
+void flush() {
+    if (count) {
+        upload(scratch, true);
+        draw(scratch);
+    }
+}
+void quad(V a, V b, V c, V d, V n, V col, int mat = 0, float u = 0, float v = 0, float r = 1, float s = 1) {
+    if (count + 6 > MAXV)
+        fail("Scene vertex limit");
+    float m = float(mat);
+    Vertex A = {a, n, col, {u, v, m}}, D = {d, n, col, {u, s, m}}, C = {c, n, col, {r, s, m}};
+    verts[count++] = A;
+    verts[count++] = {b, n, col, {r, v, m}};
+    verts[count++] = C;
+    verts[count++] = C;
+    verts[count++] = D;
+    verts[count++] = A;
+}
+void plane(V p, V a, V b, V color, int mat = 0) {
+    V n = b.cross(a).unit();
+    a = a * .5f;
+    b = b * .5f;
+    quad(p - a + b, p + a + b, p + a - b, p - a - b, n, color, mat);
+}
+void solid(V p, V a, V b, V c, V color, int mat = 0) {
+    for (float s = -.5f; s < 1; s += 1) {
+        plane(p + c * s, a, b, color, mat);
+        plane(p + a * s, c, b, color, mat);
+        plane(p + b * s, a, c, color, mat);
+    }
+}
+void box(V p, float w, float h, float l, V c, int mat = 0) {
+    solid(p, X * w, Y * h, Z * l, c, mat);
+}
+void rod(V a, V b, float r, V col, int mat = 0, int steps = 12) {
+    V axis = (b - a).unit(), u = axis.cross(fabsf(axis.y) > .9f ? X : Y).unit() * r, v = axis.cross(u);
+    for (int j = 0; j < steps; j++) {
+        float t = j * 2 * PI / steps, k = (j + 1) * 2 * PI / steps;
+        V p = u * cosf(t) + v * sinf(t), q = u * cosf(k) + v * sinf(k);
+        quad(a + p, a + q, b + q, b + p, (p + q).unit(), col, mat);
+        quad(b, b + p, b + q, b, axis, col, mat);
+        quad(a, a + p, a + q, a, -axis, col, mat);
+    }
+}
+void ring(V p, V a, V b, float r, float tube, V col, int mat = 0, int steps = 24) {
+    V q = p + a * r;
+    for (int j = 1; j <= steps; j++) {
+        float t = j * 2 * PI / steps;
+        V k = p + (a * cosf(t) + b * sinf(t)) * r;
+        rod(q, k, tube, col, mat, 6);
+        q = k;
+    }
+}
+struct Glyph {
+    short x, y, w, h, l, t, advance;
+};
+Glyph glyph[3][95];
+float sizeF[] = {44, 36, 76};
+float width(const char *s, int font, float size, float space = 0) {
+    float d = 0;
+    for (; *s; s++)
+        d += glyph[font][*s - 32].advance * size / (16 * sizeF[font]) + space;
+    return d - space;
+}
+// Text anchors sit on the baseline. Materials 4 and 9 are luminous and printed type.
+void letters(V p, V right, V up, const char *s, V color, int font, float size, float space = 0,
+             float align = .5f, int mat = 4) {
+    p = p - right * (width(s, font, size, space) * align);
+    float unit = size / sizeF[font];
+    for (; *s; s++) {
+        auto &g = glyph[font][*s - 32];
+        V a = p + right * (g.l * unit) - up * (g.t * unit), b = a + right * (g.w * unit),
+          h = up * (g.h * unit);
+        if (*s != ' ')
+            quad(a, b, b - h, a - h, up.cross(right).unit(), color, mat, g.x / 1024.f, g.y / 1024.f,
+                 (g.x + g.w) / 1024.f, (g.y + g.h) / 1024.f);
+        p = p + right * (g.advance * unit / 16 + space);
+    }
+}
+int W = 1280, H = 720, quality = 1;
+float aspect = 16 / 9.f, clockS = 0, dt = 0, focal = 1.66f;
+V eye = {0, 1.6f, 1}, forward = Z, right = X, up = Y;
+void camera(V pos, float yaw, float pitch) {
+    eye = pos;
+    right = X * cosf(yaw) - Z * sinf(yaw);
+    forward = (Z * cosf(yaw) + X * sinf(yaw)) * cosf(pitch) + Y * sinf(pitch);
+    up = forward.cross(right);
+}
+float noiseGrid[512 * 512];
+float noise(float x, float y, int m) {
+    int i = int(x), j = int(y);
+    float a = smooth(x - i), b = smooth(y - j);
+    auto at = [m](int i, int j) { return noiseGrid[(i % m) + (j % m) * 512]; };
+    return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) +
+           (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+}
+U fontT, noiseT, skyT;
+void loadAssets() {
+    static B atlas[1024 * 1024], steel[512 * 512 * 4];
+    memcpy(glyph, faceData, sizeof(glyph));
+    int j = 0;
+    for (int i = sizeof(glyph); i < int(sizeof(faceData)) - 1; i++) {
+        if (faceData[i])
+            atlas[j++] = faceData[i];
+        else
+            j += faceData[++i];
+    }
+    if (j != 1024 * 1024)
+        fail("Broken type atlas");
+    fontT = texture(1024, 1024, 6409, atlas, false, true);
+    for (float &v : noiseGrid)
+        v = rnd();
+    for (int y = 0; y < 512; y++)
+        for (int x = 0; x < 512; x++) {
+            int i = (x + y * 512) * 4;
+            float f = 0, a = .44f;
+            for (int k = 8; k <= 512; k *= 2) {
+                f += a * noise(x * k / 512.f, y * k / 512.f, k);
+                a *= .58f;
+            }
+            steel[i] = B(clamp(f) * 255);
+            steel[i + 1] = B(rnd() * 255);
+            steel[i + 2] = B((noise(x / 32.f, y * .5f, 256) * .65f + rnd() * .35f) * 255);
+            steel[i + 3] = B(255 * rnd());
+        }
+    for (int i = 0; i < 410; i++) {
+        int x = int(rnd() * 511), y = int(rnd() * 511);
+        float slope = (rnd() - .5f) * .36f;
+        int n = int(7 + sq(rnd()) * 115);
+        for (int k = 0; k < n; k++)
+            if (rnd() > .2f)
+                steel[4 * (((x + k) & 511) + 512 * ((y + int(slope * k)) & 511)) + 2] = B(20 * rnd());
+    }
+    noiseT = texture(512, 512, RGBA, steel, true, true);
+    skyT = texture(1536, 1024, RGB, pixels(), false, true);
+}

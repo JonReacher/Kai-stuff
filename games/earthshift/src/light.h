@@ -172,18 +172,14 @@ void main(){
 }
 )GLSL";
 const char *gradeFS = R"GLSL(#version 120
-uniform sampler2D scene,blur,noiseT;
-uniform float time,rich,dim;
+uniform sampler2D scene,blur;
+uniform float rich,dim;
 uniform vec2 px;
 varying vec3 T;
 void main(){
- vec2 uv=T.xy, q=uv-.5;
- float r=dot(q,q);
+ vec2 uv=T.xy;
  vec3 c=texture2D(scene,uv).rgb;
  if(rich>.5){
-  vec2 offset=px*q*2.4*r;
-  c.r=texture2D(scene,uv-offset).r;
-  c.b=texture2D(scene,uv+offset).b;
   vec3 b=texture2D(blur,uv).rgb*.24;
   for(int j=0;j<8;j++){
    float a=float(j)*.7854;
@@ -195,10 +191,7 @@ void main(){
   c+=b*.71;
  }
  c=pow(max(vec3(.0),c),vec3(.88));
- c*=1.-r*1.03;
  c=max(c*1.115-.035,0.)+vec3(.008,.013,.016);
- float grain=texture2D(noiseT,gl_FragCoord.xy/512.+fract(time*vec2(3.2,2.1))).g;
- c+=(grain-.5)*.042;
  if(dim>0.)c*=mix(1.,.12+.75*smoothstep(.15,.82,uv.x),dim);
  gl_FragColor=vec4(c,1.);
 }
@@ -301,11 +294,8 @@ void post(float dim) {
     glViewport(0, 0, W, H);
     use(gradeP);
     bind(1, bloomT);
-    bind(2, noiseT);
     glUniform1i(loc("blur"), 1);
-    glUniform1i(loc("noiseT"), 2);
     uni("rich", quality > 0);
-    uni("time", clockS);
     uni("dim", dim);
     glUniform2f(loc("px"), 1.f / rw, 1.f / rh);
     screen();

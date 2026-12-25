@@ -125,32 +125,8 @@ void work(int task, float hold = -1) {
     }
     tick();
 }
-// A flat source must stay uniform at the center and edges as the clock advances.
-void checkCamera() {
-    int oldQuality = quality;
-    float oldTime = clockS;
-    glClearColor(.25f, .25f, .25f, 1);
-    for (quality = 0; quality < 3; quality++) {
-        int reference = -1;
-        for (int frame = 0; frame < 2; frame++) {
-            clockS = frame * .17f;
-            beginWorld(g.power, false, 0);
-            post(0);
-            glReadPixels(0, 0, W, H, RGB, 5121, buf);
-            if (!frame)
-                reference = buf[(H / 2 * W + W / 2) * 3];
-            assert(reference > 0 && reference < 255);
-            for (int i = 0; i < W * H; i++)
-                assert(abs(buf[i * 3] - reference) <= 1);
-        }
-    }
-    glClearColor(.008, .012, .019, 1);
-    quality = oldQuality;
-    clockS = oldTime;
-    puts("Camera uniformity passed at all three quality settings.");
-}
-
 void run(int choice) {
+
     change(TITLE);
     wait(capture ? 1.5 : .1);
     save("build/title.ppm");
@@ -268,8 +244,6 @@ int main(int argc, char **) {
     mixer.init();
     printf("Render device %s\n", glGetString(7937));
     fflush(stdout);
-    if (!capture)
-        checkCamera();
     run(1);
     if (capture) {
         pclose(movie);

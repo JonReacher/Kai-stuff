@@ -1,5 +1,6 @@
 #include "interface.h"
 #include "audio.h"
+#include "pad.h"
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -135,6 +136,18 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM k, LPARAM l) {
         if (k < 256)
             keys[k] = false;
         return 0;
+    case WM_MOUSEWHEEL:
+        in.cycle = GET_WHEEL_DELTA_WPARAM(k) > 0 ? -1 : 1;
+        controller = false;
+        return 0;
+    case WM_RBUTTONDOWN:
+        controller = false;
+        keys[2] = true;
+        hit[2] = true;
+        return 0;
+    case WM_RBUTTONUP:
+        keys[2] = false;
+        return 0;
     case WM_LBUTTONDOWN:
         controller = false;
         keys[1] = true;
@@ -151,6 +164,23 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM k, LPARAM l) {
 }
 using PadRead = DWORD(WINAPI *)(DWORD, XINPUT_STATE *);
 PadRead readPad;
+using PadWrite = DWORD(WINAPI *)(DWORD, XINPUT_VIBRATION *);
+PadWrite writePad;
+int activePad = -1;
+PadState padState;
+void motors(bool enabled) {
+    static WORD low = 0, high = 0;
+    if (!writePad || activePad < 0)
+        return;
+    V r = enabled ? rumble() : V{};
+    WORD a = WORD(r.x * 62000), b = WORD(r.y * 57000);
+    if (a != low || b != high) {
+        XINPUT_VIBRATION v = {a, b};
+        writePad(activePad, &v);
+        low = a;
+        high = b;
+    }
+}
 void inputs() {
     static POINT last;
     POINT p;
@@ -164,11 +194,20 @@ void inputs() {
     in.z = keys['W'] - keys['S'];
     in.turn = keys[VK_RIGHT] - keys[VK_LEFT];
     in.tilt = keys[VK_DOWN] - keys[VK_UP];
-    in.use = keys['E'] || keys[1] || hit['E'] || hit[1];
+    in.use = keys[1] || hit[1];
     in.accept = hit[VK_RETURN] || hit[VK_SPACE];
     in.click = hit[1];
     in.back = hit[VK_ESCAPE];
-    in.help = hit[VK_TAB];
+    in.kit = hit[VK_TAB] || hit['I'];
+    in.scan = hit['Q'];
+    in.stow = hit['R'];
+    in.swap = hit[2];
+    in.focus = keys[2] ? 1.f : 0.f;
+    in.crouch = hit['C'] || hit[VK_CONTROL];
+    in.fast = keys[VK_SHIFT];
+    for (int i = 0; i < slots; i++)
+        if (hit['1' + i])
+            in.quick = i + 1;
     in.flash = hit['F'];
     in.full = hit[VK_F11];
     in.preset = hit[VK_F2];
@@ -176,38 +215,55 @@ void inputs() {
     in.next = hit[VK_DOWN] || hit['S'];
     in.minus = hit[VK_LEFT] || hit['A'];
     in.plus = hit[VK_RIGHT] || hit['D'];
-    static DWORD nextCheck;
-    static WORD old;
-    XINPUT_STATE ps = {};
-    if (!readPad || (nextCheck && LONG(GetTickCount() - nextCheck) < 0))
+    static DWORD pollAt[4];
+    static unsigned prevPacket[4];
+    if (!readPad)
         return;
-    if (readPad(0, &ps) != ERROR_SUCCESS) {
-        nextCheck = GetTickCount() + 1750;
-        old = 0;
-        controller = false;
-        return;
+    DWORD now = GetTickCount();
+    XINPUT_STATE sample[4] = {};
+    int chosen = -1;
+    for (int k = 0; k < 4; k++) {
+        if (pollAt[k] && LONG(now - pollAt[k]) < 0)
+            continue;
+        if (readPad(k, &sample[k]) != ERROR_SUCCESS) {
+            pollAt[k] = now + 1100;
+            if (k == activePad) {
+                motors(false);
+                activePad = -1;
+                padState.reset();
+                controller = false;
+                if (mode == PLAY)
+                    change(PAUSE);
+            }
+            continue;
+        }
+        pollAt[k] = 0;
+        auto &q = sample[k].Gamepad;
+        bool input = q.wButtons || q.bRightTrigger > 57 || q.bLeftTrigger > 27 ||
+                     stick(q.sThumbLX, q.sThumbLY, .18f).len() > .04f ||
+                     stick(q.sThumbRX, q.sThumbRY, .16f).len() > .04f;
+        if (chosen < 0 || k == activePad)
+            chosen = k;
+        if (input && sample[k].dwPacketNumber != prevPacket[k] && k != activePad) {
+            motors(false);
+            activePad = chosen = k;
+            padState.reset(false);
+        }
+        prevPacket[k] = sample[k].dwPacketNumber;
     }
-    nextCheck = GetTickCount();
-    auto axis = [](SHORT x) { return clamp((fabsf(x / 32768.f) - .19f) / .81f) * (x < 0 ? -1 : 1); };
-    auto &a = ps.Gamepad;
-    float x = axis(a.sThumbLX), z = axis(a.sThumbLY), dx = axis(a.sThumbRX), dy = axis(a.sThumbRY);
-    WORD b = a.wButtons & ~old;
-    old = a.wButtons;
-    if (x || z || dx || dy || b || a.bRightTrigger > 60)
+    if (chosen < 0)
+        return;
+    if (chosen != activePad) {
+        motors(false);
+        activePad = chosen;
+        padState.reset(false);
+    }
+    auto &q = sample[activePad].Gamepad;
+    if (applyPad(
+            padState,
+            {q.wButtons, q.sThumbLX, q.sThumbLY, q.sThumbRX, q.sThumbRY, q.bLeftTrigger, q.bRightTrigger},
+            in))
         controller = true;
-    in.x += x;
-    in.z += z;
-    in.turn += dx * fabsf(dx);
-    in.tilt -= dy * fabsf(dy);
-    in.accept |= bool(b & XINPUT_GAMEPAD_A);
-    in.use |= a.bRightTrigger > 60;
-    in.back |= bool(b & (XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_B));
-    in.flash |= bool(b & XINPUT_GAMEPAD_Y);
-    in.help |= bool(b & XINPUT_GAMEPAD_BACK);
-    in.prev |= bool(b & 1);
-    in.next |= bool(b & 2);
-    in.minus |= bool(b & 4);
-    in.plus |= bool(b & 8);
 }
 CRITICAL_SECTION guard;
 MixState streamState;
@@ -292,8 +348,10 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE, LPSTR, int) {
     RAWINPUTDEVICE raw = {1, 2, 0, hwnd};
     RegisterRawInputDevices(&raw, 1, sizeof raw);
     HMODULE pad = LoadLibraryExA("xinput1_4.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (pad)
+    if (pad) {
         readPad = (PadRead)GetProcAddress(pad, "XInputGetState");
+        writePad = (PadWrite)GetProcAddress(pad, "XInputSetState");
+    }
     InitializeCriticalSection(&guard);
     ending = CreateEvent(0, TRUE, FALSE, 0);
     HANDLE audio = CreateThread(0, 0, soundThread, 0, 0, 0);
@@ -317,6 +375,7 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE, LPSTR, int) {
             controls();
             update();
         }
+        motors(active && running);
         MixState s = gather(active);
         EnterCriticalSection(&guard);
         s.events |= streamState.events;
@@ -332,6 +391,7 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE, LPSTR, int) {
         if (remain > .002)
             Sleep(DWORD(remain * 1000 - 1));
     }
+    motors(false);
     timeEndPeriod(1);
     SetEvent(ending);
     WaitForSingleObject(audio, INFINITE);

@@ -1,5 +1,5 @@
 #pragma once
-#include "engine.h"
+#include "game.h"
 const char *worldVS = R"GLSL(#version 120
 attribute vec3 position, normal, tint, coord;
 uniform vec3 eye,fo,ri,up;
@@ -15,7 +15,7 @@ const char *worldFS = R"GLSL(#version 120
 varying vec3 P,N,C,T;
 uniform vec3 eye,fo;
 uniform sampler2D noiseT,fontT,skyT;
-uniform float time,rich,torch,branch;
+uniform float time,rich,torch,branch,powerDip;
 uniform vec4 power;
 vec3 diffuse,gloss,n,v;
 float shine;
@@ -39,6 +39,7 @@ void main(){
  n=normalize(N);if(dot(n,v)<0.)n=-n;
  float dist=length(eye-P);
  vec3 albedo=C;
+ if(m==12.){gl_FragColor=vec4(C*(.93+.07*cos(uv.y*560.)),1.);return;}
  if(m==8.){
   vec2 sky=(uv-.5)*vec2(1.,abs(n.z)>.5?.63:.79)+.5;
   sky+=vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)*.062;
@@ -89,19 +90,19 @@ void main(){
  float room=floor(P.z/8.);
  float z=mod(P.z,8.);
  float fixedUp=room<1.?power.x:room<2.?power.y:room<3.?power.z:power.w;
- vec3 lampTint=vec3(.74,.88,1.);
+ vec3 lampTint=vec3(.53,.78,1.);
  if(room==1.)lampTint=vec3(.46,.95,.92);
- if(room==2.)lampTint=vec3(.83,.82,1.);
+ if(room==2.)lampTint=vec3(.58,.75,1.);
  if(room>2.)lampTint=branch<1.5?vec3(.94,1.,.66):vec3(.52,.78,1.);
- vec3 key=lampTint*(.85+.56*fixedUp);
- diffuse=vec3(.089,.101,.117)+lampTint*.046*max(n.y,0.);
+ vec3 key=lampTint*(.68+.58*fixedUp)*powerDip;
+ diffuse=vec3(.041,.062,.087)+lampTint*.046*max(n.y,0.);
  gloss=vec3(0);
  shine=m==1.?76.:36.;
  vec3 p=vec3(P.xy,z);
  lamp(vec3(0.,3.08,2.)-p,key,.95);
  lamp(vec3(0.,3.08,6.)-p,key,1.);
- vec3 amber=vec3(1.54,.54,.15);
- vec3 blue=vec3(.19,.63,1.09);
+ vec3 amber=vec3(.55,.53,.46);
+ vec3 blue=vec3(.14,.51,.94);
  lamp(vec3(-2.35,2.19,4.75)-p,room==1.?blue:amber,.87);
  lamp(vec3(2.56,2.30,3.23)-p,room==1.?amber:blue,.83);
  lamp(vec3(0.,2.5,7.43)-p,mix(amber,vec3(.12,1.,.62),fixedUp)*.64,.54);
@@ -148,7 +149,7 @@ void main(){
  if(rich>.5){
   float z0=8.*floor(eye.z/8.);
   lit+=lampTint*(haze(vec3(0.,3.08,z0+2.))+haze(vec3(0.,3.08,z0+6.)));
-  lit+=vec3(1.,.48,.13)*haze(vec3(-2.56,2.32,z0+4.83));
+  lit+=vec3(.21,.56,.74)*haze(vec3(-2.56,2.32,z0+4.83));
  }
  gl_FragColor=vec4(lit,1.);
 }
@@ -174,31 +175,48 @@ void main(){
 const char *gradeFS = R"GLSL(#version 120
 uniform sampler2D scene,blur,noiseT;
 uniform float time,rich,dim;
-uniform vec2 px;
+uniform vec2 px,turn;
+uniform float still;
 varying vec3 T;
 void main(){
- vec2 uv=T.xy, q=uv-.5;
+ vec2 q=T.xy-.5;
  float r=dot(q,q);
- vec3 c=texture2D(scene,uv).rgb;
+ vec2 uv=.5+q*(.982+.067*r);
+ vec2 row=gl_FragCoord.xy;
+ vec2 grit=texture2D(noiseT,row/512.+fract(time*vec2(3.2,2.1))).ga-.5;
+ // A slightly soft beam. During a turn the virtual shutter follows angular velocity.
+ vec2 d=px*vec2(.69,.17);
+ vec2 sweep=turn*(1.-.48*still);
+ vec3 c=texture2D(scene,uv).rgb*.44;
+ c+=.28*(texture2D(scene,uv+d+sweep*.41).rgb+texture2D(scene,uv-d-sweep*.41).rgb);
  if(rich>.5){
-  vec2 offset=px*q*2.4*r;
-  c.r=texture2D(scene,uv-offset).r;
-  c.b=texture2D(scene,uv+offset).b;
-  vec3 b=texture2D(blur,uv).rgb*.24;
-  for(int j=0;j<8;j++){
-   float a=float(j)*.7854;
-   vec2 d=vec2(cos(a),sin(a))*px;
-   b+=texture2D(blur,uv+d*9.).rgb*.068;
-   b+=texture2D(blur,uv+d*24.).rgb*.043;
-   b+=texture2D(blur,uv+d*49.).rgb*.021;
+  vec2 fringe=px*q*(1.8+2.2*r);
+  c.r=mix(c.r,texture2D(scene,uv-fringe).r,.5);
+  c.b=mix(c.b,texture2D(scene,uv+fringe).b,.5);
+  if(dot(sweep,sweep)>.0000001){
+   c=c*.40+.15*(texture2D(scene,uv-sweep).rgb+texture2D(scene,uv+sweep).rgb+
+    texture2D(scene,uv-sweep*.65).rgb+texture2D(scene,uv+sweep*.65).rgb);
   }
-  c+=b*.71;
+  vec3 glow=texture2D(blur,uv).rgb*.25;
+  for(int j=0;j<6;j++){
+   float a=float(j)*1.0472;
+   vec2 dir=vec2(cos(a),sin(a))*px;
+   glow+=texture2D(blur,uv+dir*9.).rgb*.085;
+   glow+=texture2D(blur,uv+dir*26.).rgb*.058;
+   glow+=texture2D(blur,uv+dir*51.).rgb*.026;
+  }
+  c+=glow*.81;
  }
- c=pow(max(vec3(.0),c),vec3(.88));
- c*=1.-r*1.03;
- c=max(c*1.115-.035,0.)+vec3(.008,.013,.016);
- float grain=texture2D(noiseT,gl_FragCoord.xy/512.+fract(time*vec2(3.2,2.1))).g;
- c+=(grain-.5)*.042;
+ float y=dot(c,vec3(.26,.65,.09));
+ c=mix(c,vec3(y),.23);
+ c=pow(max(c,vec3(0.)),vec3(.88))*vec3(.83,1.055,1.145);
+ c=c*(1.13-r*.99)+vec3(-.018,.001,.014);
+ float raster=cos(row.y*3.14159265-1.5708);
+ vec3 mask=cos(row.x*2.0944+vec3(0.,2.0944,4.1888));
+ float band=exp(-180.*pow(abs(fract(uv.y-time*.054)-.5),2.));
+ float gain=1.-still*.54;
+ c*=1.+gain*(.058*raster+.026*mask+.032*band);
+ c+=gain*(grit.x*.071+grit.y*.027);
  if(dim>0.)c*=mix(1.,.12+.75*smoothstep(.15,.82,uv.x),dim);
  gl_FragColor=vec4(c,1.);
 }
@@ -276,6 +294,8 @@ void beginWorld(float *power, bool torch, int branch) {
     uniform("up", up);
     glUniform2f(loc("scale"), focal / aspect, focal);
     glUniform4f(loc("power"), power[0], power[1], power[2], power[3]);
+    float brownout = sinf(clamp(g.lampDip / 1.24f) * PI);
+    uni("powerDip", 1.f - (reduced ? .12f : .67f) * brownout * brownout);
     uni("branch", float(branch));
     uni("torch", torch);
     uni("time", clockS);
@@ -306,6 +326,9 @@ void post(float dim) {
     glUniform1i(loc("noiseT"), 2);
     uni("rich", quality > 0);
     uni("time", clockS);
+    float blur = mode == PLAY && !reduced ? .0037f * (1.f - .8f * g.focus) * (1.f - kit.lift) : 0;
+    glUniform2f(loc("turn"), g.turnSpeed * blur / aspect, g.tiltSpeed * blur);
+    uni("still", hi(kit.lift, g.focus));
     uni("dim", dim);
     glUniform2f(loc("px"), 1.f / rw, 1.f / rh);
     screen();

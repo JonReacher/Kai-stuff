@@ -143,8 +143,10 @@ void portal(int i) {
             r.slab(1.19 * s, 1.25, .191, .06, 2.42, .08, iron);
             r.slab(1.69 * s, 1.61, .08, .38, .71, .134, ink);
             r.vents(2.37 * s, .491, .142, 1.32, .6);
-            r.sign(s * 2.36, 1.217, .139, number[room], 1.16, cream, 2, 9);
-            r.sign(s * 2.23, 1.06, .139, "LUNAR RELAY", .092, ink, 1, 9, .018);
+            if (s < 0 || f == 1)
+                r.sign(s * 2.36, 1.217, .139, number[room], 1.16, cream, 2, 9);
+            if (s < 0 || f == 1)
+                r.sign(s * 2.23, 1.06, .139, "LUNAR RELAY", .092, ink, 1, 9, .018);
             for (int j = 0; j < 3; j++)
                 r.slab(s * (2.91 + j * .13), 1.9, .16, .065, 2.18, .083, j ? ink : red);
             for (int j = 0; j < 5; j++)
@@ -262,7 +264,7 @@ void dock() {
         p.slab(j * .56, 1.42, .263, .15, .441, .029, black);
         p.sign(j * .56, 1.023, .27, j < 0 ? "6 A" : j == 0 ? "10 A" : "14 A", .161, white, 2, 4);
     }
-    p.sign(0, .652, .193, "SET TOTAL LOAD TO 24 A", .118, ink, 1);
+
     for (int j : signs)
         p.slab(j * 1.086, 1.331, .21, .105, 1.364, .09, red, 5);
     locker(Rack({-2.855f, 0, 1.57}, Z), 1);
@@ -468,50 +470,8 @@ void animated(int r) {
             }
     }
 }
-// A short articulated nozzle in camera space, with an illuminated suction gauge.
-void tool() {
-    if (mode != PLAY || g.tool < .012f)
-        return;
-    glClear(0x100);
-    float bob = .005f * sinf(g.step * 7.22f) * g.move;
-    V base = eye + right * .211 - up * (.189 + .27 * (1 - g.tool) - bob) + forward * .305;
-    V f = (forward - right * .412 + up * (g.working ? .294 : .182)).unit();
-    V u = f.cross(right).unit(), a = u.cross(f);
-    V tip = base + f * .393;
-    rod(base - f * .26, base + f * .058, .083, iron, 0, 24);
-    for (int j = 0; j < 10; j++) {
-        V p = base - f * (.024 * j);
-        rod(p, p + f * .008, .086, black, 0, 18);
-    }
-    rod(base, base + f * .196, .078, cream, 0, 20);
-    for (int j = 0; j < 4; j++) {
-        V p = base + f * (j * .042f + .012f);
-        rod(p, p + f * .014, .081, j == 2 ? red : ink, 0, 18);
-    }
-    rod(base + f * .173, tip, .049, steel, 0, 18);
-    rod(tip - f * .085, tip - f * .041, .057, red, 0, 18);
-    solid(tip, a * .19, u * .061, f * .081, ink);
-    solid(tip + u * .029, a * .181, u * .023, f * .056, ochre);
-    solid(tip + u * .042, a * .151, u * .008, f * .018, g.working ? ice : lemon, 3);
-    solid(base + u * .069 + f * .084, a * .086, u * .042, f * .173, iron);
-    plane(base + u * .092 + f * .084, a * .072, f * .151, black);
-    for (int j = 0; j < 7; j++)
-        plane(base + u * .094 + f * (.029 + .018 * j), a * .061, f * .01,
-              g.working ? mint
-              : j < 2   ? amber
-                        : iron,
-              3);
-    if (g.working && g.aim >= 0) {
-        seed = 496;
-        for (int i = 0; i < 40; i++) {
-            float t = fmodf(clockS * 1.44f + rnd(), 1.f);
-            V dust = jobs[g.aim].p + right * ((rnd() - .5) * .55) + up * (rnd() * .238);
-            V p = mix(dust, tip, t) + up * (.17 * sinf(PI * t));
-            plane(p, right * .006, up * .008, lemon * (.38f + .52f * rnd()), 3);
-        }
-    }
-    flush();
-}
+#include "equipment.h"
+#include "panels.h"
 void renderWorld() {
     beginWorld(g.power, torch, g.choice);
     int room = bay(eye.z);
@@ -524,6 +484,7 @@ void renderWorld() {
             continue;
         draw(shells[i]);
         animated(i);
+        instruments(i);
         if (i < 3) {
             float t = smooth(g.door[i]);
             if (t < 1) {
@@ -541,5 +502,5 @@ void renderWorld() {
         }
     }
     flush();
-    tool();
+    carryTool();
 }

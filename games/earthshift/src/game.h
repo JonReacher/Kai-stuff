@@ -1,17 +1,34 @@
 #pragma once
 #include "engine.h"
-enum Sound { TICK, STEP, SWITCH, POWER, SLIDE, CLICK, FINISH, ERROR_BEEP };
+enum Sound {
+    TICK,
+    STEP,
+    SWITCH,
+    POWER,
+    SLIDE,
+    CLICK,
+    FINISH,
+    ERROR_BEEP,
+    LATCH,
+    KNOCK,
+    RELAY_CHATTER,
+    NSOUNDS
+};
 void play(Sound s);
 void captureMouse(bool on);
 void toggleFull();
-enum Mode { TITLE, PLAY, PAUSE, RECEIPT };
+enum Mode { TITLE, PLAY, PAUSE };
 Mode mode = TITLE;
-bool running = true, muted = false, mouseLock = false, controller = false, guide = true, torch = false;
+bool running = true, muted = false, mouseLock = false, controller = false, torch = false, reduced = false,
+     vibration = true;
 int selection = 0;
 float sens = 1;
 struct Input {
     float x, z, dx, dy, turn, tilt, mx, my;
-    bool use, accept, back, next, prev, minus, plus, flash, help, preset, full, click, move;
+    bool use, accept, back, next, prev, minus, plus, flash, kit, preset, full, click, move;
+    bool scan, stow, swap, crouch, fast, runToggle, pause;
+    int cycle, quick;
+    float focus;
 } in;
 enum Task {
     DUST1,
@@ -28,6 +45,7 @@ enum Task {
     GARDEN,
     RADIO,
     START,
+    PICK,
     NTASK
 };
 struct Job {
@@ -40,18 +58,42 @@ Job jobs[NTASK] = {{{-.34, .04, 3.48}, 3.55, .46, .81},     {{.43, .04, 4.46}, 3
                    {{-2.38, 1.52, 11.87}, 2.85, .36, 1.24}, {{-2.38, 1.52, 12.64}, 2.85, .36, 1.24},
                    {{-2.38, 1.52, 13.41}, 2.85, .36, 1.24}, {{2.26, 1.41, 11.1}, 2.7, .54, 1.9},
                    {{1.85, 1.23, 21.55}, 2.8, .47, 1.7},    {{-2.36, 1.42, 19.15}, 2.75, .66, 1.75},
-                   {{-2.36, 1.42, 20.97}, 2.75, .66, 1.75}, {{0, 1.2, 29.6}, 2.65, .65, 2.1}};
-const char *rooms[] = {"Service dock", "Air plant", "Operations", "Glasshouse", "Observatory"};
-const char *action[] = {"Vacuum lunar dust",         "Vacuum lunar dust",   "Vacuum lunar dust",
-                        "Toggle 6 A breaker",        "Toggle 10 A breaker", "Toggle 14 A breaker",
-                        "Brush intake screen",       "Brush intake screen", "Brush intake screen",
-                        "Release in the green band", "Reseat antenna fuse", "Install glasshouse",
-                        "Install observatory",       "Start grow lamps",    "Acquire Earth signal"};
+                   {{-2.36, 1.42, 20.97}, 2.75, .66, 1.75}, {{0, 1.2, 29.6}, 2.65, .65, 2.1},
+                   {{1.87, .53, 21.41}, 2.8, .32, 0}};
+enum Item { EMPTY, SCANNER, VACUUM, BRUSH, PULLER };
+const char *itemName[] = {"EMPTY", "SCANNER", "VACUUM", "BRUSH", "PULLER"};
+constexpr int cols = 3, slots = 6;
+struct Kit {
+    Item cell[slots] = {SCANNER, VACUUM, BRUSH, EMPTY, EMPTY, EMPTY};
+    Item chosen = EMPTY, shown = EMPTY;
+    int cursor = 0, carry = -1;
+    bool open = false;
+    float lift = 0, px = 0, py = 0;
+    int index(Item item) const {
+        for (int i = 0; i < slots; i++)
+            if (cell[i] == item)
+                return i;
+        return -1;
+    }
+} kit;
+Item needed(int task) {
+    if (task >= DUST1 && task <= DUST3)
+        return VACUUM;
+    if (task >= FILTER1 && task <= FILTER3)
+        return BRUSH;
+    if (task == RELAY)
+        return PULLER;
+    return EMPTY;
+}
 struct State {
     V pos, vel;
     float yaw, pitch, move, step, tool, pct[NTASK], power[4], door[3], noticeT, shift, holdTime;
     int choice, aim;
-    bool hadUse, working, valveHeld;
+    int runningTask, lastBay;
+    bool hadUse, working, valveHeld, valveLatch, crouching, runningFast;
+    float focus, low, roll, lateral, turnSpeed, tiltSpeed, unease, nextNoise, silence, lampDip, signal;
+    int echoes;
+    float haptic, hapticFine;
     const char *notice;
 } g;
 int bay(float z) {
@@ -98,14 +140,25 @@ void announce(const char *text, float time = 3.1f) {
     g.notice = text;
     g.noticeT = time;
 }
+void cancelWork() {
+    g.working = g.valveHeld = g.valveLatch = false;
+    g.runningTask = -1;
+    if (!done(VALVE))
+        g.pct[VALVE] = 0;
+    for (int j = RELAY; j <= START; j++)
+        if (!done(j))
+            g.pct[j] = 0;
+    g.hadUse = true;
+}
 void change(Mode m) {
     mode = m;
     selection = 0;
     captureMouse(m == PLAY);
-    g.working = g.valveHeld = false;
-    if (!done(VALVE))
-        g.pct[VALVE] = 0;
-    g.hadUse = true;
+    cancelWork();
+    if (m == TITLE) {
+        kit = {};
+        focal = 1.66f;
+    }
 }
 void newShift() {
     g = {};
@@ -113,9 +166,11 @@ void newShift() {
     g.pitch = -.145;
     g.aim = -1;
     change(PLAY);
-    guide = true;
+    kit = {};
+    g.nextNoise = 7.8f;
+    g.lastBay = 0;
+    focal = 1.66f;
     torch = false;
-    announce("Docked    /    Restore power and clear the deck", 4);
 }
 void movePlayer(V step) {
     // Tangential movement at cabinets and in the bulkhead throat is retained.
@@ -170,89 +225,236 @@ int findAim() {
     }
     return best;
 }
+
+void pulse(float weight, float click) {
+    g.haptic = hi(g.haptic, weight);
+    g.hapticFine = hi(g.hapticFine, click);
+}
+void selectTool(Item t) {
+    if (t != EMPTY && kit.index(t) < 0)
+        return;
+    cancelWork();
+    kit.chosen = t;
+    if (t != EMPTY)
+        kit.cursor = kit.index(t);
+    kit.open = false;
+    kit.carry = -1;
+    play(LATCH);
+    pulse(.12, .22);
+}
+void pointSlot(int i) {
+    kit.cursor = (i + slots) % slots;
+    kit.px = kit.cursor % 3 - 1;
+    kit.py = kit.cursor / 3 - .5f;
+}
+void kitInput() {
+    if (in.kit || (kit.open && (in.back || in.stow))) {
+        cancelWork();
+        play(LATCH);
+        if (kit.open && kit.carry >= 0 && !in.kit) {
+            kit.carry = -1;
+            return;
+        }
+        kit.open = !kit.open;
+        kit.carry = -1;
+        pointSlot(kit.cursor);
+        pulse(.15, .1);
+        return;
+    }
+    if (kit.open) {
+        int old = kit.cursor;
+        // Relative travel in case-cell units. An LED on the active bay follows the pointer.
+        kit.px = clamp(kit.px + in.dx * .006f, -1.42f, 1.42f);
+        kit.py = clamp(kit.py + in.dy * .007f, -.92f, .92f);
+        kit.cursor = int(kit.px + 1.5f) + 3 * int(kit.py + 1);
+        if (in.plus || in.minus)
+            pointSlot((kit.cursor / 3) * 3 + (kit.cursor % 3 + (in.plus ? 1 : 2)) % 3);
+        if (in.next || in.prev)
+            pointSlot(kit.cursor + 3);
+        if (in.quick)
+            pointSlot(in.quick - 1);
+        if (old != kit.cursor) {
+            play(TICK);
+            pulse(0, .08);
+        }
+        bool choose = in.click || in.accept || (in.use && !g.hadUse);
+        if (kit.carry >= 0 && (choose || in.swap)) {
+            Item temp = kit.cell[kit.cursor];
+            kit.cell[kit.cursor] = kit.cell[kit.carry];
+            kit.cell[kit.carry] = temp;
+            kit.carry = -1;
+            play(LATCH);
+            pulse(.16, .22);
+        } else if (in.swap && kit.cell[kit.cursor] != EMPTY) {
+            kit.carry = kit.cursor;
+            play(SWITCH);
+        } else if (choose)
+            selectTool(kit.cell[kit.cursor]);
+        g.hadUse = in.use;
+        return;
+    }
+    if (in.stow)
+        selectTool(EMPTY);
+    else if (in.scan)
+        selectTool(kit.chosen == SCANNER ? EMPTY : SCANNER);
+    else if (in.quick)
+        selectTool(kit.cell[in.quick - 1]);
+    else if (in.cycle) {
+        int id = kit.index(kit.chosen);
+        if (kit.chosen == EMPTY)
+            id = in.cycle > 0 ? -1 : 0;
+        for (int i = 0; i < slots; i++) {
+            id = (id + slots + in.cycle) % slots;
+            if (kit.cell[id] != EMPTY) {
+                selectTool(kit.cell[id]);
+                break;
+            }
+        }
+    }
+}
+void animateKit() {
+    bool lower = kit.chosen == EMPTY || kit.open || kit.lift > .01f || kit.chosen != kit.shown;
+    g.tool = clamp(g.tool + dt * (lower ? -6.f : 5.f));
+    if (g.tool == 0)
+        kit.shown = kit.open ? EMPTY : kit.chosen;
+    if (!kit.open || g.tool == 0)
+        kit.lift = clamp(kit.lift + dt * (kit.open ? 4.3f : -5.f));
+}
+bool ready(int a) {
+    Item req = needed(a);
+    return req == EMPTY || (kit.shown == req && kit.chosen == req && g.tool > .85f);
+}
 void complete(int i) {
     g.pct[i] = 1;
     play(CLICK);
-    if (i == RELAY)
-        announce("Link restored    /    Choose a module at the two consoles");
+    pulse(.27, .37);
     if (i == GARDEN || i == RADIO)
         g.choice = i == GARDEN ? 1 : 2;
     if (i == START) {
         play(FINISH);
-        change(RECEIPT);
-        g.noticeT = 0;
+        pulse(.47, .15);
     }
 }
 void interact() {
     int a = g.aim, old = stage();
     bool tap = in.use && !g.hadUse;
     g.working = false;
+    if (g.runningTask >= 0 && a != g.runningTask)
+        cancelWork();
     if (g.valveHeld) {
-        if (!in.use || a != VALVE) {
-            if (!in.use && a == VALVE && g.pct[VALVE] >= .55f && g.pct[VALVE] <= .79f)
+        // A quick click latches the valve. A second click or a deliberate release sets it.
+        bool released = !in.use && g.hadUse;
+        if (released && g.holdTime < .14f)
+            g.valveLatch = true;
+        if (a != VALVE || tap || (released && !g.valveLatch)) {
+            if (a == VALVE && g.pct[VALVE] >= .55f && g.pct[VALVE] <= .79f)
                 complete(VALVE);
             else {
                 g.pct[VALVE] = 0;
                 play(ERROR_BEEP);
-                announce("Pressure reset    /    Release in the green band", 2);
+                announce("PRESSURE RESET", 2);
             }
-            g.valveHeld = false;
+            g.valveHeld = g.valveLatch = false;
         } else {
             g.holdTime += dt;
             g.pct[VALVE] = lo(.999f, 1 - fabsf(fmodf(g.holdTime / jobs[VALVE].seconds, 2.f) - 1));
             g.working = true;
+            if (g.pct[VALVE] >= .55f && g.pct[VALVE] <= .79f)
+                pulse(.14, .18);
         }
-    } else if (a >= 0 && in.use) {
-        if (a >= SIX && a <= FOURTEEN) {
-            if (tap) {
-                g.pct[a] = 1 - g.pct[a];
-                play(SWITCH);
-                if (amps() > 24)
-                    announce("Over target    /    Switch off a breaker", 1.6f);
+    } else if (tap && a >= 0) {
+        if (a == PICK) {
+            int slot = kit.index(EMPTY);
+            if (slot >= 0) {
+                kit.cell[slot] = PULLER;
+                complete(PICK);
+                play(LATCH);
+                announce("PULLER IN CASE");
             }
+        } else if (!ready(a)) {
+            play(ERROR_BEEP);
+            pulse(0, .18);
+            announce(needed(a) == VACUUM  ? "FIT VACUUM"
+                     : needed(a) == BRUSH ? "FIT BRUSH"
+                     : done(PICK)         ? "FIT PULLER"
+                                          : "COLLECT PULLER");
+        } else if (a >= SIX && a <= FOURTEEN) {
+            g.pct[a] = 1 - g.pct[a];
+            play(SWITCH);
+            pulse(.31, .27);
         } else if (a == VALVE) {
-            if (tap) {
-                g.holdTime = 0;
-                g.valveHeld = true;
-                play(SWITCH);
-            }
-        } else {
-            g.working = true;
-            g.pct[a] += dt / jobs[a].seconds;
-            if (done(a)) {
-                complete(a);
-                g.working = false;
-            }
+            g.holdTime = 0;
+            g.valveHeld = true;
+            play(SWITCH);
+        } else if (g.runningTask == a) {
+            cancelWork();
+        } else
+            g.runningTask = a;
+    }
+    if (g.runningTask >= 0) {
+        int t = g.runningTask;
+        g.working = true;
+        g.pct[t] += dt / jobs[t].seconds;
+        if (done(t)) {
+            complete(t);
+            g.working = false;
+            g.runningTask = -1;
         }
     }
-    for (int i = RELAY; i <= START; i++)
-        if (!done(i) && (!in.use || a != i))
-            g.pct[i] = 0;
     if (stage() > old && old < 3) {
-        const char *notices[] = {"Dock online    /    Air plant unlocked",
-                                 "Air circulating    /    Operations unlocked",
-                                 "Module docked    /    Access granted"};
-        announce(notices[old]);
         play(SLIDE);
         play(POWER);
+        pulse(.52, .18);
+        g.lampDip = .82;
     }
     g.hadUse = in.use;
 }
+void ambience(float meters) {
+    g.signal += dt;
+    if (g.nextNoise > 0)
+        g.nextNoise -= dt;
+    g.unease = hi(0, g.unease - dt);
+    g.lampDip = hi(0, g.lampDip - dt);
+    if (here() != g.lastBay) {
+        g.lastBay = here();
+        g.nextNoise = 2.4f + here() * .68f;
+    }
+    if (meters > dt * .30f) {
+        g.silence = 0;
+        g.echoes = 0;
+    } else
+        g.silence += dt;
+    if (g.nextNoise <= 0 && !g.working) {
+        // Sound and conflicting instrument readings only. No entity is spawned.
+        g.unease = 4.3f;
+        g.lampDip = 1.24f;
+        g.echoes = 2;
+        g.silence = 0;
+        play(RELAY_CHATTER);
+        g.nextNoise = 14.f + 5.f * sinf(g.signal * 1.62f);
+    }
+    if (g.echoes && g.silence > (g.echoes == 2 ? .67f : 1.29f)) {
+        play(KNOCK);
+        g.echoes--;
+    }
+}
 void update() {
     clockS += dt;
+    g.haptic = hi(0, g.haptic - dt * 1.6);
+    g.hapticFine = hi(0, g.hapticFine - dt * 2.3);
     if (mode == TITLE) {
         camera({-1.21f, 1.51f, 2.28f}, 1.09f + .037f * sinf(clockS * .17f),
                -.074f + .013f * cosf(clockS * .22f));
         return;
     }
+    if (mode != PLAY)
+        return;
     for (int i = 0; i < 4; i++)
         if (restored(i)) {
             g.power[i] = lo(1, g.power[i] + dt * .7f);
             if (i < 3)
                 g.door[i] = lo(1, g.door[i] + dt * .55f);
         }
-    if (mode != PLAY)
-        return;
     if (!done(START))
         g.shift += dt;
     g.noticeT = hi(0, g.noticeT - dt);
@@ -260,28 +462,62 @@ void update() {
         torch = !torch;
         play(TICK);
     }
-    if (in.help)
-        guide = !guide;
-    g.yaw += sens * (in.dx * .00235f + in.turn * 2.25f * dt);
-    g.pitch = clamp(g.pitch - sens * (in.dy * .00235f + in.tilt * 1.75f * dt), -1.46, 1.44);
+    bool wasOpen = kit.open;
+    kitInput();
+    animateKit();
+    bool locked = kit.open || wasOpen || kit.lift > .02f;
+    if (!locked && in.crouch)
+        g.crouching = !g.crouching;
+    if (!locked && in.runToggle)
+        g.runningFast = !g.runningFast;
+    if (in.z < .2f || g.crouching || locked)
+        g.runningFast = false;
+    g.low += (float(g.crouching) - g.low) * (1 - expf(-dt * 9));
+    g.focus += ((locked ? 0.f : in.focus) - g.focus) * (1 - expf(-dt * 13));
+    float speed = sens * (1 - .53f * g.focus);
+    float dx = locked ? 0 : speed * (in.dx * .00235f + in.turn * 2.62f * dt);
+    float dy = locked ? 0 : speed * (in.dy * .00235f + in.tilt * 1.96f * dt);
+    g.yaw += dx;
+    float last = g.pitch;
+    g.pitch = clamp(g.pitch - dy, -1.46, 1.44);
+    float k = 1 - expf(-dt * 21);
+    g.turnSpeed += (clamp(dx / dt, -6, 6) - g.turnSpeed) * k;
+    g.tiltSpeed += (clamp((g.pitch - last) / dt, -5, 5) - g.tiltSpeed) * k;
     V strafe = X * cosf(g.yaw) - Z * sinf(g.yaw), f = Z * cosf(g.yaw) + X * sinf(g.yaw);
-    V target = f * in.z + strafe * in.x;
+    V target = locked ? V{} : f * in.z + strafe * in.x;
     if (target.len() > 1)
         target = target.unit();
-    g.vel = mix(g.vel, target * 2.64f, 1 - expf(-dt * 14));
+    float pace = (in.fast || g.runningFast) ? 3.48f : 2.42f;
+    if (g.crouching)
+        pace = 1.23f;
+    g.vel = mix(g.vel, target * (pace * (1 - .56 * g.focus)),
+                1 - expf(-dt * (target.len() > .1f ? 7.9f : 12.7f)));
     V prev = g.pos;
     movePlayer(g.vel * dt);
-    float meters = (g.pos - prev).len();
-    float step = g.step;
+    float meters = (g.pos - prev).len(), step = g.step;
     g.step += meters;
-    if (int(step / .87) != int(g.step / .87))
+    if (int(step / .83f) != int(g.step / .83f)) {
         play(STEP);
-    g.move += (clamp(meters / (dt * 2.5f)) - g.move) * clamp(dt * 10);
-    camera(g.pos + Y * (.022f * sinf(g.step * 7.22f) * g.move) +
-               strafe * (.016f * sinf(g.step * 3.61f) * g.move),
-           g.yaw, g.pitch);
-    g.aim = findAim();
-    interact();
-    bool vac = (g.aim >= DUST1 && g.aim <= DUST3) || (g.aim >= FILTER1 && g.aim <= FILTER3);
-    g.tool += ((vac ? 1.f : 0.f) - g.tool) * clamp(dt * 12);
+        pulse(.085, 0);
+    }
+    g.move += (clamp(meters / (dt * 2.5f)) - g.move) * (1 - expf(-dt * 10));
+    ambience(meters);
+    float weight = (reduced ? .13f : 1.f) * (1 - .8f * g.focus) * (1 - kit.lift);
+    float phase = g.step * (PI / .83f);
+    float lean =
+        clamp(-.009f * g.turnSpeed - .012f * g.vel.dot(strafe) + .009f * g.move * sinf(phase), -.065, .065);
+    g.roll += (lean * weight - g.roll) * (1 - expf(-dt * 7));
+    float bob = .025f * sinf(phase * 2) * g.move + .005f * sinf(g.signal * 1.71f);
+    float sway = .027f * sinf(phase) * g.move - .006f * g.turnSpeed;
+    focal = 1.66f + .53f * g.focus;
+    camera(g.pos - Y * (.495 * g.low) + (Y * bob + strafe * sway) * weight, g.yaw,
+           g.pitch + weight * (bob * .16f + .005f * g.tiltSpeed));
+    V base = right;
+    right = base * cosf(g.roll) + up * sinf(g.roll);
+    up = forward.cross(right);
+    g.aim = locked ? -1 : findAim();
+    if (locked)
+        g.hadUse = in.use;
+    else
+        interact();
 }

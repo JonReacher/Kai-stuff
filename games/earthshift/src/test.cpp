@@ -1,5 +1,6 @@
 #include "interface.h"
 #include "audio.h"
+#include "pad.h"
 #include <assert.h>
 extern "C" {
 int SDL_Init(unsigned);
@@ -57,8 +58,9 @@ void tick(Input input = {}) {
     in = input;
     controls();
     update();
-    int16_t pcm[4096];
+    int16_t pcm[8192];
     int n = RATE / fps;
+    assert(2 * n <= int(sizeof(pcm) / sizeof(*pcm)));
     mixer.buffer(pcm, n, gather(true));
     if (capture) {
         if (frames % 100 == 0) {
@@ -115,6 +117,10 @@ void work(int task, float hold = -1) {
         b.use = true;
         tick(b);
         if (j == n / 2 && !capture) {
+            if (task == FILTER2)
+                save("build/brush.ppm");
+            if (task == RELAY)
+                save("build/pull.ppm");
             if (task == VALVE)
                 save("build/wheel.ppm");
             if (task == DUST1)
@@ -124,6 +130,219 @@ void work(int task, float hold = -1) {
         }
     }
     tick();
+}
+void pressTool(Item t) {
+    Input b = {};
+    if (t == EMPTY)
+        b.stow = true;
+    else
+        b.quick = kit.index(t) + 1;
+    tick(b);
+    wait(.5);
+    assert(kit.chosen == t && kit.shown == t);
+}
+PadState sim;
+void padTick(unsigned buttons = 0, int rt = 0, int lt = 0, int lx = 0, int ly = 0, int rx = 0, int ry = 0) {
+    Input b = {};
+    if (applyPad(sim, {buttons, lx, ly, rx, ry, lt, rt}, b))
+        controller = true;
+    tick(b);
+}
+// Drive a shift using only XInput packets. Correct the stick for angular error, including the dead zone.
+void padLook(V target) {
+    V d = target - g.pos;
+    float yaw = atan2f(d.x, d.z), pitch = atan2f(d.y, sqrtf(sq(d.x) + sq(d.z)));
+    auto axis = [](float error) {
+        if (fabsf(error) < .003f)
+            return 0;
+        return int(copysignf(32767.f * clamp(.14f + 3.f * fabsf(error)), error));
+    };
+    for (int i = 0; i < fps * 5; i++) {
+        int x = axis(yaw - g.yaw), y = axis(pitch - g.pitch);
+        if (!x && !y)
+            break;
+        padTick(0, 0, 0, 0, 0, x, y);
+    }
+    for (int i = 0; i < fps / 4; i++)
+        padTick();
+}
+void padRoute() {
+    change(TITLE);
+    controller = true;
+    sim.reset();
+    auto button = [](unsigned b) {
+        padTick(b);
+        padTick();
+    };
+    auto idle = [](float duration) {
+        for (int i = 0; i < duration * fps; i++)
+            padTick();
+    };
+    auto walkTo = [&](float pos) {
+        padLook({0, 1.46f, g.pos.z + 4});
+        int left = fps * 9;
+        while (g.pos.z < pos - .15f && --left > 0)
+            padTick(0, 0, 0, 0, 32767);
+        assert(left > 0);
+        idle(.32f);
+    };
+    auto useRT = [&](int job) {
+        padLook(jobs[job].p);
+        assert(g.aim == job);
+        padTick(0, 220);
+        padTick();
+        if (job == VALVE) {
+            idle(1.21f);
+            padTick(0, 221);
+            padTick();
+        } else
+            idle(jobs[job].seconds + .12f);
+        assert(done(job));
+    };
+    padTick();
+    button(0x1000);
+    assert(mode == PLAY);
+    button(0x20);
+    button(8);
+    button(0x1000);
+    idle(.55);
+    assert(kit.shown == VACUUM);
+    useRT(DUST1);
+    walkTo(2.58);
+    useRT(DUST2);
+    walkTo(4.73);
+    useRT(DUST3);
+    button(0x2000);
+    useRT(TEN);
+    useRT(FOURTEEN);
+    idle(1.74);
+    walkTo(12.37);
+    button(0x100);
+    idle(.51);
+    assert(kit.shown == BRUSH);
+    useRT(FILTER1);
+    useRT(FILTER2);
+    useRT(FILTER3);
+    button(0x2000);
+    useRT(VALVE);
+    idle(1.74);
+    walkTo(20.11);
+    useRT(PICK);
+    assert(kit.chosen == EMPTY);
+    button(0x100);
+    idle(.51);
+    useRT(RELAY);
+    button(0x2000);
+    useRT(RADIO);
+    idle(1.74);
+    walkTo(28.03);
+    useRT(START);
+    assert(stage() == 4 && g.choice == 2);
+    button(0x10);
+    assert(mode == PAUSE);
+    button(1);
+    button(1);
+    button(0x1000);
+    assert(mode == TITLE && running);
+    puts("Controller-only shift passed from title to Observatory and back to title.");
+}
+void inventoryTests() {
+    padTick(0x20);
+    wait(.28);
+    assert(kit.open && kit.cursor == 0 && kit.lift > .98f);
+    save("build/case.ppm");
+    padTick();
+    padTick(0x4000);
+    padTick();
+    assert(kit.carry == 0);
+    padTick(2);
+    padTick();
+    padTick(0x1000);
+    padTick();
+    assert(kit.cell[3] == SCANNER && kit.cell[0] == EMPTY && kit.carry < 0);
+    padTick(0x4000);
+    padTick();
+    padTick(1);
+    padTick();
+    padTick(0x4000);
+    padTick();
+    assert(kit.cell[0] == SCANNER && kit.cell[3] == EMPTY);
+    padTick(0, 235);
+    padTick();
+    wait(.55);
+    assert(!kit.open && kit.shown == SCANNER);
+    save("build/scanner.ppm");
+    padTick(0, 0, 253);
+    assert(g.focus > 0);
+    padTick();
+    wait(.34);
+    padTick(0x2000);
+    padTick();
+    wait(.25);
+    assert(kit.chosen == EMPTY);
+    padTick(0x80);
+    padTick();
+    wait(.45);
+    assert(eye.y < 1.21);
+    padTick(0x80);
+    padTick();
+    wait(.52);
+    padTick(0x8000);
+    padTick();
+    assert(torch);
+    padTick(0x8000);
+    padTick();
+    assert(!torch);
+    padTick(0x10);
+    padTick();
+    assert(mode == PAUSE && rumble().len() == 0);
+    padTick(0x10);
+    padTick();
+    assert(mode == PLAY);
+    padTick(0, 0, 0, 0, 0, 25000);
+    assert(g.turnSpeed > 0);
+    padTick();
+    wait(.27);
+    aim(DUST1);
+    assert(kit.chosen == EMPTY && kit.shown == EMPTY);
+    padTick(0, 190);
+    padTick();
+    wait(1);
+    assert(g.pct[DUST1] == 0 && kit.shown == EMPTY);
+    padTick(0x200);
+    padTick();
+    wait(.35);
+    assert(kit.shown == SCANNER);
+    padTick(0x200);
+    padTick();
+    wait(.46);
+    assert(kit.shown == VACUUM);
+    padTick(0, 240);
+    padTick(0, 39);
+    padTick();
+    wait(.95);
+    assert(done(DUST1) && kit.chosen == VACUUM);
+    aim(SIX);
+    padTick(0, 230);
+    padTick(0, 33);
+    padTick(0, 209);
+    padTick();
+    assert(amps() == 6);
+    padTick(0x20);
+    padTick();
+    wait(.46);
+    assert(kit.open);
+    controller = false;
+    Input mouse = {};
+    mouse.dx = 169;
+    tick(mouse);
+    assert(kit.cursor == 2);
+    mouse = {};
+    mouse.click = mouse.use = true;
+    tick(mouse);
+    wait(.55);
+    assert(kit.shown == BRUSH);
+    puts("Inventory, RT hysteresis, wrong tool, focus, stow, crouch and pad navigation passed.");
 }
 void run(int choice) {
 
@@ -154,11 +373,36 @@ void run(int choice) {
         save("build/eco.ppm");
         quality = 1;
     }
+    if (!capture && choice == 1) {
+        walk(4.63);
+        inventoryTests();
+        newShift();
+        wait(.4);
+    }
+    b = {};
+    b.scan = true;
+    tick(b);
+    wait(1.4);
+    save("build/scan2.ppm");
+    b = {};
+    b.kit = true;
+    tick(b);
+    wait(1.37);
+    b = {};
+    b.plus = true;
+    tick(b);
+    wait(.36);
+    b = {};
+    b.use = true;
+    tick(b);
+    wait(.68);
+    assert(kit.chosen == VACUUM);
     work(DUST1);
     walk(2.58);
     work(DUST2);
     walk(4.73);
     work(DUST3);
+    pressTool(EMPTY);
     if (!capture)
         work(SIX);
     work(TEN);
@@ -173,9 +417,11 @@ void run(int choice) {
     walk(9.22);
     save("build/air.ppm");
     walk(12.37);
+    pressTool(BRUSH);
     work(FILTER1);
     work(FILTER2);
     work(FILTER3);
+    pressTool(EMPTY);
     if (!capture) {
         work(VALVE, .25);
         assert(!restored(1) && g.pct[VALVE] == 0);
@@ -188,7 +434,25 @@ void run(int choice) {
     save("build/ops.ppm");
     assert(!enabled(RADIO) && !enabled(GARDEN));
     walk(20.11);
+    aim(PICK);
+    save("build/pick.ppm");
+    work(PICK);
+    assert(kit.index(PULLER) >= 0 && kit.chosen == EMPTY);
+    b = {};
+    b.kit = true;
+    tick(b);
+    wait(.45);
+    save("build/stocked.ppm");
+    b = {};
+    b.quick = kit.index(PULLER) + 1;
+    tick(b);
+    tick();
+    b = {};
+    b.click = b.use = true;
+    tick(b);
+    wait(.61);
     work(RELAY);
+    pressTool(EMPTY);
     assert(enabled(RADIO) && enabled(GARDEN));
     look({0, 1.48, 24}, .43);
     work(choice == 1 ? GARDEN : RADIO);
@@ -200,7 +464,7 @@ void run(int choice) {
     save(choice == 1 ? "build/garden.ppm" : "build/radio.ppm");
     walk(28.03);
     work(START);
-    assert(stage() == 4 && mode == RECEIPT);
+    assert(stage() == 4 && mode == PLAY);
     wait(1.9);
     save("build/end.ppm");
     b = {};
@@ -249,6 +513,14 @@ int main(int argc, char **) {
         pclose(movie);
         fclose(sound);
         printf("Recorded %d frames.\n", frames);
-    } else
+    } else {
         run(2);
+        const int rates[] = {15, 30, 60};
+        for (int hz : rates) {
+            fps = hz;
+            dt = 1.f / fps;
+            printf("Simulating controller at %d fps. ", hz);
+            padRoute();
+        }
+    }
 }

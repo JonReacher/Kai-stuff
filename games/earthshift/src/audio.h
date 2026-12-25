@@ -3,7 +3,7 @@
 // The mixer is called by one audio thread. Each buffer gets a single copy of the game state.
 struct MixState {
     unsigned events;
-    float gain, fan, work, press, pan, charge;
+    float gain, fan, work, press, pan, charge, echoPan, brownout, brush;
 };
 unsigned pending = 0;
 void play(Sound s) {
@@ -20,13 +20,16 @@ MixState gather(bool active) {
                   work && g.aim <= FILTER3 ? 1.f : 0.f,
                   work && g.aim == VALVE ? 1.f : 0.f,
                   pan,
-                  work && g.aim > VALVE ? 1.f : 0.f};
+                  work && g.aim > VALVE ? 1.f : 0.f,
+                  right.dot((V{here() % 2 ? 2.8f : -2.8f, 1, 8.f * here() + .45f} - eye).unit()),
+                  sinf(PI * clamp(g.lampDip / 1.24f)),
+                  kit.shown == BRUSH ? 1.f : 0.f};
     pending = 0;
     return s;
 }
 const int RATE = 32000;
 struct Mixer {
-    float times[8], gain, vent, whir, pressure, charge, phase, hiss, noise, rumble, pan;
+    float times[NSOUNDS], gain, vent, whir, pressure, charge, phase, hiss, noise, rumble, pan;
     unsigned rng, cursor;
     float echo[8400];
     void init() {
@@ -36,7 +39,7 @@ struct Mixer {
     }
     float tone(float hz, float t) { return sinf(2 * PI * hz * t); }
     void buffer(int16_t *out, int n, MixState s) {
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < NSOUNDS; i++)
             if (s.events & (1u << i))
                 times[i] = 0;
         for (int k = 0; k < n; k++) {
@@ -66,12 +69,25 @@ struct Mixer {
             float dry =
                 .27f * bed + .011f * tone(53, t) +
                 vent * (.034f * tone(84, t) + .025f * tone(168, t) + .14f * hiss) * (.9f + .1f * tone(3, t));
-            float e = 0;
-            for (int i = 0; i < 8; i++) {
+            dry *= 1 - .44f * s.brownout;
+            float e = 0, far = 0;
+            for (int i = 0; i < NSOUNDS; i++) {
                 float u = times[i];
                 if (u > 2.82f)
                     continue;
                 times[i] += 1.f / RATE;
+                if (i == KNOCK) {
+                    far += (.119f * tone(115, u) + .071f * tone(239, u) + .22f * rumble) * expf(-6.8f * u) *
+                           clamp(u * 90);
+                    far += .039f * tone(353, u) * expf(-4.5f * u) * clamp(u * 55);
+                }
+                if (i == RELAY_CHATTER) {
+                    far += .08f * (air + .5f * tone(504, u)) * expf(-36 * fabsf(u - .33f));
+                    far += (.066f * hiss + .022f * tone(1180 - 285 * u, u)) * expf(-1.9f * u) * clamp(u * 36);
+                }
+                if (i == LATCH)
+                    e += (.25f * hiss + .097f * tone(230, u)) * expf(-39 * fabsf(u - .037f)) +
+                         .096f * air * expf(-52 * fabsf(u - .146f));
                 if (i == STEP)
                     e += (.156f * tone(94 - 75 * u, u) + .489f * hiss + .085f * air) * expf(-21 * u) +
                          .104f * air * expf(-80 * fabsf(u - .077f));
@@ -96,16 +112,16 @@ struct Mixer {
                     e += k * (.24f * rumble + .042f * tone(205, u) + .033f * tone(110, u));
                 }
             }
-            phase += (190 + 310 * whir + 159 * charge) / RATE;
+            phase += (190 + (310 - 215 * s.brush) * whir + 159 * charge) / RATE;
             phase -= floorf(phase);
             float tool = whir * (.22f * hiss + .065f * air + .046f * sinf(2 * PI * phase)) +
                          pressure * (.12f * air + .12f * hiss) +
                          charge * (.043f * sinf(2 * PI * phase) + .12f * rumble);
             int p = cursor % 8400;
             float left = echo[(p + 6881) % 8400], rightTap = echo[(p + 6042) % 8400];
-            echo[p] = .25f * (e + tool) + .23f * (left + rightTap);
-            float l = dry + e + (1 - pan * .49f) * tool + left,
-                  r = dry * .96f + e + (1 + pan * .49f) * tool + rightTap;
+            echo[p] = .25f * (e + tool + far) + .23f * (left + rightTap);
+            float l = dry + e + far * (1 - s.echoPan * .89f) + (1 - pan * .49f) * tool + left,
+                  r = dry * .96f + e + far * (1 + s.echoPan * .89f) + (1 + pan * .49f) * tool + rightTap;
             *out++ = (int16_t)(clamp(l * gain, -1, 1) * 31500);
             *out++ = (int16_t)(clamp(r * gain, -1, 1) * 31500);
             cursor++;

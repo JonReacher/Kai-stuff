@@ -1,48 +1,63 @@
-# Earthshift
+# Earthshift | Night Shift
 
-A quiet, first-person maintenance shift at Lunar Relay 09. The crew is due back, and the station has been sitting cold. Get three rooms working and choose what to install in the fourth. There are no enemies, time limits, health bars or fail states.
+You're the only technician on Lunar Relay 09. Check the badge count when the lights dim. Bring three bays back online and choose what to install in the fourth. Nothing can chase, injure or kill you. Take as long as you like.
 
 ## Play on Windows
 
-[Download Earthshift.exe](Earthshift.exe?raw=true) and run it on a 64-bit Windows 10 or 11 PC with an OpenGL 2.1 compatibility driver. No installer, game engine, browser, network connection or additional assets are needed. This small demo is unsigned. Progress lives for one session.
+[Download Earthshift.exe](Earthshift.exe?raw=true) for 64-bit Windows 10 or 11 with an OpenGL 2.1 compatibility driver. If you have the ZIP, extract it first. All artwork and sound are embedded. There is no installer or network requirement. This demo is unsigned. Progress lasts for one session.
 
-Use **Begin shift** to start. Aim at amber diamonds and move closer until an action appears. Doors slide open when both tasks in the current room are complete. The next room's name is printed above its door. At shift end, choose **Explore station** to walk back through the restored rooms, or start a new shift to try the other module.
+Select **Begin shift**. Raise the scanner with **Q** or **X**. Check the two jobs on its screen, then open the case with **Tab** or **View**. Choose the vacuum. Center the first dust patch in your view and get close enough for the tool lights to turn blue. **Left click or tap RT once** and keep the patch in view. A second tap cancels work.
 
-| Action | Mouse and keyboard | Xbox-style controller on PC |
+There is no crosshair or floating task list. The scanner identifies what you're looking at. Read the terminals beside the doors to check progress. Each door opens when its bay is ready. You choose every tool yourself. Switches and consoles work with any tool or with empty hands.
+
+## Controls
+
+| Action | Mouse and keyboard | Xbox or GameSir G7 Pro on Windows |
 |---|---|---|
-| Move and look | WASD and mouse, or arrows to look | Left and right sticks |
-| Work | Hold E or left click | Hold RT |
-| Flip one breaker | Tap E or left click | Tap RT |
-| Flashlight | F | Y |
-| Toggle guide and work markers | Tab | View |
-| Pause or resume | Esc | Menu or B |
-| Navigate and select | Arrows and Enter, or mouse | D-pad and A |
-| Cycle graphics | F2 or Graphics in menu | Graphics in menu |
-| Full screen | F11 or Display in menu | Display in menu |
+| Walk and look | WASD and mouse | Left and right sticks |
+| Move faster | Hold Shift | Click left stick while moving forward |
+| Toggle crouch | C or Ctrl | Click right stick |
+| Focus and steady the view | Hold right mouse | Hold LT |
+| Work, collect, flip a breaker or operate a console | Left click | RT |
+| Open or close the case | Tab or I | View |
+| Highlight a slot in the case | Move mouse, arrows, WASD or 1–6 | D-pad or left stick |
+| Equip highlighted tool | Left click | A or RT |
+| Move or swap tools in the case | Right click, select destination, click | X, select destination, A |
+| Cycle tools with the case shut | Mouse wheel or 1–6 for a slot | LB and RB or D-pad left and right |
+| Raise or lower scanner | Q | X or D-pad up |
+| Stow tool | R | B or D-pad down |
+| Suit lamp | F | Y |
+| Back out of the case | Esc | B |
+| Pause or resume | Esc outside the case | Menu |
+| Choose menu item | Mouse or arrows and Enter | D-pad or left stick, then A |
+| Change graphics or display | F2 or F11, or use menu | Use menu |
 
-**For integrated graphics**, start on Eco. Its 480p scene skips bloom, light haze and floor strip reflections. Balanced and Fine cap scene height at 720 and 1080 pixels. The interface stays at window resolution. Try a smaller window on high-resolution displays. Press Esc to change settings mid-shift.
+For the standard G7 Pro, connect by USB or its 2.4 GHz receiver on Windows. The game reads standard Xbox controls through XInput, including analog triggers and two vibration channels. The controller can be connected after launch. Disconnecting the active controller pauses play. For extra buttons, assign standard Xbox actions in GameSir Nexus. The game has no separate gyro, paddle or trigger-motor bindings.
+
+**Camera motion** defaults to Full. Reduced cuts head movement, removes turning blur and softens the lighting dips. Hold focus to read a small panel. **Eco** caps the 3D scene at 480p and skips bloom, haze and strip reflections. Balanced and Fine cap the scene at 720p and 1080p. Use a smaller window if needed. Vibration, look speed and sound are adjustable from the title and pause menus.
 
 ## Shift notes
 
-- **Service dock** — Vacuum three patches of dust. Work the breakers individually until the total matches the target on the bus. You can switch them back off.
-- **Air plant** — Brush the three clogged screens. Hold the wheel and release while the slider is in the green band. A miss resets only the valve.
-- **Operations** — Reseat the fuse in the freestanding cabinet. Hold the action on one of the two wall consoles to commit to a module.
-- **Expansion bay** — Bring the grow lamps or Earth receiver online from the central console.
+- **Service dock** — Vacuum three dust patches. Switch the breakers until the bus reads 24 A. You can switch them back off.
+- **Air plant** — Brush all three intake screens. Tap the wheel to start and tap again when the indicator reaches the green section. You can also hold and release in green. A miss resets the wheel.
+- **Operations** — Take the puller from below the auxiliary fuse. It goes into an empty slot in your case. Equip it to reseat the fuse, then use one of the two installation panels to choose a module.
+- **Expansion bay** — Start the grow lamps in the Glasshouse or acquire the Earth signal in the Observatory. When the console reads **Shift complete**, you can keep exploring. Pause and choose **End shift** to return to the title.
 
 ## Build and test
 
-From this directory on Linux, install Python 3 with the ziglang 0.14.1 package. Run `sh build.sh` to produce `build/Earthshift.exe`. The build uses Zig's bundled Windows toolchain. The ambient loop, lunar view and raster type are packed into the binary.
+On Linux, install Python 3 and the ziglang 0.14.1 package. From this directory run `sh build.sh` to produce `build/Earthshift.exe` with Zig's bundled Windows toolchain.
 
-For an offscreen test, install g++, Python with Pillow, the SDL2 runtime and a Mesa OpenGL driver. Run `sh check.sh`. The harness drives the same movement, aiming and interaction code through both endings. It checks the closed bulkhead, an incorrect power combination, a missed valve release, module exclusivity, pause and backtracking. Frame captures go into `build/`. These checks run on Linux and do not exercise Windows input, audio drivers or a physical controller.
+For the offscreen checks, install g++, Python with Pillow, the SDL2 runtime and a Mesa OpenGL driver. Run `sh check.sh`. The harness exercises both modules, wrong tools, swapping case slots, closed doors, overloading the bus, resetting the valve, backtracking and a complete shift driven by simulated XInput packets. It writes frames to `build/`. These checks run on Linux. Windows device polling, audio drivers and physical controller vibration require hardware testing.
 
-Run `sh record.sh` after testing to record a scripted glasshouse shift with FFmpeg at 960 by 540 and 20 fps. Capture speed depends on the machine. Playback uses the simulation clock.
+After testing, run `sh record.sh` with FFmpeg installed to record a scripted Glasshouse shift at 960 by 540 and 20 fps. The recording uses the simulation clock.
 
 ## Source guide
 
-- `src/game.h` contains collision, tasks, door interlocks and progress.
-- `src/station.h`, `src/engine.h` and `src/light.h` contain the original station geometry, OpenGL renderer and shaders.
-- `src/interface.h` draws menus, work indicators and the shift report.
-- `src/audio.h` mixes the station ambience with reactive synthesized tool, switch, door and footstep sounds.
-- `src/windows.cpp` hosts the Windows game. `src/test.cpp` hosts the offscreen test and recorder.
+- `src/game.h` handles movement, tasks, manual equipment and station events.
+- `src/station.h`, `src/engine.h` and `src/light.h` contain geometry, rendering, lighting and CRT effects.
+- `src/equipment.h` and `src/panels.h` draw tools, the field case, the ECHO scanner and bay instruments in 3D.
+- `src/interface.h` draws the title and pause menus.
+- `src/audio.h` mixes station ambience, reactive machinery, tool sounds, footsteps and distant knocks.
+- `src/pad.h` handles Xbox inputs and vibration. `src/windows.cpp` hosts the game. `src/test.cpp` hosts the offscreen checks and recorder.
 
-The lunar exterior and machinery ambience were generated for this project. The lettering uses rasterized Inter, DM Mono and Barlow Condensed under the SIL Open Font License. Notices are in `assets/`. The included type atlas is ready to use. To regenerate it, see `glyphs.py` for the font paths.
+The lunar exterior and machinery ambience were generated for this project. The lettering uses rasterized Inter, DM Mono and Barlow Condensed under the SIL Open Font License. Notices are in `assets/`. The included type atlas is ready to use. See `glyphs.py` for the font paths used to regenerate it.

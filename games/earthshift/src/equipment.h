@@ -1,0 +1,274 @@
+#pragma once
+// All readouts are geometry, lit and projected by the same camera as the station.
+struct Surface {
+    V o, a, u, b;
+    Surface(V p, V x, V y) : o(p), a(x), u(y), b(y.cross(x).unit()) {}
+    V pt(float x, float y, float z) { return o + a * x + u * y + b * z; }
+    void slab(float x, float y, float z, float w, float h, float d, V c, int m = 0) {
+        solid(pt(x, y, z), a * w, u * h, b * d, c, m);
+    }
+    void face(float x, float y, float z, float w, float h, V c, int m = 3) {
+        plane(pt(x, y, z), a * w, u * h, c, m);
+    }
+    void print(float x, float y, float z, const char *msg, float size, V c, int font = 1, float align = .5f) {
+        letters(pt(x, y, z), a, u, msg, c, font, size, 0, align, 4);
+    }
+    void disc(float x, float y, float z, float r, float len, V c, int m = 0) {
+        rod(pt(x, y, z), pt(x, y, z + len), r, c, m, 16);
+    }
+    void bolt(float x, float y, float z) {
+        disc(x, y, z, .006, .002, ink);
+        disc(x, y, z + .002, .004, .001, steel);
+        face(x, y, z + .0035, .005, .001, black, 0);
+    }
+};
+const V phosphor = rgb(0x86ffc5), brass = rgb(0xd39848), shellColor = rgb(0xb5b397);
+void instructions(int room, char *a, char *b) {
+    if (room == 0) {
+        snprintf(a, 40, "VACUUM DUST  %d/3", cleaned(DUST1));
+        snprintf(b, 40, "BUS LOAD  %02d/24 A", amps());
+    } else if (room == 1) {
+        snprintf(a, 40, "BRUSH VENTS  %d/3", cleaned(FILTER1));
+        strcpy(b, done(VALVE) ? "PRESSURE STABLE" : "SET VALVE GREEN");
+    } else if (room == 2) {
+        strcpy(a, done(RELAY) ? "UPLINK ONLINE" : done(PICK) ? "FIT PULLER" : "COLLECT PULLER");
+        strcpy(b, done(RELAY) ? "CHOOSE MODULE" : done(PICK) ? "RESEAT AUX FUSE" : "BELOW AUX FUSE");
+    } else {
+        strcpy(a, g.choice == 1 ? "GLASSHOUSE 04" : "OBSERVATORY 04");
+        strcpy(b, done(START) ? "SHIFT COMPLETE" : g.choice == 1 ? "START GROW LAMPS" : "ACQUIRE SIGNAL");
+    }
+    if (room < 3 && restored(room)) {
+        strcpy(a, "BULKHEAD OPEN");
+        snprintf(b, 40, "NEXT / %s",
+                 room == 2 ? (g.choice == 1 ? "GLASSHOUSE" : "OBSERVATORY") : labels[room + 1]);
+    }
+}
+// A contoured pair of insulated jaws, also visible in the bay and in the case.
+void pliers(Surface s, float scale, float squeeze) {
+    for (int side : signs) {
+        V a = s.pt(-.105f * scale, side * (.032f - .015f * squeeze) * scale, 0);
+        V b = s.pt(.028f * scale, 0, 0),
+          c = s.pt(.066f * scale, -side * (.025f - .013f * squeeze) * scale, 0);
+        rod(a, b, .011f * scale, red);
+        rod(b, c, .009f * scale, steel);
+        rod(c, c + s.a * (.044f * scale), .007f * scale, cream);
+        rod(a, a + s.a * (.011f * scale), .013f * scale, ink);
+    }
+    s.disc(.028f * scale, 0, -.015f * scale, .016f * scale, .031f * scale, iron);
+}
+void miniature(Surface s, Item item) {
+    if (item == PULLER) {
+        pliers(s, .93, 0);
+        return;
+    }
+    if (item == SCANNER) {
+        s.slab(0, 0, .004, .137, .084, .049, steel);
+        s.slab(-.014, 0, .031, .093, .071, .009, black);
+        s.face(-.014, 0, .037, .082, .061, phosphor * .14, 12);
+        for (int i = 0; i < 4; i++)
+            s.face(-.018, .018 - i * .011, .038, .055 - i * .006, .003, mint * .65);
+        s.disc(.047, .012, .029, .012, .009, cream);
+        s.face(.047, -.017, .034, .016, .008, amber);
+        s.slab(-.043, .053, 0, .01, .031, .013, ink);
+    } else if (item == VACUUM || item == BRUSH) {
+        bool brush = item == BRUSH;
+        rod(s.pt(-.11, 0, 0), s.pt(.066, 0, 0), .015, steel);
+        rod(s.pt(-.083, 0, 0), s.pt(.003, 0, 0), .033, brush ? red : shellColor, 0, 16);
+        for (int k = 0; k < 4; k++) {
+            float x = -.085 + .022 * k;
+            rod(s.pt(x, 0, 0), s.pt(x + .007, 0, 0), .034, iron);
+        }
+        if (brush) {
+            s.disc(.068, 0, -.012, .047, .026, ink);
+            s.disc(.068, 0, .016, .037, .025, brass);
+            s.disc(.068, 0, .041, .019, .004, steel);
+            for (int k = 0; k < 15; k++)
+                s.disc(.068 + .038 * cosf(k * 2 * PI / 15), .038 * sinf(k * 2 * PI / 15), .014, .006, .026,
+                       cream);
+        } else {
+            s.slab(.071, 0, 0, .029, .091, .039, iron);
+            s.face(.071, 0, .021, .009, .078, ochre);
+        }
+    }
+}
+void drawCase() {
+    float lift = smooth(kit.lift);
+    V u = (up + forward * .092f).unit();
+    float depth = hi(.636f, .85f / aspect);
+    Surface s(eye + forward * depth - up * (.785f * (1 - lift)), right, u);
+    s.slab(0, 0, -.035, .944, .589, .085, iron);
+    s.slab(0, 0, .005, .919, .565, .018, ink);
+    s.face(0, 0, .015, .90, .55, navy * .62, 12);
+    for (int k : signs) {
+        s.slab(k * .462, 0, 0, .027, .574, .067, steel);
+        s.slab(0, k * .283, .013, .912, .022, .044, steel);
+        for (int t : signs) {
+            s.slab(k * .441, t * .266, .026, .054, .052, .046, iron);
+            s.bolt(k * .442, t * .266, .049);
+            s.slab(k * .29, t * .295, 0, .087, .034, .063, brass);
+        }
+        s.slab(k * .115, .309, -.018, .022, .067, .033, iron);
+    }
+    s.slab(0, .339, -.02, .248, .029, .043, ink);
+    s.print(-.401, .232, .023, "09   /   FIELD EQUIPMENT", .027, white, 0, 0);
+    s.print(.399, .231, .024, kit.carry < 0 ? "TOOLS   /   03 x 02" : "RELOCATE TOOL", .021, amber, 1, 1);
+    for (int i = 0; i < slots; i++) {
+        float x = (i % 3 - 1) * .282f, y = .107f - (i / 3) * .219f;
+        bool current = kit.cursor == i;
+        V led = current ? phosphor : kit.carry == i ? amber : rgb(0x354a52);
+        s.slab(x, y, .022, .276, .212, .018, iron);
+        s.face(x, y, .032, .268, .204, led);
+        s.slab(x, y, .035, .261, .197, .004, black);
+        s.face(x, y + .02, .038, .249, .139, navy * .77, 12);
+        s.face(x, y - .072, .039, .249, .038, current ? phosphor * .106 : ink);
+        char tag[28];
+        snprintf(tag, 28, "%02d   %s", i + 1, itemName[kit.cell[i]]);
+        s.print(x, y - .081, .041, tag, .023, current ? phosphor : kit.cell[i] != EMPTY ? white : steel);
+        if (kit.cell[i] != EMPTY && kit.cell[i] == kit.chosen)
+            s.face(x - .112, y - .072, .042, .009, .021, amber);
+        miniature(Surface(s.pt(x, y + .019, .054 + (kit.carry == i ? .032 : 0)), s.a, s.u), kit.cell[i]);
+    }
+    s.print(0, -.251, .036,
+            controller ? "D-PAD  SELECT    A  EQUIP    X  MOVE    B  BACK"
+                       : "CLICK  EQUIP     RMB  MOVE     TAB  CLOSE",
+            .021, ice);
+}
+void scanner(V pos) {
+    // The glass, hood, straps and phosphor surface move as a single instrument.
+    V a = (right + forward * .26f).unit();
+    V n = (up.cross(a)).unit();
+    V u = (up - n * .14f).unit();
+    Surface s(pos, a, u);
+    s.slab(0, 0, -.042, .308, .226, .088, iron);
+    s.slab(0, 0, .003, .299, .215, .024, shellColor);
+    s.slab(-.018, .003, .017, .235, .182, .021, ink);
+    s.slab(-.018, .002, .03, .221, .17, .01, black);
+    s.face(-.018, .002, .036, .208, .156, phosphor * .061, 12);
+    s.slab(-.02, .095, .048, .237, .008, .062, iron);
+    for (int k : signs) {
+        s.bolt(.14 * k, -.096, .016);
+        s.bolt(.14 * k, .097, .016);
+        s.slab(.153 * k, 0, -.035, .017, .173, .068, black);
+        s.slab(.074 * k, -.121, -.036, .051, .04, .067, ink);
+    }
+    s.slab(0, -.178, -.031, .186, .091, .09, iron);
+    for (int i = 0; i < 5; i++)
+        s.slab(0, -.153 - .017 * i, -.027, .198, .01, .106, ink);
+    s.disc(.12, .053, .01, .019, .027, iron);
+    s.disc(.12, .053, .038, .015, .006, steel);
+    for (int i = 0; i < 7; i++)
+        s.face(.12, .014 - .012 * i, .017, .023, .004, i < 4 ? ink : i == 5 ? amber : mint);
+    s.print(0, -.101, .017, "L R S   /   E C H O   4", .01, white);
+    rod(s.pt(.11, .092, -.04), s.pt(.11, .167, -.04), .009, ink);
+    rod(s.pt(.11, .166, -.04), s.pt(.11, .208, -.04), .004, steel);
+    char a1[40], a2[40], tag[40];
+    instructions(here(), a1, a2);
+    snprintf(tag, 40, "BAY %02d  /  %s", here() + 1,
+             here() == 3 ? (g.choice == 1 ? "BIO" : "RF") : labels[here()]);
+    s.print(-.018, .058, .037, tag, .015, phosphor, 2);
+    s.face(-.018, .049, .037, .19, .001, phosphor);
+    s.print(-.018, .026, .037, a1, .0165, phosphor);
+    s.print(-.018, .005, .037, a2, .0165, phosphor);
+    const char *detail = "NO LOCK";
+    if (g.aim >= 0) {
+        const char *targets[] = {"VACUUM", "VACUUM",     "VACUUM",      "6 A",          "10 A",
+                                 "14 A",   "BRUSH",      "BRUSH",       "BRUSH",        "VALVE",
+                                 "PULLER", "GLASSHOUSE", "OBSERVATORY", "MAIN CONSOLE", "TAKE PULLER"};
+        snprintf(tag, 40, "%s %s", needed(g.aim) == EMPTY ? "USE" : "FIT", targets[g.aim]);
+        detail = g.aim == PICK ? "TAKE PULLER" : g.aim == RELAY && !done(PICK) ? "COLLECT PULLER" : tag;
+    } else if (g.unease > 0)
+        detail = "2 LIFE SIGNS";
+    else if (done(START))
+        detail = "CREW INBOUND";
+    else if (here() < stage())
+        detail = "PROCEED";
+    else
+        detail = controller ? "VIEW  /  KIT" : "TAB  /  KIT";
+    if (g.noticeT > 0 && g.notice)
+        detail = g.notice;
+    s.print(-.018, -.025, .038, detail, .016, lemon);
+    for (int i = 0; i < 53; i++) {
+        float t = clockS * 4 - i * .24f;
+        float h = .002 + (.006f + .012f * (g.unease > 0)) * sq(sinf(t)) * sq(sinf(t * .69f));
+        s.face(-.111f + i * .00356f, -.057, .038, .002, h, phosphor * .79f);
+    }
+}
+void carryTool() {
+    if (mode != PLAY)
+        return;
+    if (kit.lift > .01) {
+        glClear(0x100);
+        drawCase();
+        flush();
+        return;
+    }
+    if (kit.shown == EMPTY || g.tool < .012f)
+        return;
+    glClear(0x100);
+    float weight = (reduced ? .13f : 1.f) * (1 - .63f * g.focus);
+    float dip = (1 - smooth(g.tool)) * .62f;
+    V drag = (right * (-.007f * g.turnSpeed + .014f * g.move * sinf(g.step * 3.78f)) +
+              up * (-.008f * g.tiltSpeed + .009f * g.move * sinf(g.step * 7.56f))) *
+             weight;
+    if (kit.shown == SCANNER) {
+        float x = lo(.257f, .215f * aspect) - .122f * g.focus;
+        scanner(eye + right * x - up * (.144f + dip - .09f * g.focus) + forward * .539f + drag);
+        flush();
+        return;
+    }
+    V base = eye + right * .203 - up * (.181 + dip) + forward * .32 + drag;
+    V f = (forward - right * .435 + up * (g.working && needed(g.aim) == kit.shown ? .32 : .16)).unit();
+    V u = f.cross(right).unit(), a = u.cross(f);
+    V tip = base + f * .393;
+    rod(base - f * .26, base + f * .058, .076, iron, 0, 24);
+    for (int j = 0; j < 10; j++) {
+        V p = base - f * (.024 * j);
+        rod(p, p + f * .008, .079, black, 0, 18);
+    }
+    if (kit.shown == PULLER) {
+        pliers(Surface(base + f * .266, f, u), 1.63,
+               g.working && g.aim == RELAY ? .5f + .5f * sinf(clockS * 12) : 0);
+        rod(base, base + f * .09, .048, red);
+    } else {
+        bool brush = kit.shown == BRUSH;
+        rod(base, base + f * .196, .072, brush ? red : shellColor, 0, 20);
+        for (int j = 0; j < 4; j++) {
+            V p = base + f * (j * .042f + .012f);
+            rod(p, p + f * .014, .076, j == 2 ? brass : ink, 0, 18);
+        }
+        rod(base + f * .173, tip, .045, steel, 0, 18);
+        rod(tip - f * .085, tip - f * .041, .053, red, 0, 18);
+        if (brush) {
+            rod(tip - f * .025, tip + f * .042, .102, iron, 0, 20);
+            for (int j = 0; j < 21; j++) {
+                float t = j * 2 * PI / 21 + (g.working ? clockS * 6 : 0);
+                V p = tip + (a * cosf(t) + u * sinf(t)) * .094;
+                rod(p, p + f * .092, .014, j % 4 ? cream : brass, 0, 6);
+            }
+        } else {
+            solid(tip, a * .19, u * .061, f * .081, ink);
+            solid(tip + u * .029, a * .181, u * .023, f * .056, ochre);
+            solid(tip + u * .042, a * .151, u * .008, f * .018, g.working ? ice : lemon, 3);
+        }
+        if (g.working && needed(g.aim) == kit.shown) {
+            seed = 496;
+            for (int i = 0; i < 44; i++) {
+                float t = fmodf(clockS * 1.44f + rnd(), 1.f);
+                V dust = jobs[g.aim].p + right * ((rnd() - .5) * .55) + up * (rnd() * .238);
+                V p = mix(dust, tip, t) + up * (.17 * sinf(PI * t));
+                plane(p, right * .006, up * .008, lemon * (.38f + .52f * rnd()), 3);
+            }
+        }
+    }
+    solid(base + u * .069 + f * .084, a * .086, u * .042, f * .173, iron);
+    plane(base + u * .092 + f * .084, a * .072, f * .151, black);
+    int count = g.working && g.aim >= 0 ? int(g.pct[g.aim] * 7) + 1 : 0;
+    for (int j = 0; j < 7; j++)
+        plane(base + u * .094 + f * (.029 + .018 * j), a * .061, f * .01,
+              j < count                    ? mint
+              : needed(g.aim) == kit.shown ? ice
+              : j == 0                     ? amber
+                                           : iron,
+              3);
+    flush();
+}

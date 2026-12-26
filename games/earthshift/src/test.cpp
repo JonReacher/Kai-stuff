@@ -679,6 +679,14 @@ void run(int choice) {
         checkpoint.store();
         Profile disk = {};
         disk.save(false);
+        // The browser importer consumes the same 84-byte profile as
+        // Windows. Use the shift played above as a cross-host fixture.
+        static_assert(sizeof(Profile) == 84);
+        FILE *fixture = fopen("build/airplant.dat", "wb");
+        assert(fixture);
+        size_t written = fwrite(&disk, sizeof disk, 1, fixture);
+        fclose(fixture);
+        assert(written == 1);
         newShift();
         assert(!linked());
         assert(disk.load());
@@ -971,13 +979,20 @@ void benchmark(bool fine) {
             if (view) {
                 for (float &v : g.pct)
                     v = 1;
+                // The 6 A auxiliary would overload the bus and make stage()
+                // cull every room after the dock, including the air plant.
+                g.pct[SIX] = g.pct[RADIO] = 0;
                 g.choice = 1;
+                g.dial = g.channel = carrier;
+                g.valveSet = .65f;
+                g.shutter = 1;
                 for (bool &v : arc.fixed)
                     v = true;
                 for (float &v : g.door)
                     v = 1;
                 for (float &v : g.power)
                     v = 1;
+                assert(amps() == 24 && stage() == 4);
             }
             if (view == 2) {
                 g.pos.z = 11.4f;

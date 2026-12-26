@@ -1,5 +1,10 @@
 #pragma once
 #include "game.h"
+#ifdef __wasm__
+#include "../web/illumination.h"
+#include "../web/interior.h"
+#include "../web/fast.h"
+#endif
 const char *worldVS = R"GLSL(#version 120
 invariant gl_Position;
 attribute vec3 position, normal, tint, coord;
@@ -348,7 +353,7 @@ void main(){
 )GLSL";
 const char *gradeFS = R"GLSL(#version 120
 uniform sampler2D scene,blur,noiseT,history;
-uniform float tape,exposure,persist;
+uniform float tape,exposure,persist,bloomStrength;
 uniform float time,rich,still,disturbance;
 uniform vec2 px,turn;
 varying vec3 T;
@@ -392,7 +397,7 @@ void main(){
  vec3 a=texture2D(scene,uv-fringe).rgb;
  vec3 b=texture2D(scene,uv+fringe).rgb;
  vec3 c=center*vec3(.57,.72,.54)+a*vec3(.36,.16,.07)+b*vec3(.07,.12,.39);
- c+=texture2D(blur,uv).rgb*.57;
+ c+=texture2D(blur,uv).rgb*bloomStrength;
  vec3 old=texture2D(history,uv-px*vec2(2.,0.)).rgb;
  c+=max(old-c,vec3(0.))*vec3(.093,.17,.107)*persist*gain;
  float y=dot(c,vec3(.26,.65,.09));
@@ -447,6 +452,11 @@ varying vec3 T;
 void main(){gl_FragColor=texture2D(src,T.xy);}
 )GLSL";
 #include "targets.h"
+#ifdef __wasm__
+struct MaterialPasses { U solid, cutout; };
+MaterialPasses fineMaterials, balancedMaterials;
+U fastGradeP;
+#endif
 U solidP, solidEcoP;
 U depthP, worldP, ecoP, bloomP, softP, gradeP, hudP, copyP, sceneT, bloomT, tempT, outputT;
 U historyT;
@@ -469,10 +479,19 @@ void initRenderer() {
     if (!verts)
         fail("Not enough memory");
     loadAssets();
+#ifdef __wasm__
+    fineMaterials = {program(worldVS, interiorFS, true), program(worldVS, interiorFS)};
+    balancedMaterials = {program(fastLight::balancedVS, fastLight::balancedFS, true),
+                         program(fastLight::balancedVS, fastLight::balancedFS)};
+    ecoP = program(fastLight::ecoVS, fastLight::ecoFS);
+    solidEcoP = program(fastLight::ecoVS, fastLight::ecoFS, true);
+    fastGradeP = program(screenVS, fastLight::gradeFS);
+#else
     worldP = program(worldVS, worldFS);
-    ecoP = program(worldVS, ecoFS);
     solidP = program(worldVS, worldFS, true);
+    ecoP = program(worldVS, ecoFS);
     solidEcoP = program(worldVS, ecoFS, true);
+#endif
     depthP = program(worldVS, depthFS);
     bloomP = program(screenVS, bloomFS);
     softP = program(screenVS, softFS);
@@ -545,6 +564,12 @@ void viewUniforms() {
     glUniform2f(loc("scale"), focal / aspect, focal);
 }
 void beginWorld() {
+#ifdef __wasm__
+    // Shared by room batches, moving instruments and the suit on both sides of the airlock.
+    const auto &materials = quality == 1 ? balancedMaterials : fineMaterials;
+    worldP = materials.cutout;
+    solidP = materials.solid;
+#endif
     aspect = float(W) / H;
     int target = int(lo(H, quality == 0 ? 480 : quality == 1 ? 720 : 1080));
     if (renderLimit)
@@ -570,6 +595,10 @@ void beginWorld() {
 }
 void worldUniforms(U pass, float *power, bool torch, int branch) {
     use(pass);
+#ifdef __wasm__
+    glUniform1i(loc("volumeT"), 6);
+    uni("outside", eva::outside);
+#endif
     bind(0, noiseT);
     bind(1, fontT);
     bind(2, skyT);
@@ -602,8 +631,17 @@ void flushWorld(bool foreground) {
     draw(scratch, false, scratch.solid);
 }
 void screen() {
+#ifdef __wasm__
+    static Batch fullscreen;
+    if (!fullscreen.buf) {
+        quad({-1, 1, 0}, {1, 1, 0}, {1, -1, 0}, {-1, -1, 0}, Z, X, 0, 0, 1, 1, 0);
+        upload(fullscreen, true);
+    }
+    draw(fullscreen);
+#else
     quad({-1, 1, 0}, {1, 1, 0}, {1, -1, 0}, {-1, -1, 0}, Z, X, 0, 0, 1, 1, 0);
     flush();
+#endif
 }
 void post() {
     flush();
@@ -637,7 +675,11 @@ void post() {
     }
     targets.target(outH < H ? targets.effects : 0, outputT);
     glViewport(0, 0, outW, outH);
+#ifdef __wasm__
+    use(quality == 2 ? gradeP : fastGradeP);
+#else
     use(gradeP);
+#endif
     bind(0, sceneT);
     bind(1, bloomT);
     bind(2, noiseT);
@@ -648,6 +690,11 @@ void post() {
     lastFrame = clockS;
     uni("tape", analog);
     uni("exposure", g.exposure);
+#ifdef __wasm__
+    uni("bloomStrength", eva::outside ? .19f : .57f);
+#else
+    uni("bloomStrength", .57f);
+#endif
     glUniform1i(loc("blur"), 1);
     glUniform1i(loc("noiseT"), 2);
     uni("rich", quality > 0);

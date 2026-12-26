@@ -2,6 +2,82 @@
 
 The last crew left Lunar Relay 09 on standby. As its maintenance engineer, bring the station back into service and commission a Glasshouse or an Observatory. Take your time. There are no enemies, timed failures or survival meters.
 
+[Download the browser game](Earthshift.html?raw=true) · [Field card](Earthshift-Field-Card.pdf?raw=true) · [Windows edition](#play-on-windows) · [Build and test](#build-and-test)
+
+[![Earthshift at the service dock window, with Begin shift selected](screenshots/web/title.jpg)](Earthshift.html?raw=true)
+
+## Play in a browser
+
+Save **[Earthshift.html](Earthshift.html?raw=true)** and double-click it. If GitHub shows the source or a preview, choose **Download raw file**. All the code, art, type, voices and music are in this file. You can play offline. Use a current browser with WebGL 2, WebAssembly and hardware acceleration enabled.
+
+Choose **Begin shift**. Look down and a little to the left. Aim at the first gray patch on the deck, press **2** for the vacuum, then click once. Keep the nozzle on it until it stops. Listen for Lin on the suit radio. If you miss a message, open **J → Radio** to read it or play it again.
+
+The [two-sided field card](Earthshift-Field-Card.pdf?raw=true) has a fillable checklist and a map drawn from the game terrain. Print it on A5 or keep it beside the game. Save side B for after your first shift.
+
+The hardware works by touch. Get close enough for your glove to reach. A tap starts the cleaning tools and the mechanical tools. Look away to stop. The ARC-9 works at a distance. Wait for a fault code on its screen and pulse once. The small buttons below each terminal switch between **STAT**, **NET** and **LOG**. A lit **GO** releases a hatch.
+
+| Service dock | Air plant |
+|---|---|
+| ![Gloved hands, dust on the deck and an unpowered hatch](screenshots/web/dock.jpg) | ![Turning the return wheel and watching the gauge](screenshots/web/manifold.jpg) |
+
+### Browser controls
+
+| Action | Mouse and keyboard | Standard gamepad |
+|---|---|---|
+| Walk and look around | WASD and mouse or arrow keys | Left and right sticks |
+| Move faster or crouch | Hold Shift or toggle C | Click left stick while moving forward or click right stick |
+| Use the equipped tool or touch a control | Left click | RT |
+| Select the tool needed at the crosshair, then use it | E or Space, then again | Choose from the case, then RT |
+| Turn a valve or pull an isolator | Hold left mouse and drag across or down | Hold RT and move right stick |
+| Focus on a reading | Hold right mouse or Z | Hold LT |
+| Open the case, equip or move a tool | Tab, left click, right click | View, A, X |
+| Select a slot or cycle | 1–6 or wheel | LB and RB |
+| Scanner, stow or suit lamp | Q, R, F | X, B, Y |
+| Work order or map | J | D-pad up |
+| Show a bearing to the next job | H or raise scanner | Raise scanner |
+| Field camera, zoom, shutter | P, wheel or −/+, click or Enter | D-pad down, bumpers, RT |
+| Pause, menu tabs | Esc or K, Q and E in menus | Menu, bumpers |
+| Manual, mute, graphics, frame meter | F1, M, F2, F3 | Pause for manual or settings |
+
+If the browser leaves your cursor visible, drag to turn and click to use a tool. You can choose **Settings → Suit → Drag to look**. Touchscreens have a left stick, drag to look, and a hand button that selects the right tool on the first tap. See **Field manual → Touch** for the symbols.
+
+### Keeping your shift
+
+The game saves locally while you work, on pause and when you leave. It keeps one active shift. **Continue** puts you in the last bay or back on the surface. The rover resumes at rest. Unfinished strokes may need repeating. You can keep exploring after **Shift complete**.
+
+- **Settings → Saves → Save a copy** downloads your shift and the photograph on your locker. Back up before moving or renaming the HTML, changing browsers, clearing site data or starting another shift. File storage rules differ by browser. The game warns you if progress will last only for this session.
+- **Load file** accepts the browser backup or the original Windows `%LOCALAPPDATA%\Earthshift\relay09.dat`. Check the bay before confirming. Display and audio preferences stay on the current device.
+- **P** puts away your tools for a photograph. Write a line on its border, save a PNG or pin one print on locker **B / 16** near the dock window. The print stays there for the next shift.
+
+![An in-game photograph of Earth over the dock window, signed “Save me a seat by the window. — Lin”](screenshots/web/window-seat.png)
+
+### Laptop settings
+
+Start on **Adaptive**. It aims for 30 FPS, changing the 3D resolution and lighting as needed. Visor text and menus stay at display resolution. **F3** shows the actual preset, scene height and frame rate. For a quiet fan, try **Frame limit → 30 FPS**. For a slower GPU try **Eco** and a 480p or 360p render limit. **Fine** preserves the full material and lighting effects as it adjusts resolution.
+
+Turn **VHS / CRT** and **Head bob** down to reduce visual motion. Select **Guided** under **Suit** for a continuous direction marker, or turn guidance off to work by the equipment alone. Captions, voices, music and overall volume have separate controls.
+
+<details>
+<summary>After the fourth bay opens · Browser edition spoilers</summary>
+
+Raise the scanner and transmit a reading from each growing bed or constellation display. Watch for the little status light or TX mark. Lin has a different reply for each module.
+
+| Glasshouse | Observatory |
+|---|---|
+| ![Scanning a strawberry cultivar under grow lights](screenshots/web/tristar.jpg) | ![Checking Orion on an observatory display](screenshots/web/orion.jpg) |
+
+Once the station is online, head back through the dock. Cycle the transfer lock on the far wall. Follow the cable out to the approach panel. Use the driver on the cover, the wrench on the ground lug and your hand on TX. Look up.
+
+After touchdown, board the orange rover, **Pip**. Use WASD or the left stick to drive. Tap E or RT to brake, then again at a stop to step out. C centers the view. Q or X changes the bearing. Pick a numbered site on the map to set a course. A blue line records your recent drive. **Return to base with Pip** brings both of you back to the lock.
+
+| Pip on the survey range | Bright Rim |
+|---|---|
+| ![The view from the driver’s seat](screenshots/web/cockpit.jpg) | ![Two-axis tape receiver on Bright Rim](screenshots/web/bright-rim.jpg) |
+
+Walk to each receiver and operate its scope. Use WASD, the stick or a drag to move the amber cross into the white ring. Hold Z or LT for fine adjustments. The three stations use different axes. The tapes stay in your radio log. When you have all three, pay the new arrival a visit.
+
+</details>
+
 ## Play on Windows
 
 [Download Earthshift-Windows.zip](Earthshift-Windows.zip?raw=true), extract it and run [Earthshift-Remake-Windows.exe](Earthshift-Remake-Windows.exe?raw=true). The unsigned executable runs offline on 64-bit Windows 10 or 11 with an OpenGL 2.1 compatibility driver. All art and audio are embedded.
@@ -14,7 +90,7 @@ Use the physical **STAT**, **NET** and **LOG** keys below a wall screen for live
 
 **Continue** returns you to the aisle in the last saved bay. Windows checks for changes every two seconds and on exit. It stores completed work, case order, pressure, carrier selection and settings in `%LOCALAPPDATA%\Earthshift\relay09.dat`. A partially completed cleaning or tool stroke may need repeating. **Save and end shift** returns to the title. Choose **New shift** and confirm to replace your checkpoint.
 
-## Controls
+## Windows controls
 
 | Action | Mouse and keyboard | Xbox or GameSir G7 Pro on Windows |
 |---|---|---|
@@ -40,7 +116,7 @@ Use the physical **STAT**, **NET** and **LOG** keys below a wall screen for live
 
 For the standard G7 Pro, connect by USB or its 2.4 GHz receiver on Windows. The game reads standard Xbox controls through XInput, including analog triggers and two vibration channels. The controller can be connected after launch. Disconnecting the active controller pauses play. For extra buttons, assign standard Xbox actions in GameSir Nexus. The game has no separate gyro, paddle or trigger-motor bindings.
 
-## Display and comfort
+## Windows display and comfort
 
 New profiles start on **Fine** with **Auto** rendering. Existing profiles retain saved settings. Fine targets 30 FPS on integrated graphics. It starts with a 720p scene when the display allows, then adapts between 480p and 1080p. A 1920 × 1080 fullscreen display keeps its full output size. Internal resolution can change while lighting, surface detail, bloom and VHS effects stay enabled.
 
@@ -69,6 +145,29 @@ Adjust **Look speed**, vertical field of view (54–88 degrees), head bob, volum
 
 ## Build and test
 
+### Browser build
+
+Run these commands from `games/earthshift`. The build uses Python 3 and the same Zig package as Windows. Only the tests and benchmarks need Node.js and Playwright.
+
+```sh
+python3 -m pip install ziglang==0.14.1
+python3 web/build.py
+```
+
+The result is `Earthshift.html`. Use `python3 web/build.py --bundle-only` for JS, HTML, CSS and audio edits after an initial build. Rebuild fully after C++ or shader changes.
+
+```sh
+cd web
+npm ci
+npx playwright install chromium
+npm test
+npm run bench -- --headed
+```
+
+The tests use a separate `build/test.html` harness for complete shifts and the shipped file for browser input, menus, sound, storage and downloads. The benchmark opens isolated profiles. See [the browser playtest report](WEB_PLAYTEST.md) for measurements, capture commands and hardware limits.
+
+### Windows build and Linux host
+
 Run these commands from `games/earthshift` on Linux. The Windows build requires Python 3 and the `ziglang==0.14.1` Python package. The offscreen host requires g++, Pillow, the SDL2 runtime and an OpenGL driver such as Mesa.
 
 ```sh
@@ -84,6 +183,10 @@ See [the playtest report](PLAYTEST.md) in the repository for measurements, captu
 
 ## Source guide
 
+- `web/browser.cpp` hosts the shared station simulation as WebAssembly. `web/engine.js` maps the renderer to WebGL 2. `web/quality.js` controls graphics and frame pacing. `web/mixer.cpp`, `web/worklet.js` and `web/audio.js` mix tools, machinery and radio.
+- `web/main.js` runs the browser loop. `input.js`, `menu.js`, `mission.js`, `visor.js`, `map.js`, `photograph.js` and `profiles.js` handle controls, station records, the camera and persistence.
+- `web/survey.h` and `botany.h` build the two commissions. `expedition.h`, `terrain.h`, `surface.h`, `drive.h`, `receivers.h` and `arrival.h` handle the surface, vehicle, instruments and handover.
+
 - `game.h` handles first-person input, reach, physical controls, collision and system interlocks. `checkpoint.h` defines saved progress.
 - `station.h`, `outfit.h` and `maintenance.h` build the rooms, fixtures and machinery. `engine.h`, `targets.h` and `light.h` handle geometry, offscreen rendering, lighting and the analog image.
 - `gloves.h`, `handtools.h`, `arc.h` and `equipment.h` pose the arms, grip tools and render the case and instruments.
@@ -91,3 +194,5 @@ See [the playtest report](PLAYTEST.md) in the repository for measurements, captu
 - `audio.h` mixes the station and the suit. `pad.h` handles XInput. `windows.cpp` hosts the Windows game and writes the profile. `test.cpp` hosts the Linux tests, benchmark and recorder. All are under `src/`.
 
 The menu artwork, hardware texture atlas, lunar exterior and machinery ambience were generated for this project. The lettering uses rasterized Inter, DM Mono and Barlow Condensed under the SIL Open Font License. Notices are in `assets/`. The included type atlas is ready to use. See `glyphs.py` for the font paths used to regenerate it.
+
+The browser edition adds original recordings of Lin and the landing score, generated with OpenAI Sound. Photographs use Caveat for handwritten notes. Its SIL Open Font License is in `web/assets/`. The offline HTML includes all four font notices.

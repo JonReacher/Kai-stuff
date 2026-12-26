@@ -113,8 +113,14 @@ void miniature(Surface s, Item item) {
 void drawCase() {
     float lift = smooth(kit.lift);
     V u = (up + forward * .092f).unit();
+#ifdef __wasm__
+    // Leave room for the two-line equipment caption under the case.
+    float depth = hi(.71f, .875f / aspect);
+    Surface s(eye + forward * depth + up * (.024f - .84f * (1 - lift)), right, u);
+#else
     float depth = hi(.636f, .85f / aspect);
     Surface s(eye + forward * depth - up * (.785f * (1 - lift)), right, u);
+#endif
     s.slab(0, 0, -.035, .944, .589, .085, iron);
     s.slab(0, 0, .005, .919, .565, .018, ink);
     s.face(0, 0, .015, .90, .55, navy * .62, 12);
@@ -219,6 +225,16 @@ void scanner(V pos) {
     readings(here(), a1, a2);
     snprintf(tag, 40, "BAY %02d  /  %s", here() + 1,
              here() == 3 ? (g.choice == 1 ? "BIO" : "RF") : labels[here()]);
+#ifdef __wasm__
+    if (eva::outside) {
+        strcpy(tag, "EVA   /   PAD 07");
+        strcpy(a1, done(BEACON) ? "GUIDANCE ONLINE" : done(GROUND) ? "BEACONS READY" : "GUIDANCE DARK");
+        strcpy(a2, !done(FUSE) ? "PH2 / SHIELD" : !done(GROUND) ? "19 MM / EARTH" :
+                   !done(BEACON) ? "TX / STANDBY" : eva::flight < 34 ? "07 / APPROACH" : "07 / LANDED");
+    }
+    else if (here()==3 && done(START))
+        survey::readings(tag,a1,a2);
+#endif
     s.print(-.018, .058, .037, tag, .015, phosphor, 2);
     s.face(-.018, .049, .037, .19, .001, phosphor);
     s.print(-.018, .026, .037, a1, .0165, phosphor);
@@ -227,13 +243,23 @@ void scanner(V pos) {
         "REGOLITH",    "REGOLITH", "REGOLITH",    "6 A",      "10 A",       "14 A",        "INTAKE A",
         "INTAKE B",    "INTAKE C", "O2 MANIFOLD", "ISOLATOR", "GLASSHOUSE", "OBSERVATORY", "LINE POWER",
         "PH2 / COVER", "FILTER B", "19 MM UNION", "LAN PLUG", "RF CARRIER", "FEED",        "TERMINAL",
-        "TERMINAL",    "TERMINAL", "HATCH",       "HATCH",    "HATCH"};
+        "TERMINAL",    "TERMINAL", "HATCH",       "HATCH",    "HATCH",
+#ifdef __wasm__
+        "TRANSFER LOCK", "TRANSFER LOCK", "PH2 / SHIELD", "GROUND LUG", "BEACON TX",
+#endif
+    };
     const char *detail = g.aim >= 0                         ? targets[g.aim]
                          : here() < 3 && !arc.fixed[here()] ? "CRC ERROR"
                          : done(START)                      ? "CREW INBOUND"
                                                             : "LOCAL BUS OK";
     if (here() < 3 && !arc.fixed[here()] && g.aim < 0 && g.noticeT <= 0)
         detail = "ARC-9  /  FAULT";
+#ifdef __wasm__
+    if (done(BEACON) && eva::flight >= 34 && g.aim < 0)
+        detail = "CREW ON SITE";
+    if (!eva::outside && here()==3 && done(START))
+        detail = "SURVEY / ECHO 4";
+#endif
     if (g.noticeT > 0 && g.notice)
         detail = g.notice;
     s.print(-.018, -.025, .038, detail, .016, porcelain);

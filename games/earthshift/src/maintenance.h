@@ -6,8 +6,11 @@ void serviceHardware(int r) {
         Rack fit(jobs[FITTING].p, -Z);
         fit.slab(0, 0, -.56, .91, 2.57, .70, iron);
         fit.panel(0, .01, -.28, .78, 1.78, enamel);
-        fit.face(0, .62, -.205, .68, .215, ink);
-        fit.sign(0, .58, -.202, "P2 / RETURN", .09, porcelain, 2, 4);
+        // A stand-off bracket keeps the pipe from hiding the label.
+        for (int side : signs)
+            fit.slab(.26f * side, .62, -.117, .05, .089, .185, steel);
+        fit.slab(0, .62, -.012, .68, .215, .031, ink);
+        fit.sign(0, .58, .005, "P2 / RETURN", .09, porcelain, 2, 4);
         rod(fit.pt(0, -1.36, -.143), fit.pt(0, 1.68, -.143), .072, nickel);
         for (int i : signs) {
             fit.dial(0, i * .38, -.19, .135, .07, ink);

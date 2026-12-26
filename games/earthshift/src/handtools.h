@@ -2,6 +2,10 @@
 void handTool(float dip, V drag) {
     bool driver = kit.shown == DRIVER;
     int t = driver ? COVER : FITTING;
+#ifdef __wasm__
+    if (eva::outside)
+        t = driver ? FUSE : GROUND;
+#endif
     float k = g.service == t ? smooth(g.contact) : 0;
     V rest = eye + forward * .624 + right * .137 - up * (.089 + dip) + drag;
     V normal = surfaceNormal(t);

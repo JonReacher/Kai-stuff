@@ -5,6 +5,10 @@ struct MixState {
     unsigned events;
     float gain, fan, work, press, pan, charge, echoPan, brownout, brush, bus, pump, radio, buzz, leak,
         machinePan, rfPan, busPan;
+#ifdef __wasm__
+    // The mixer lives in a separate worklet, with no access to world state.
+    float exterior, pressureCycle, effort, drive, travel;
+#endif
 };
 unsigned pending = 0;
 void play(Sound s) {
@@ -47,6 +51,9 @@ struct Mixer {
     float times[NSOUNDS], gain, vent, whir, pressure, charge, phase, hiss, noise, rumble, pan;
     unsigned rng, cursor;
     float echo[8400];
+#ifdef __wasm__
+    float vacuum, breath, effort, lock, collar, motor, tire, strain, rumbleLow;
+#endif
     void init() {
         rng = 1234;
         for (float &t : times)
@@ -85,6 +92,33 @@ struct Mixer {
                 .27f * bed + .011f * tone(53, t) +
                 vent * (.034f * tone(84, t) + .025f * tone(168, t) + .14f * hiss) * (.9f + .1f * tone(3, t));
             dry *= 1 - .44f * s.brownout;
+#ifdef __wasm__
+            // At the transfer lock the cabin falls away. Outside, all that
+            // reaches the mic is suit air and vibration through the boots.
+            vacuum += (s.exterior - vacuum) * .00055f;
+            lock += (s.pressureCycle - lock) * .0012f;
+            if (vacuum > .0001f || lock > .0001f) {
+                collar += (f - collar) * .19f;
+                rumbleLow += (f - rumbleLow) * .015f;
+                effort += (s.effort - effort) * .000013f;
+                breath += (.198f + .114f * effort) / RATE;
+                breath -= floorf(breath);
+                float intake = sq(clamp(1.f - sq((breath - .204f) * 5.08f)));
+                float exhale = sq(clamp(1.f - sq((breath - .681f) * 3.55f)));
+                float suit = (.012f + .071f * intake) * (collar - rumble) +
+                             (.037f + .107f * exhale) * rumble + .004f * tone(123.4f, t);
+                dry = dry * (1 - vacuum) + suit * vacuum * (.8f + .3f * effort) +
+                      lock * (.092f * air + .32f * hiss + .134f * rumble);
+                // Transmission whine through the seat rises with electric
+                // wheel speed. Road impulses come from suspension travel.
+                motor += (s.drive - motor) * .00038f;
+                strain += (s.travel - strain) * .0019f;
+                tire += (82.f + 248.f * motor) / RATE;
+                tire -= floorf(tire);
+                dry += motor * (.012f * tone(1.f,tire) + .007f * tone(4.f,tire) + .122f * rumble) +
+                       (.132f * hiss + .59f * rumbleLow) * strain;
+            }
+#endif
             float e = 0, far = 0;
             for (int i = 0; i < NSOUNDS; i++) {
                 float u = times[i];
@@ -113,9 +147,16 @@ struct Mixer {
                 if (i == LATCH)
                     e += (.25f * hiss + .097f * tone(230, u)) * expf(-39 * fabsf(u - .037f)) +
                          .096f * air * expf(-52 * fabsf(u - .146f));
-                if (i == STEP)
+                if (i == STEP) {
+#ifdef __wasm__
+                    if (vacuum > .5f) {
+                        e += (.184f * tone(76 - 66*u,u) + .749f*rumble + .159f*hiss) * expf(-15*u)
+                           + .231f * hiss * expf(-51 * fabsf(u - .092f));
+                    } else
+#endif
                     e += (.156f * tone(94 - 75 * u, u) + .489f * hiss + .085f * air) * expf(-21 * u) +
                          .104f * air * expf(-80 * fabsf(u - .077f));
+                }
                 if (i == TICK)
                     e += .067f * tone(1216, u) * expf(-95 * u);
                 if (i == SLIP)
@@ -160,6 +201,9 @@ struct Mixer {
             int p = cursor % 8400;
             float left = echo[(p + 6881) % 8400], rightTap = echo[(p + 6042) % 8400];
             echo[p] = .25f * (e + tool + far) + .23f * (left + rightTap);
+#ifdef __wasm__
+            echo[p] *= 1 - .966f * vacuum;
+#endif
             float l = dry + e + far * (1 - s.echoPan * .89f) + (1 - pan * .49f) * tool + left,
                   r = dry * .96f + e + far * (1 + s.echoPan * .89f) + (1 + pan * .49f) * tool + rightTap;
             float hum = s.bus * (.056f * tone(100, t) + .015f * tone(300, t));

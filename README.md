@@ -7,7 +7,7 @@ Pick a game to open its folder and guide. The last column takes you straight to 
 | [10-33](games/10-33/) | Secure two armed suspects and protect bystanders at a gas station | Desktop browser | [Run locally](games/10-33/README.md#run-locally) |
 | [Bayline](games/bayline/) | Design a railway and keep rush hour moving | Browser, Windows | [Offline HTML](games/bayline/Bayline.html?raw=true) · [Windows build](games/bayline/README.md#build) |
 | [BREACH](games/breach/) | Lead a four-officer team through 20 cases | GBA | [Breach.gba](games/breach/Breach.gba?raw=true) |
-| [Earthshift](games/earthshift/) | Restore a lunar station and choose a new module | Windows x64 | [Windows ZIP](games/earthshift/Earthshift-Windows.zip?raw=true) · [Controls](games/earthshift/README.md#play-on-windows) |
+| [Earthshift](games/earthshift/) | Restore Lunar Relay 09, choose a module and bring the next crew home | Browser, Windows x64 | [Offline HTML](games/earthshift/Earthshift.html?raw=true) · [Browser guide](games/earthshift/README.md#play-in-a-browser) · [Windows ZIP](games/earthshift/Earthshift-Windows.zip?raw=true) |
 | [Ghostlink](games/ghostlink/) | Solve circuit puzzles to rescue lost saves | GBA | [Ghostlink.gba](games/ghostlink/release/Ghostlink.gba?raw=true) |
 | [Holdout](games/holdout/) | Defend a house through five waves or try the sandbox | Desktop browser | [Build and run](games/holdout/README.md#build-and-test) |
 | [Into The Abyss](games/into-the-abyss/) | Pilot a submarine and found three colonies for 60 people | Nintendo DS | [IntoTheAbyss-1.1.nds](games/into-the-abyss/IntoTheAbyss-1.1.nds?raw=true) |
@@ -18,7 +18,7 @@ Pick a game to open its folder and guide. The last column takes you straight to 
 | [Test Range](games/testrange/) | Try the weapons and extract the briefcase in Old Town | Roblox | [Studio setup](core/docs/setup.md) · [Controls](core/docs/controls.md) |
 | [Treadstone](games/treadstone/) | Escape the brig and return to the island by boat | Roblox | [Studio setup](core/docs/setup.md) · [Mission guide](games/treadstone/README.md#the-run) |
 
-Open Game Boy Advance (`.gba`) files in [mGBA](https://mgba.io/). For Bayline or Pulsebound in a browser, save the HTML file and open it locally. If GitHub shows a file preview, choose **Download raw file**.
+Open Game Boy Advance (`.gba`) files in [mGBA](https://mgba.io/). For games marked **Offline HTML**, save the HTML file and open it locally. If GitHub shows a file preview, choose **Download raw file**.
 
 ## Working on a game
 

@@ -88,6 +88,9 @@ using F = float;
                                                             M(void, ReadPixels, I, I, I, I, U, U, void *)    \
                                                                 M(U, GetError) M(const B *, GetString, U)
 #define MESH_REFS(M) M(void, DrawElements, U, I, U, const void *)
+#ifdef __wasm__
+#include "../web/imports.h"
+#else
 #define DECLARE(ret, name, ...) ret(API *gl##name)(__VA_ARGS__);
 GL_REFS(DECLARE)
 MESH_REFS(DECLARE)
@@ -99,6 +102,7 @@ void glInit() {
     GL_REFS(LOAD)
     MESH_REFS(LOAD)
 }
+#endif
 const U TEX = 3553, RGB = 6407, RGBA = 6408, DEPTH = 2929, BLEND = 3042, BUFFER = 34962;
 void bind(int slot, U tex) {
     glActiveTexture(33984 + slot);
@@ -112,19 +116,44 @@ U texture(int w, int h, U fmt, const void *data, bool tile = false, bool mips = 
     glTexParameteri(TEX, 10240, 9729);
     glTexParameteri(TEX, 10242, tile ? 10497 : 33071);
     glTexParameteri(TEX, 10243, tile ? 10497 : 33071);
+#ifdef __wasm__
+    // Browser image decoding goes directly to the texture. Avoid extra RGBA
+    // copies of the JPEGs in linear memory, especially on integrated GPUs.
+    if (fmt == RGB)
+        glPhoto(int(uintptr_t(data)) - 1);
+    else {
+        bool red = fmt == 6409; // legacy LUMINANCE -> R8
+        glTexImage2D(TEX, 0, red ? 0x8229 : fmt, w, h, 0, red ? 0x1903 : fmt, 5121, data);
+    }
+    if (mips)
+        glGenerateMipmap(TEX);
+#else
     if (mips)
         glTexParameteri(TEX, 33169, 1); // GL_GENERATE_MIPMAP on compatibility contexts
     glTexImage2D(TEX, 0, fmt, w, h, 0, fmt, 5121, data);
+#endif
     return t;
 }
 U shader(U type, const char *s, bool opaque = false) {
     U a = glCreateShader(type);
+#ifdef __wasm__
+    // Share shader bodies with the desktop renderer.
+    const char *lines[] = {
+        "#version 300 es\nprecision highp float;\nprecision highp int;\n#define texture2D texture\n",
+        type == 35633 ? "#define attribute in\n#define varying out\n"
+                      : "#define varying in\nout vec4 outColor;\n#define gl_FragColor outColor\n",
+        opaque ? "#define OPAQUE\n" : "", strchr(s, '\n') + 1};
+    glShaderSource(a, 4, lines, 0);
+#else
     if (opaque) {
         const char *lines[] = {"#version 120\n#define OPAQUE\n", strchr(s, '\n') + 1};
         glShaderSource(a, 2, lines, 0);
     } else
         glShaderSource(a, 1, &s, 0);
+#endif
     glCompileShader(a);
+    // WebGL batches shader validation in the host after program linking.
+#ifndef __wasm__
     int ok;
     glGetShaderiv(a, 35713, &ok);
     if (!ok) {
@@ -132,6 +161,7 @@ U shader(U type, const char *s, bool opaque = false) {
         glGetShaderInfoLog(a, 4095, 0, log);
         fail(log);
     }
+#endif
     return a;
 }
 U program(const char *v, const char *f, bool opaque = false) {
@@ -142,6 +172,7 @@ U program(const char *v, const char *f, bool opaque = false) {
     for (U i = 0; i < 4; i++)
         glBindAttribLocation(a, i, names[i]);
     glLinkProgram(a);
+#ifndef __wasm__
     I ok;
     glGetProgramiv(a, 35714, &ok);
     if (!ok) {
@@ -149,6 +180,7 @@ U program(const char *v, const char *f, bool opaque = false) {
         glGetProgramInfoLog(a, 4095, 0, log);
         fail(log);
     }
+#endif
     return a;
 }
 U prog;
@@ -167,19 +199,42 @@ void uni(const char *s, float a) {
 struct Vertex {
     V p, n, c, uv;
 };
+#ifdef __wasm__
+#include "../web/mesh.h"
+#endif
 struct Batch {
     U buf;
     int count, solid;
     U elements;
     int depthCount;
+#ifdef __wasm__
+    U vao, indexType;
+    visibility::Mesh *mesh;
+#endif
 };
 Vertex *verts;
 int count;
 const int MAXV = 600000;
+void vertexLayout() {
+    for (int j = 0; j < 4; j++) {
+        glEnableVertexAttribArray(j);
+        glVertexAttribPointer(j, 3, 5126, 0, sizeof(Vertex), (void *)(j * sizeof(V)));
+    }
+}
 void upload(Batch &b, bool stream = false, bool partition = false) {
+#ifdef __wasm__
+    bool fresh = !b.vao;
+    if (fresh)
+        glGenVertexArrays(1, &b.vao);
+    glBindVertexArray(b.vao);
+#endif
     if (!b.buf)
         glGenBuffers(1, &b.buf);
     glBindBuffer(BUFFER, b.buf);
+#ifdef __wasm__
+    if (fresh)
+        vertexLayout();
+#endif
     b.count = count;
     b.solid = count;
     // Partition world batches by coverage. Printed letters and dust have alpha
@@ -199,6 +254,17 @@ void upload(Batch &b, bool stream = false, bool partition = false) {
             }
         }
     int size = count;
+#ifdef __wasm__
+    b.indexType = stream ? 0 : 5125;
+    if (stream && partition && count <= visibility::maxShortVertices) {
+        size = visibility::indexStream(verts, b.count, b.solid);
+        if (!b.elements)
+            glGenBuffers(1, &b.elements);
+        glBindBuffer(34963, b.elements);
+        glBufferData(34963, b.count * sizeof(unsigned short), visibility::stream, 35040);
+        b.indexType = 5123;
+    }
+#endif
     // Immutable batches reuse the shared corners of each panel, flange
     // and tube. Only broad faces earn a place in the early depth pass.
     // Fine details remain in the color pass with LEQUAL depth testing.
@@ -206,6 +272,12 @@ void upload(Batch &b, bool stream = false, bool partition = false) {
         U *indices = (U *)malloc(2 * count * sizeof(U));
         if (!indices)
             fail("Could not allocate mesh indices");
+#ifdef __wasm__
+        visibility::VertexCache cache;
+        for (int i = 0; i < count; i++)
+            indices[i] = cache.insert(verts, i);
+        size = cache.unique;
+#else
         size = 0;
         for (int i = 0; i < count; i++) {
             int j = size;
@@ -218,6 +290,7 @@ void upload(Batch &b, bool stream = false, bool partition = false) {
                 verts[size++] = verts[i];
             }
         }
+#endif
         b.depthCount = 0;
         for (int j = 0; j < b.solid; j += 3) {
             V p = verts[indices[j]].p;
@@ -230,7 +303,16 @@ void upload(Batch &b, bool stream = false, bool partition = false) {
         if (!b.elements)
             glGenBuffers(1, &b.elements);
         glBindBuffer(34963, b.elements);
-        glBufferData(34963, (count + b.depthCount) * sizeof(U), indices, 35044);
+#ifdef __wasm__
+        // Room batches opt in. Other immutable batches retain their full
+        // 32-bit index range and have no station visibility assumptions.
+        if (partition && size <= visibility::maxShortVertices) {
+            b.indexType = 5123;
+            b.mesh = visibility::Mesh::build(verts, indices, b.solid, count, b.depthCount);
+            glBufferData(34963, (count + b.depthCount) * sizeof(unsigned short), b.mesh->source, 35048);
+        } else
+#endif
+            glBufferData(34963, (count + b.depthCount) * sizeof(U), indices, 35044);
         free(indices);
     }
     glBufferData(BUFFER, size * sizeof(Vertex), verts, stream ? 35040 : 35044);
@@ -239,22 +321,37 @@ void upload(Batch &b, bool stream = false, bool partition = false) {
 void draw(Batch b, bool solidsOnly = false, int first = 0, bool depthPass = false) {
     if (first >= b.count)
         return;
+#ifdef __wasm__
+    U type = b.indexType;
+    glBindVertexArray(b.vao);
+#else
+    U type = b.elements ? 5125 : 0;
     glBindBuffer(BUFFER, b.buf);
-    for (int j = 0; j < 4; j++) {
-        glEnableVertexAttribArray(j);
-        glVertexAttribPointer(j, 3, 5126, 0, sizeof(Vertex), (void *)(j * sizeof(V)));
-    }
-    int length = (solidsOnly ? b.solid : b.count) - first;
-    if (b.elements) {
+    vertexLayout();
+    if (b.elements)
         glBindBuffer(34963, b.elements);
-        if (depthPass) {
-            first = b.count;
-            length = b.depthCount;
-        }
-        glDrawElements(4, length, 5125, (void *)(uintptr_t(first) * sizeof(U)));
+#endif
+    int length = (solidsOnly ? b.solid : b.count) - first;
+    if (depthPass && type) {
+        first = b.count;
+        length = b.depthCount;
+    }
+    if (length <= 0)
+        return;
+    if (type) {
+        uintptr_t stride = type == 5123 ? sizeof(unsigned short) : sizeof(U);
+        glDrawElements(4, length, type, (void *)(first * stride));
     } else
         glDrawArrays(4, first, length);
 }
+#ifdef __wasm__
+void filterRoom(Batch &b) {
+    if (!b.mesh || !b.mesh->update(b.solid, b.count, b.depthCount) || !b.count)
+        return;
+    glBindVertexArray(b.vao);
+    glBufferData(34963, (b.count + b.depthCount) * sizeof(unsigned short), b.mesh->dest, 35048);
+}
+#endif
 Batch scratch;
 void flush() {
     if (count) {
@@ -459,7 +556,9 @@ void loadAssets() {
     noiseT = texture(512, 512, RGBA, steel, true, true);
     glPixelStorei(3317, 1);
     skyT = texture(1536, 1024, RGB, pixels(0, 1536, 1024), false, true);
+#ifndef __wasm__
     backdropT = texture(1672, 941, RGB, pixels(1, 1672, 941), false, true);
+#endif
     materialT = texture(1254, 1254, RGB, pixels(2, 1254, 1254), false, true);
     glPixelStorei(3317, 4);
 }

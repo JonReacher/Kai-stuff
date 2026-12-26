@@ -48,6 +48,8 @@ struct Rack {
         slab(x, y, d + .08, w + .115, h + .112, .1, ink);
         slab(x, y, d + .134, w + .05, h + .05, .045, black);
         face(x, y, d + .159, w, h, color * .082, 10);
+        if (!text)
+            return;
         sign(x, y + .135 * h, d + .17, text, lo(w * .101f, h * .23f), color, 1, 4);
         for (int k = 0; k < 25; k++) {
             float z = (k - 12) * w / 29.f, v = .042f + .09f * rnd();
@@ -239,7 +241,11 @@ void shell(int r) {
         rear.panel(0, 1.66, .118, 3.13, 2.78, enamel);
         rear.slab(0, 1.51, .205, 3.12, .264, .04, cobalt);
         rear.sign(0, 1.92, .2, "L R S   /   0 9", .404, iron, 0);
+#ifdef __wasm__
+        rear.sign(0, 1.562, .231, "TRANSFER  LOCK", .078, white, 1);
+#else
         rear.sign(0, 1.16, .2, "TRANSFER LOCK    /    SEALED", .154, ink, 1);
+#endif
         for (int s : signs)
             rear.vents(2.36 * s, 1.8, .21, 1.25, 2.4);
     }
@@ -372,10 +378,14 @@ void expansion(bool radio) {
                 r.panel(0, 1.583, .47, 1.686, 1.65, steel);
                 if (s == -1 && i == 0)
                     continue;
+#ifdef __wasm__
+                r.monitor(0, 1.783, .55, 1.298, .726, ice, nullptr);
+#else
                 r.monitor(0, 1.783, .55, 1.298, .726, i == 1 ? mint : ice,
                           i == 0   ? "RECEIVER"
                           : i == 1 ? "LUNAR TIME"
                                    : "TRACKING");
+#endif
                 r.keys(-.34, 1.132, .551, 7);
                 for (int j = 0; j < 3; j++)
                     r.dial(.231 + j * .168, 1.112, .551, .068, .076, ink);
@@ -415,6 +425,12 @@ void foliage() {
 }
 #include "maintenance.h"
 #include "outfit.h"
+#ifdef __wasm__
+namespace survey {
+void build();
+void render();
+}
+#endif
 void buildStation() {
     for (int i = 0; i < 4; i++) {
         shell(i);
@@ -426,7 +442,10 @@ void buildStation() {
             ops();
         serviceHardware(i);
         habitation(i);
-        upload(shells[i]);
+#ifdef __wasm__
+        lighting::capture();
+#endif
+        upload(shells[i], false, true);
         if (i < 3)
             for (int d = 0; d < 2; d++) {
                 doorPanel(i, 2 * d - 1);
@@ -435,10 +454,15 @@ void buildStation() {
     }
     for (int i = 0; i < 2; i++) {
         expansion(i);
-        upload(extension[i]);
+        upload(extension[i], false, true);
     }
+#ifdef __wasm__
+    survey::build();
+    lighting::finish();
+#else
     foliage();
-    upload(greenery);
+    upload(greenery, false, true);
+#endif
 }
 void animated(int r) {
     if (r == 0) {
@@ -509,6 +533,9 @@ void animated(int r) {
         }
     } else if (g.choice) {
         draw(extension[g.choice - 1]);
+#ifdef __wasm__
+        survey::render();
+#else
         if (g.choice == 1)
             draw(greenery);
         for (int s : signs)
@@ -526,6 +553,7 @@ void animated(int r) {
                     }
                 }
             }
+#endif
     }
 }
 #include "gloves.h"
@@ -555,6 +583,11 @@ void drawHatch(int i, bool depthOnly) {
     }
     uniform("eye", eye);
 }
+#ifdef __wasm__
+extern bool webPhoto;
+void webDetails(int room);
+void webPrint(int room);
+#endif
 void renderWorld() {
     beginWorld();
     liveGeometry = true;
@@ -566,6 +599,9 @@ void renderWorld() {
             break;
         }
     bool visible[4] = {};
+#ifdef __wasm__
+    visibility::view.prepare(eye, forward, right, up, focal / aspect, focal);
+#endif
     use(depthP);
     viewUniforms();
     glColorMask(0, 0, 0, 0);
@@ -579,6 +615,12 @@ void renderWorld() {
             if (i != room && !bayInView(i))
                 continue;
             visible[i] = true;
+#ifdef __wasm__
+            filterRoom(shells[i]);
+            if (i == 3 && g.choice) {
+                filterRoom(extension[g.choice - 1]);
+            }
+#endif
             draw(shells[i], true, 0, true);
             if (i == 3 && g.choice)
                 draw(extension[g.choice - 1], true, 0, true);
@@ -614,13 +656,29 @@ void renderWorld() {
                 }
         }
     }
+#ifdef __wasm__
+    webDetails(room);
+#endif
     flushWorld(false);
+#ifdef __wasm__
+    webPrint(room);
+#endif
     glDepthFunc(513);
-    uni("closeUp", 1);
-    suit::begin();
-    carryTool();
-    if (mode == PLAY)
-        suit::drawBody();
-    flushWorld(true);
+#ifdef __wasm__
+    // Hands and carried equipment are only clipped to the camera, not the hatches.
+    visibility::view.insideStation = false;
+    if (!webPhoto)
+#endif
+    {
+        uni("closeUp", 1);
+        suit::begin();
+        carryTool();
+        if (mode == PLAY)
+            suit::drawBody();
+        flushWorld(true);
+    }
+#ifdef __wasm__
+    visibility::view.active = false;
+#endif
     liveGeometry = false;
 }

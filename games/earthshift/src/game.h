@@ -71,6 +71,13 @@ enum Task {
     GATE0,
     GATE1,
     GATE2,
+#ifdef __wasm__
+    EGRESS,
+    INGRESS,
+    FUSE,
+    GROUND,
+    BEACON,
+#endif
     NTASK
 };
 struct Job {
@@ -89,7 +96,13 @@ Job jobs[NTASK] = {{{-.34, .04, 3.48}, 3.05, .46, .81},      {{.43, .04, 4.46}, 
                    {{2.21, 1.31, 19.15}, 1.24, .24, .28},    {{-1.99, 1.25, 25.98}, 1.24, .25, .92},
                    {{2.39, 1.47, 7.39}, 1.40, .54, 0},       {{2.39, 1.47, 15.39}, 1.40, .54, 0},
                    {{2.39, 1.47, 23.39}, 1.40, .54, 0},      {{1.525, 1.37, 7.39}, 1.29, .23, 0},
-                   {{1.525, 1.37, 15.39}, 1.29, .23, 0},     {{1.525, 1.37, 23.39}, 1.29, .23, 0}};
+                   {{1.525, 1.37, 15.39}, 1.29, .23, 0},     {{1.525, 1.37, 23.39}, 1.29, .23, 0}
+#ifdef __wasm__
+                   , {{0, 1.32, .396}, 1.23, .25, 0},         {{1.75, 1.35, -.543}, 1.23, .25, 0},
+                   {{2.62, 1.27, -12.802}, 1.19, .234, 1.33}, {{2, 1.27, -12.843}, 1.19, .234, 1.54},
+                   {{1.38, 1.27, -12.792}, 1.23, .23, .47}
+#endif
+};
 bool consoleKey(int i) {
     return i >= TERM0 && i <= TERM2;
 }
@@ -97,6 +110,10 @@ bool hatch(int i) {
     return i >= GATE0 && i <= GATE2;
 }
 bool serviceTool(int i) {
+#ifdef __wasm__
+    if (i == FUSE || i == GROUND)
+        return true;
+#endif
     return i == COVER || i == FITTING;
 }
 constexpr int channelCount = 6, carrier = 4;
@@ -118,6 +135,10 @@ struct Kit {
     }
 } kit;
 Item needed(int task) {
+#ifdef __wasm__
+    if (task == FUSE || task == GROUND)
+        return task == FUSE ? DRIVER : WRENCH;
+#endif
     if (task >= DUST1 && task <= DUST3)
         return VACUUM;
     if (task >= FILTER1 && task <= FILTER3)
@@ -165,10 +186,32 @@ struct State {
     float haptic, hapticFine;
     const char *notice;
 } g;
+#ifdef __wasm__
+namespace eva {
+bool outside = false;
+float cycle = 0, flight = 0, shutter = 0;
+bool operating();
+void pilot();
+bool localUse(bool tap);
+void reset();
+void beginCycle();
+void walk(V);
+void footprint(V);
+}
+namespace survey {
+int target();
+void report(int);
+void readings(char *,char *,char *);
+}
+#endif
 int bay(float z) {
     return int(clamp(floorf(z / 8), 0, 3));
 }
 int here() {
+#ifdef __wasm__
+    if (eva::outside)
+        return 0;
+#endif
     return bay(g.pos.z);
 }
 int section(int room) {
@@ -203,7 +246,22 @@ int stage() {
         i++;
     return i;
 }
+bool localTask(int i) {
+#ifdef __wasm__
+    if (eva::outside || i >= INGRESS)
+        return eva::outside && i >= INGRESS;
+#endif
+    return bay(jobs[i].p.z) == here();
+}
 bool enabled(int i) {
+#ifdef __wasm__
+    if (i == EGRESS || i == INGRESS)
+        return done(START) && !eva::cycle;
+    if (i == GROUND)
+        return eva::shutter >= 1 && !done(i);
+    if (i == BEACON)
+        return done(GROUND) && g.pct[i] == 0;
+#endif
     if (i >= SIX && i <= FOURTEEN)
         return !restored(0);
     if (i == GARDEN || i == RADIO)
@@ -252,6 +310,9 @@ void change(Mode m) {
     }
 }
 void newShift() {
+#ifdef __wasm__
+    eva::reset();
+#endif
     g = {};
     body = {};
     arc = {};
@@ -268,6 +329,10 @@ void newShift() {
     torch = false;
 }
 void movePlayer(V step) {
+#ifdef __wasm__
+    if (eva::outside)
+        return eva::walk(step);
+#endif
     // Tangential movement at cabinets and in the bulkhead throat is retained.
     V p = g.pos;
     auto side = [&](float z) {
@@ -329,6 +394,10 @@ V buttonFace(int t);
 V leverHandle();
 V spinner();
 V surfaceNormal(int t) {
+#ifdef __wasm__
+    if (t == EGRESS || t >= FUSE)
+        return Z;
+#endif
     return breaker(t) || t == GARDEN || t == RADIO || t == COVER || t == CASSETTE || t == COMMISSION ? X
            : t == VALVE || t == FITTING || t == TUNE                                                 ? -X
                                                                                                      : -Z;
@@ -341,6 +410,10 @@ float keyX(int key) {
     return (key - 1) * .306f;
 }
 V fixture(int t) {
+#ifdef __wasm__
+    if (t == BEACON)
+        return jobs[t].p - Z * (.042f * sinf(g.pct[t] * PI));
+#endif
     if (consoleKey(t))
         return jobs[t].p + X * keyX(g.keyTime[t - TERM0] > 0 ? g.key : g.nextKey) - Y * .285f +
                Z * (g.keyTime[t - TERM0] > .10f ? .017f : 0);
@@ -379,7 +452,7 @@ int findAim() {
     float score = 2;
     for (int i = 0; i < NTASK; i++) {
         auto &q = jobs[i];
-        if (!enabled(i) || bay(q.p.z) != here())
+        if (!localTask(i) || !enabled(i))
             continue;
         if (consoleKey(i)) {
             if (forward.z < .08f)
@@ -582,6 +655,12 @@ void turnValve();
 void touch(int a) {
     body.engaged = a;
     pulse(.18, .23);
+#ifdef __wasm__
+    if (a == EGRESS || a == INGRESS) {
+        eva::beginCycle();
+        return;
+    }
+#endif
     if (consoleKey(a)) {
         int r = a - TERM0;
         g.page[r] = g.key = g.nextKey;
@@ -721,6 +800,10 @@ void updateBody(bool locked) {
 // Exact rectangle intersection keeps the receiver from repairing an off-axis
 // device through the back of the panel or through a closed bulkhead.
 int acquire() {
+#ifdef __wasm__
+    if (eva::outside)
+        return -1;
+#endif
     int r = here();
     if (r >= 3 || kit.shown != ARC || kit.chosen != ARC || kit.open || g.valveHeld || forward.z < .035f)
         return -1;
@@ -758,11 +841,23 @@ void interact() {
     g.working = false;
     if (g.runningTask >= 0 && a != g.runningTask)
         cancelWork();
+#ifdef __wasm__
+    if(eva::outside && eva::localUse(tap)) {
+        g.hadUse=in.use;
+        return;
+    }
+#endif
     if (g.leverHeld)
         pullLever();
     else if (g.valveHeld)
         turnValve();
     else if (tap) {
+#ifdef __wasm__
+        int specimen = survey::target();
+        if (specimen >= 0 && kit.shown == SCANNER && kit.chosen == SCANNER && g.tool > .83f)
+            survey::report(specimen);
+        else
+#endif
         if (kit.chosen == ARC && kit.shown == ARC && (arc.target >= 0 || a < 0 || needed(a) != EMPTY))
             fire();
         else if (a >= 0) {
@@ -771,8 +866,8 @@ void interact() {
             else if (!ready(a)) {
                 play(ERROR_BEEP);
                 pulse(0, .18);
-                announce(a == COVER            ? "PH2 CAPTIVE"
-                         : a == FITTING        ? "19 MM UNION"
+                announce(needed(a) == DRIVER   ? "PH2 CAPTIVE"
+                         : needed(a) == WRENCH ? "19 MM UNION"
                          : needed(a) == VACUUM ? "LUNAR DUST"
                                                : "FILTER BLOCKED");
             } else if (g.runningTask == a)
@@ -786,9 +881,9 @@ void interact() {
         g.working = true;
         if (serviceTool(t)) {
             if (g.pct[t] == 0)
-                play(t == COVER ? THREAD : RATCHET);
+                play(needed(t) == DRIVER ? THREAD : RATCHET);
             if (int(g.pct[t] * 4) != int((g.pct[t] + dt / jobs[t].seconds) * 4))
-                play(t == COVER ? THREAD : RATCHET);
+                play(needed(t) == DRIVER ? THREAD : RATCHET);
         }
         g.pct[t] += dt / jobs[t].seconds;
         if (done(t)) {
@@ -844,6 +939,12 @@ void update() {
         torch = !torch;
         play(TICK);
     }
+#ifdef __wasm__
+    if (eva::outside && eva::operating()) {
+        eva::pilot();
+        return;
+    }
+#endif
     bool wasOpen = kit.open;
     arc.cool = hi(0, arc.cool - dt);
     arc.flash = hi(0, arc.flash - dt);
@@ -886,6 +987,10 @@ void update() {
     if (target.len() > 1)
         target = target.unit();
     float pace = (in.fast || g.runningFast) ? 3.48f : 2.42f;
+#ifdef __wasm__
+    if (eva::outside)
+        pace *= 1.14f;
+#endif
     if (g.crouching)
         pace = 1.23f;
     g.vel = mix(g.vel, target * (pace * (1 - .56 * g.focus)),
@@ -894,8 +999,19 @@ void update() {
     movePlayer(g.vel * dt);
     float meters = (g.pos - prev).len(), step = g.step;
     g.step += meters;
+#ifdef __wasm__
+    // Longer bounds in one-sixth gravity. The same phase drives the
+    // gloves, stride, suit contact and the actual track left on the dust.
+    if (eva::outside)
+        g.step -= meters * .29f;
+#endif
     if (int(step / .83f) != int(g.step / .83f)) {
         play(STEP);
+#ifdef __wasm__
+        if (eva::outside)
+            eva::footprint(strafe);
+        else
+#endif
         if (fabsf(g.pos.z - 8 * roundf(g.pos.z / 8)) < .47f)
             play(METAL_STEP);
         pulse(.085, 0);
@@ -908,6 +1024,12 @@ void update() {
         clamp(-.009f * g.turnSpeed - .012f * g.vel.dot(strafe) + .009f * g.move * sinf(phase), -.065, .065);
     g.roll += (lean * weight - g.roll) * (1 - expf(-dt * 7));
     float bob = .025f * sinf(phase * 2) * g.move + .005f * sinf(g.signal * 1.71f);
+#ifdef __wasm__
+    if (eva::outside) {
+        float lift = fmodf(g.step / .83f, 1.f);
+        bob = .32f * bob + .28f * lift * (1 - lift) * g.move;
+    }
+#endif
     float sway = .027f * sinf(phase) * g.move - .006f * g.turnSpeed;
     focal = kit.lift > .01f ? 1.57f : baseFocal() * (1 + .31f * g.focus);
     camera(g.pos - Y * (.495 * g.low) + (Y * bob + strafe * sway) * weight, g.yaw,

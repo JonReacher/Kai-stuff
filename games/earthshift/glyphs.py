@@ -3,13 +3,13 @@ from PIL import Image, ImageDraw, ImageFont
 from pathlib import Path
 import struct,sys
 base=Path(sys.argv[1] if len(sys.argv)>1 else '/usr/share/fonts/truetype/artifacts')
-fonts=['inter/Inter_700Bold','dm-mono/DMMono_400Regular','barlow-condensed/BarlowCondensed_700Bold']
+fonts=['inter/Inter_700Bold','dm-mono/DMMono_400Regular','barlow-condensed/BarlowCondensed_700Bold','barlow-condensed/BarlowCondensed_400Regular']
 a=Image.new('L',(1024,1024))
 d=ImageDraw.Draw(a)
 x=y=h=0
 data=bytearray()
 for i,b in enumerate(fonts):
-    f=ImageFont.truetype(str(base/(b+'.ttf')), [44,36,76][i])
+    f=ImageFont.truetype(str(base/(b+'.ttf')), [44,36,76,54][i])
     for c in map(chr,range(32,127)):
         l,t,r,u=f.getbbox(c,anchor='ls')
         w=r-l+6

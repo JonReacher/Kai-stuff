@@ -1,5 +1,6 @@
 #pragma once
 #include "station.h"
+bool full = false;
 const V paper = rgb(0xf5f3e8), orange = rgb(0xff9f55), soft = rgb(0xb2c4c7), bg = rgb(0x060e14);
 float span() {
     return 720 * aspect;
@@ -11,14 +12,7 @@ void text(float x, float y, const char *s, float size, V color = paper, int font
           float anchor = 0, float alpha = 1) {
     letters({x, y, alpha}, X, -Y, s, color, font, size, spacing, anchor);
 }
-void mark(float x, float y, float r, V c) {
-    for (int k = -8; k <= 8; k++) {
-        float h = sqrtf(1 - sq(k / 8.65f)) * r;
-        float l = k < -1 ? 0 : .35f + .58f * sqrtf(hi(0, 1 - sq((k - 4) / 5.5f)));
-        rect(x - h, y + k * r / 8, 2 * h - h * l, r * (k < 0 ? .13f : .078f), c);
-    }
-}
-const char *presets[] = {"Eco   /   480p", "Balanced   /   720p", "Fine   /   1080p"};
+const char *presets[] = {"ECO", "BALANCED", "FINE"};
 void setting(int n, int sign) {
     if (n == 1)
         quality = (quality + sign + 3) % 3;
@@ -35,9 +29,17 @@ void setting(int n, int sign) {
     play(TICK);
 }
 float menuX() {
-    return span() * .075f;
+    return span() * .103f;
 }
+float menuTop() {
+    return mode == TITLE ? 294 : 252;
+}
+float menuWidth() {
+    return lo(420, span() * .805f);
+}
+const float rowHeight = 43;
 void controls() {
+    aspect = float(W) / H;
     if (in.full)
         toggleFull();
     if (in.preset)
@@ -62,9 +64,9 @@ void controls() {
         sel = (sel + 1) % n;
     bool over = false;
     if (in.move || in.click) {
-        float x = in.mx * 720 / H - menuX(), y = in.my * 720 / H - 272;
-        if (x >= 0 && x <= 365 && y >= 0 && y < n * 36) {
-            sel = int(y / 36);
+        float x = in.mx * 720 / H - menuX(), y = in.my * 720 / H - menuTop();
+        if (x >= 0 && x <= menuWidth() && y >= 0 && y < n * rowHeight) {
+            sel = int(y / rowHeight);
             over = true;
         }
     }
@@ -89,61 +91,89 @@ void controls() {
         g = {};
         torch = false;
     } else
-        setting(sel, in.click && in.mx * 720 / H - menuX() < 236 ? -1 : 1);
+        setting(sel, in.click && in.mx * 720 / H - menuX() < menuWidth() * .64f ? -1 : 1);
+}
+// A crescent cut by the relay's orbital track.
+void insignia(float x, float y, float r) {
+    V aqua = rgb(0x049fc6);
+    rect(x - 1, y - r * 1.38, 1.2, r * 2.76, aqua, .85);
+    x += r * 1.17;
+    for (int i = -40; i <= 40; i++) {
+        float v = i / 40.5f;
+        float w = sqrtf(1 - v * v) * r;
+        float h = (i > 9 && i % 6 < 2) ? .004f : .030f;
+        rect(x - w, y + r * v, 2 * w, r * h, aqua, .965);
+    }
+    for (int j = 0; j < 72; j++) {
+        float t = PI * .35f + j * .038;
+        float dx = r * 1.19 * cosf(t);
+        rect(x + dx, y - dx * .56 + r * .23f * sinf(t), 1.85, 1.8, rgb(0x082c3d));
+    }
+    rect(x + r * .91 - 1, y - r * .92 - 6, 2, 12, aqua);
+    rect(x + r * .91 - 6, y - r * .92 - 1, 12, 2, aqua);
 }
 void menu() {
-    float x = menuX();
-    char str[100];
-    mark(x + 16, 65, 17, ice);
-    text(x + 48, 70, "LUNAR RELAY   /   09", 15, paper, 1, 2.4);
-    text(span() - x, 70, mode == TITLE ? "MARE IMBRIUM    /    SECTOR 07" : "ON STANDBY", 14, paper, 1, 1, 1);
-    text(x - 4, 190, mode == TITLE ? "EARTHSHIFT" : "PAUSED", 101, paper, 2, 1.5);
-    text(x, 229,
-         mode == TITLE ? "Lunar maintenance    /    Night shift"
-         : done(START) ? "Shift complete. All four bays online."
-                       : "Your shift is on hold.",
-         18, soft);
-    const char *opts[] = {"Begin shift",   "Graphics",  "Look speed", "Sound", "Display",
-                          "Camera motion", "Vibration", "Quit",       "Quit"};
+    float x = menuX() + 16;
+    float size = lo(54.f, (span() - x - 90) / 6.75f);
+    const char *brand = mode == TITLE ? "EARTHSHIFT" : "PAUSED";
+    text(x - 2, 119, brand, size, black, 0, .8);
+    text(x - 2, 118, brand, size, rgb(0xc2c2c6), 0, .8);
+    insignia(x + width(brand, 0, size, .8) + 10, 97, 28);
+    const char *opts[] = {"BEGIN SHIFT",   "GRAPHICS",  "LOOK SPEED", "SOUND", "DISPLAY",
+                          "CAMERA MOTION", "VIBRATION", "QUIT",       "QUIT"};
     if (mode == PAUSE) {
-        opts[0] = "Resume";
-        opts[7] = "End shift";
+        opts[0] = "RESUME";
+        opts[7] = "END SHIFT";
     }
+    char percent[16];
+    snprintf(percent, sizeof(percent), "%d%%", int(sens * 100 + .5f));
+    const char *values[] = {"",
+                            presets[quality],
+                            percent,
+                            muted ? "OFF" : "ON",
+                            full ? "FULLSCREEN" : "WINDOWED",
+                            reduced ? "REDUCED" : "FULL",
+                            vibration ? "ON" : "OFF",
+                            "",
+                            ""};
     for (int i = 0; i < (mode == TITLE ? 8 : 9); i++) {
-        float y = 272 + i * 36;
+        float y = menuTop() + rowHeight * i;
         bool active = i == selection;
-        rect(x, y, 365, 33, active ? ice : bg, active ? 1 : .65);
         if (active)
-            rect(x - 7, y, 3, 33, ice);
-        text(x + 14, y + 22, opts[i], 16, active ? bg : paper);
-        snprintf(str, sizeof str, "<   %d%%   >", int(sens * 100 + .5));
-        const char *val[] = {controller ? "[ A ]" : "[ ENTER ]",
-                             presets[quality],
-                             str,
-                             muted ? "Off" : "On",
-                             "Toggle",
-                             reduced ? "Reduced" : "Full",
-                             vibration ? "On" : "Off",
-                             "",
-                             ""};
-        text(x + 352, y + 22, val[i], 14, active ? bg : soft, 1, 0, 1);
+            rect(menuX(), y + 2, menuWidth(), rowHeight - 5, rgb(0x6d6c6e), .68f);
+        float sz = lo(28.f, menuWidth() * .079f);
+        V c = active ? rgb(0xf4f4f5) : rgb(0xa2a2a6);
+        text(x + .9f, y + 32, opts[i], sz, black, 3, .62f);
+        text(x, y + 30.8f, opts[i], sz, c, 3, .62f);
+        // A little ink spread to retain legibility at 720p.
+        text(x + .55f, y + 30.8f, opts[i], sz, c, 3, .62f, 0, .74f);
+        float edge = menuX() + menuWidth() - 17;
+        text(edge + 1, y + 30, values[i], sz * .79f, black, 3, .8, 1);
+        text(edge, y + 29, values[i], sz * .79f, active ? paper : rgb(0xc2c3c6), 3, .8, 1);
     }
-    text(x, 623,
-         controller ? "LS / RS  Move / look     RT  Work      LT  Focus      Y  Lamp"
-                    : "WASD  Move     Mouse  Look     Click  Work     Right click  Focus",
-         14, paper, 1);
-    text(x, 649,
-         controller ? "View  Kit    X  Scanner    LB / RB  Tools    B  Stow"
-                    : "Tab  Kit     Q  Scanner     Wheel  Tools     R  Stow     F  Lamp",
-         14, paper, 1);
-    text(x, 675, "Start with the scanner. Select equipment from the case.", 14, soft, 1);
-    text(span() - x, 675, "NIGHT   /   01", 13, soft, 1, 1, 1);
 }
 void render() {
-    renderWorld();
-    post(mode == PLAY ? 0 : 1);
-    if (mode != PLAY) {
-        menu();
-        flush();
+    if (mode == PLAY) {
+        renderWorld();
+        post();
+        return;
     }
+    // No station geometry or postprocessing passes while idling in a menu.
+    aspect = float(W) / H;
+    glViewport(0, 0, W, H);
+    glDisable(DEPTH);
+    glDisable(BLEND);
+    use(hudP);
+    bind(0, fontT);
+    bind(1, backdropT);
+    glUniform1i(loc("backdrop"), 1);
+    uni("span", span());
+    float scale = aspect / (1672.f / 941);
+    glUniform2f(loc("crop"), lo(1, scale), lo(1, 1 / scale));
+    rect(0, 0, span(), 720, white, 1, 12);
+    flush();
+    glEnable(BLEND);
+    glBlendFunc(770, 771);
+    menu();
+    flush();
 }

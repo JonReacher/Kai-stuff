@@ -17,10 +17,12 @@ void fail(const char *s) {
 void *loadGL(const char *name) {
     return SDL_GL_GetProcAddress(name);
 }
-const unsigned char *pixels() {
-    static B img[1536 * 1024 * 3];
-    FILE *f = fopen("build/mare.rgb", "rb");
-    if (!f || fread(img, 1, sizeof img, f) != sizeof img)
+const unsigned char *pixels(int id, int w, int h) {
+    const char *names[] = {"build/mare.rgb", "build/relay.rgb", "build/hardware.rgb"};
+    size_t size = w * h * 3;
+    static B img[1672 * 941 * 3];
+    FILE *f = fopen(names[id], "rb");
+    if (!f || size > sizeof(img) || fread(img, 1, size, f) != size)
         fail("Run sh check.sh first");
     fclose(f);
     return img;
@@ -29,6 +31,7 @@ void captureMouse(bool on) {
     mouseLock = on;
 }
 void toggleFull() {
+    full = !full;
 }
 bool capture;
 int fps = 30, frames;
@@ -119,8 +122,6 @@ void work(int task, float hold = -1) {
         if (j == n / 2 && !capture) {
             if (task == FILTER2)
                 save("build/brush.ppm");
-            if (task == RELAY)
-                save("build/pull.ppm");
             if (task == VALVE)
                 save("build/wheel.ppm");
             if (task == DUST1)
@@ -217,22 +218,27 @@ void padRoute() {
     useRT(FOURTEEN);
     idle(1.74);
     walkTo(12.37);
+    assert(kit.chosen == EMPTY);
+    padLook(jobs[FILTER1].p);
+    padTick(0, 240);
+    padTick();
+    idle(1.4);
+    assert(!done(FILTER1) && kit.shown == EMPTY);
     button(0x100);
-    idle(.51);
+    idle(.53);
     assert(kit.shown == BRUSH);
     useRT(FILTER1);
     useRT(FILTER2);
     useRT(FILTER3);
     button(0x2000);
+    idle(.29);
+    assert(kit.shown == EMPTY);
     useRT(VALVE);
     idle(1.74);
     walkTo(20.11);
-    useRT(PICK);
     assert(kit.chosen == EMPTY);
-    button(0x100);
-    idle(.51);
     useRT(RELAY);
-    button(0x2000);
+    assert(kit.chosen == EMPTY);
     useRT(RADIO);
     idle(1.74);
     walkTo(28.03);
@@ -417,6 +423,11 @@ void run(int choice) {
     walk(9.22);
     save("build/air.ppm");
     walk(12.37);
+    if (!capture) {
+        pressTool(VACUUM);
+        work(FILTER1);
+        assert(g.pct[FILTER1] == 0);
+    }
     pressTool(BRUSH);
     work(FILTER1);
     work(FILTER2);
@@ -434,28 +445,29 @@ void run(int choice) {
     save("build/ops.ppm");
     assert(!enabled(RADIO) && !enabled(GARDEN));
     walk(20.11);
-    aim(PICK);
-    save("build/pick.ppm");
-    work(PICK);
-    assert(kit.index(PULLER) >= 0 && kit.chosen == EMPTY);
-    b = {};
-    b.kit = true;
-    tick(b);
-    wait(.45);
-    save("build/stocked.ppm");
-    b = {};
-    b.quick = kit.index(PULLER) + 1;
-    tick(b);
-    tick();
+    aim(RELAY);
+    wait(.27);
+    save("build/lever.ppm");
+    assert(kit.shown == EMPTY);
     b = {};
     b.click = b.use = true;
     tick(b);
-    wait(.61);
-    work(RELAY);
-    pressTool(EMPTY);
+    tick();
+    wait(.64);
+    assert(done(RELAY) && kit.chosen == EMPTY);
+    save("build/lever-down.ppm");
     assert(enabled(RADIO) && enabled(GARDEN));
     look({0, 1.48, 24}, .43);
-    work(choice == 1 ? GARDEN : RADIO);
+    int module = choice == 1 ? GARDEN : RADIO;
+    aim(module);
+    save("build/module.ppm");
+    b = {};
+    b.click = b.use = true;
+    tick(b);
+    tick();
+    assert(!enabled(GARDEN) && !enabled(RADIO));
+    look(jobs[module].p + Y * .68, .54);
+    wait(1);
     assert(g.choice == choice);
     assert(!enabled(GARDEN) && !enabled(RADIO));
     look({0, 1.6, 24}, .63);
@@ -463,7 +475,13 @@ void run(int choice) {
     walk(25.12);
     save(choice == 1 ? "build/garden.ppm" : "build/radio.ppm");
     walk(28.03);
-    work(START);
+    aim(START);
+    b = {};
+    b.click = b.use = true;
+    tick(b);
+    tick();
+    look(jobs[START].p + Y * .39, .54);
+    wait(1.38);
     assert(stage() == 4 && mode == PLAY);
     wait(1.9);
     save("build/end.ppm");
@@ -483,6 +501,49 @@ void run(int choice) {
         tick(b);
     assert(here() == 2);
     printf("Completed branch %d and returned to operations.\n", choice);
+}
+void displayTests() {
+    change(TITLE);
+    Input b = {};
+    b.mx = (menuX() + menuWidth() - .5f) * H / 720;
+    b.my = (menuTop() + rowHeight * 1.5f) * H / 720;
+    b.click = true;
+    tick(b);
+    assert(selection == 1 && quality == 2);
+    b = {};
+    b.prev = true;
+    tick(b);
+    b = {};
+    b.accept = true;
+    tick(b);
+    assert(mode == PLAY);
+    for (int j = 0; j < 8; j++)
+        resolution.sample(16.6);
+    assert(resolution.step == 0);
+    for (int j = 0; j < 160; j++)
+        resolution.sample(55);
+    assert(resolution.height(720) == 480);
+    save("build/adaptive.ppm");
+    assert(rh == 480);
+    for (int j = 0; j < 1200; j++)
+        resolution.sample(16);
+    assert(resolution.step == 0);
+    save("build/fine.ppm");
+    assert(rh == 720);
+    b = {};
+    b.pause = true;
+    tick(b);
+    assert(mode == PAUSE);
+    save("build/paused.ppm");
+    b = {};
+    b.mx = (menuX() + 45) * H / 720;
+    b.my = (menuTop() + rowHeight * 7.5f) * H / 720;
+    b.click = true;
+    tick(b);
+    assert(mode == TITLE && running);
+    quality = 1;
+    resolution = {};
+    puts("Menu hit regions, pause and adaptive Fine resolution passed.");
 }
 int main(int argc, char **) {
     capture = argc > 1;
@@ -508,6 +569,8 @@ int main(int argc, char **) {
     mixer.init();
     printf("Render device %s\n", glGetString(7937));
     fflush(stdout);
+    if (!capture)
+        displayTests();
     run(1);
     if (capture) {
         pclose(movie);

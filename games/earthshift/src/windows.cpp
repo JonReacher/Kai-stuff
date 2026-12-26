@@ -10,7 +10,7 @@
 HWND hwnd;
 HDC dc;
 HGLRC rc;
-bool active = true, full = false, keys[256], hit[256];
+bool active = true, keys[256], hit[256];
 RECT original;
 void fail(const char *s) {
     MessageBoxA(0, s, "Earthshift", MB_ICONERROR);
@@ -23,9 +23,13 @@ void *loadGL(const char *name) {
         p = GetProcAddress(dll, name);
     return (void *)p;
 }
-const unsigned char *pixels() {
-    // Windows Imaging Component, single embedded JPEG.
-    static B bytes[1536 * 1024 * 3];
+const unsigned char *pixels(int id, int w, int h) {
+    // One staging buffer shared across the three embedded JPGs.
+    static B bytes[1672 * 941 * 3];
+    const B *data[] = {skyData, backdropData, materialData};
+    DWORD sizes[] = {sizeof(skyData) - 1, sizeof(backdropData) - 1, sizeof(materialData) - 1};
+    if (size_t(w * h * 3) > sizeof(bytes))
+        fail("Unexpected texture size");
     IWICImagingFactory *factory = nullptr;
     IWICStream *stream = nullptr;
     IWICBitmapDecoder *decoder = nullptr;
@@ -35,13 +39,13 @@ const unsigned char *pixels() {
     if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
                                 IID_IWICImagingFactory, (void **)&factory)) ||
         FAILED(factory->CreateStream(&stream)) ||
-        FAILED(stream->InitializeFromMemory((BYTE *)skyData, sizeof(skyData) - 1)) ||
+        FAILED(stream->InitializeFromMemory((BYTE *)data[id], sizes[id])) ||
         FAILED(factory->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnLoad, &decoder)) ||
         FAILED(decoder->GetFrame(0, &frame)) || FAILED(factory->CreateFormatConverter(&fmt)) ||
         FAILED(fmt->Initialize(frame, GUID_WICPixelFormat24bppRGB, WICBitmapDitherTypeNone, nullptr, 0,
                                WICBitmapPaletteTypeCustom)) ||
-        FAILED(fmt->CopyPixels(nullptr, 1536 * 3, sizeof bytes, bytes)))
-        fail("Could not load the lunar panorama.");
+        FAILED(fmt->CopyPixels(nullptr, w * 3, w * h * 3, bytes)))
+        fail("Could not decode a station texture.");
     fmt->Release();
     frame->Release();
     decoder->Release();
@@ -387,6 +391,7 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE, LPSTR, int) {
         }
         render();
         SwapBuffers(dc);
+        resolution.sample(float((seconds() - last) * 1000.));
         double remain = 1. / 60 - (seconds() - last);
         if (remain > .002)
             Sleep(DWORD(remain * 1000 - 1));

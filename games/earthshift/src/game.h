@@ -45,23 +45,21 @@ enum Task {
     GARDEN,
     RADIO,
     START,
-    PICK,
     NTASK
 };
 struct Job {
     V p;
     float range, radius, seconds;
 };
-Job jobs[NTASK] = {{{-.34, .04, 3.48}, 3.55, .46, .81},     {{.43, .04, 4.46}, 3.55, .45, .82},
-                   {{-.51, .04, 5.39}, 3.55, .5, .9},       {{-2.49, 1.43, 4.22}, 2.65, .235, 0},
-                   {{-2.49, 1.43, 4.78}, 2.65, .235, 0},    {{-2.49, 1.43, 5.34}, 2.65, .235, 0},
-                   {{-2.38, 1.52, 11.87}, 2.85, .36, 1.24}, {{-2.38, 1.52, 12.64}, 2.85, .36, 1.24},
-                   {{-2.38, 1.52, 13.41}, 2.85, .36, 1.24}, {{2.26, 1.41, 11.1}, 2.7, .54, 1.9},
-                   {{1.85, 1.23, 21.55}, 2.8, .47, 1.7},    {{-2.36, 1.42, 19.15}, 2.75, .66, 1.75},
-                   {{-2.36, 1.42, 20.97}, 2.75, .66, 1.75}, {{0, 1.2, 29.6}, 2.65, .65, 2.1},
-                   {{1.87, .53, 21.41}, 2.8, .32, 0}};
-enum Item { EMPTY, SCANNER, VACUUM, BRUSH, PULLER };
-const char *itemName[] = {"EMPTY", "SCANNER", "VACUUM", "BRUSH", "PULLER"};
+Job jobs[NTASK] = {{{-.34, .04, 3.48}, 3.55, .46, .81},      {{.43, .04, 4.46}, 3.55, .45, .82},
+                   {{-.51, .04, 5.39}, 3.55, .5, .9},        {{-2.49, 1.43, 4.22}, 2.65, .235, 0},
+                   {{-2.49, 1.43, 4.78}, 2.65, .235, 0},     {{-2.49, 1.43, 5.34}, 2.65, .235, 0},
+                   {{-2.38, 1.52, 11.87}, 2.85, .36, 1.24},  {{-2.38, 1.52, 12.64}, 2.85, .36, 1.24},
+                   {{-2.38, 1.52, 13.41}, 2.85, .36, 1.24},  {{2.26, 1.41, 11.1}, 2.7, .54, 1.9},
+                   {{1.87, 1.374, 21.204}, 2.8, .38, .53},   {{-2.167, .858, 19.15}, 2.88, .26, 1.35},
+                   {{-2.167, .858, 20.97}, 2.88, .26, 1.35}, {{0, 1.078, 29.23}, 2.65, .25, 1.7}};
+enum Item { EMPTY, SCANNER, VACUUM, BRUSH };
+const char *itemName[] = {"EMPTY", "SCANNER", "VACUUM", "BRUSH"};
 constexpr int cols = 3, slots = 6;
 struct Kit {
     Item cell[slots] = {SCANNER, VACUUM, BRUSH, EMPTY, EMPTY, EMPTY};
@@ -81,8 +79,6 @@ Item needed(int task) {
         return VACUUM;
     if (task >= FILTER1 && task <= FILTER3)
         return BRUSH;
-    if (task == RELAY)
-        return PULLER;
     return EMPTY;
 }
 struct State {
@@ -133,7 +129,11 @@ bool enabled(int i) {
     if (i >= SIX && i <= FOURTEEN)
         return !restored(0);
     if (i == GARDEN || i == RADIO)
-        return done(RELAY) && g.choice == 0;
+        return done(RELAY) && g.pct[GARDEN] == 0 && g.pct[RADIO] == 0;
+    if (i == RELAY)
+        return g.pct[RELAY] == 0;
+    if (i == START)
+        return g.choice != 0 && g.pct[START] == 0;
     return !done(i);
 }
 void announce(const char *text, float time = 3.1f) {
@@ -145,9 +145,7 @@ void cancelWork() {
     g.runningTask = -1;
     if (!done(VALVE))
         g.pct[VALVE] = 0;
-    for (int j = RELAY; j <= START; j++)
-        if (!done(j))
-            g.pct[j] = 0;
+
     g.hadUse = true;
 }
 void change(Mode m) {
@@ -190,7 +188,7 @@ void movePlayer(V step) {
     for (int i = 0; i < 3; i++)
         if (g.door[i] < .84f)
             p.z = lo(p.z, 7.4f + 8 * i);
-    // The fuse stand projects out past the recessed cabinets.
+    // The lever pedestal projects out past the recessed cabinets.
     if (p.z > 20.85f && p.z < 22.73f && p.x > 1.f) {
         if (g.pos.x <= 1.f)
             p.x = g.pos.x;
@@ -330,13 +328,32 @@ void complete(int i) {
     pulse(.27, .37);
     if (i == GARDEN || i == RADIO)
         g.choice = i == GARDEN ? 1 : 2;
+    if (i == RELAY) {
+        play(POWER);
+        play(SWITCH);
+        pulse(.47, .22);
+    }
     if (i == START) {
         play(FINISH);
         pulse(.47, .15);
     }
 }
+// A thrown lever or a depressed button powers a local mechanism. It continues
+// running while the operator turns away, swaps tools, or opens the case.
+bool latchedControl(int t) {
+    return t >= RELAY && t <= START;
+}
+void mechanisms() {
+    for (int t = RELAY; t <= START; t++) {
+        if (g.pct[t] <= 0 || done(t))
+            continue;
+        g.pct[t] = lo(1.f, g.pct[t] + dt / jobs[t].seconds);
+        if (done(t))
+            complete(t);
+    }
+}
 void interact() {
-    int a = g.aim, old = stage();
+    int a = g.aim;
     bool tap = in.use && !g.hadUse;
     g.working = false;
     if (g.runningTask >= 0 && a != g.runningTask)
@@ -363,21 +380,15 @@ void interact() {
                 pulse(.14, .18);
         }
     } else if (tap && a >= 0) {
-        if (a == PICK) {
-            int slot = kit.index(EMPTY);
-            if (slot >= 0) {
-                kit.cell[slot] = PULLER;
-                complete(PICK);
-                play(LATCH);
-                announce("PULLER IN CASE");
-            }
+        if (latchedControl(a)) {
+            g.pct[a] = .001f;
+            play(SWITCH);
+            play(LATCH);
+            pulse(.31, .39);
         } else if (!ready(a)) {
             play(ERROR_BEEP);
             pulse(0, .18);
-            announce(needed(a) == VACUUM  ? "FIT VACUUM"
-                     : needed(a) == BRUSH ? "FIT BRUSH"
-                     : done(PICK)         ? "FIT PULLER"
-                                          : "COLLECT PULLER");
+            announce(needed(a) == VACUUM ? "LUNAR DUST" : "FILTER BLOCKED");
         } else if (a >= SIX && a <= FOURTEEN) {
             g.pct[a] = 1 - g.pct[a];
             play(SWITCH);
@@ -400,12 +411,6 @@ void interact() {
             g.working = false;
             g.runningTask = -1;
         }
-    }
-    if (stage() > old && old < 3) {
-        play(SLIDE);
-        play(POWER);
-        pulse(.52, .18);
-        g.lampDip = .82;
     }
     g.hadUse = in.use;
 }
@@ -515,9 +520,17 @@ void update() {
     V base = right;
     right = base * cosf(g.roll) + up * sinf(g.roll);
     up = forward.cross(right);
+    int old = stage();
     g.aim = locked ? -1 : findAim();
     if (locked)
         g.hadUse = in.use;
     else
         interact();
+    mechanisms();
+    if (stage() > old && old < 3) {
+        play(SLIDE);
+        play(POWER);
+        pulse(.52, .18);
+        g.lampDip = .82;
+    }
 }

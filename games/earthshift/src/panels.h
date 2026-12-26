@@ -9,17 +9,14 @@ void terminal(int r) {
     wall.face(0, .024, .141, 1.007, .715, phosphor * .067, 12);
     wall.screws(0, 0, .096, 1.08, .88);
     char title[40], first[40], second[40];
-    instructions(r, first, second);
+    readings(r, first, second);
     snprintf(title, 40, "%02d  /  %s", r + 1, labels[r]);
     wall.sign(0, .265, .144, title, .093, phosphor, 2, 4, .007);
     wall.face(0, .211, .145, .90, .007, phosphor, 3);
     wall.sign(0, .081, .146, first, .085, white, 1, 4);
     wall.sign(0, -.034, .146, second, .085, white, 1, 4);
-    wall.sign(0, -.166, .146,
-              restored(r)  ? "ACCESS GRANTED"
-              : controller ? "VIEW / EQUIPMENT"
-                           : "TAB / EQUIPMENT",
-              .076, restored(r) ? mint : amber, 1, 4);
+    wall.sign(0, -.166, .146, restored(r) ? "INTERLOCK OPEN" : "INTERLOCK SEALED", .076,
+              restored(r) ? mint : amber, 1, 4);
     wall.sign(0, -.275, .146, g.unease > 0 ? "BADGE COUNT   02" : "BADGE COUNT   01", .063, phosphor, 1, 4);
     wall.keys(-.13, -.405, .107, 8);
     // An optical head follows the occupant. There is no hostile actor.
@@ -39,6 +36,26 @@ void progressLamps(Rack p, float x, float y, float d, float w, int task) {
         p.face(x + w * (at - .5f), y, d, w * .05, .039, c, 3);
     }
 }
+// Each pushbutton has a rubber boot, a steel collar and a travelling lamp.
+void button(Rack p, float x, float y, float z, float radius, int job, bool on) {
+    float progress = g.pct[job];
+    bool busy = progress > 0 && progress < 1;
+    bool aim = g.aim == job;
+    float press = busy ? clamp(progress * 28) * clamp((1 - progress) * 11) : 0;
+    float d = z + .082f - .052f * press;
+    p.dial(x, y, z - .012, radius * 1.42, .041, black, 0, 24);
+    p.dial(x, y, z + .027, radius * 1.27, .022, steel, 0, 24);
+    p.dial(x, y, z + .048, radius * 1.124, .011, ink, 0, 24);
+    p.dial(x, y, z + .052, radius, .052 - .043f * press, on ? iron : ochre, 0, 24);
+    V glow = on ? mint : busy ? ice : enabled(job) ? amber : iron * .38;
+    p.dial(x, y, d + .023, radius * .87, .008, glow * (aim ? 1.22f : .74f), 3, 24);
+    p.dial(x, y, d + .032, radius * .675, .004, glow * (aim ? .42f : .21f), 3, 24);
+    p.face(x, y, d + .037, radius * .103, radius * .48, glow * 1.34f, 3);
+    for (int t : signs) {
+        p.slab(x + t * radius * 1.64, y, z + .023, .031, radius * 2.48, .122, steel);
+        p.face(x + t * radius * 1.64, y, z + .085, .017, radius * .97, aim ? ice : ink, 3);
+    }
+}
 void instruments(int r) {
     terminal(r);
     if (r == 0) {
@@ -55,46 +72,50 @@ void instruments(int r) {
     } else if (r == 1) {
         Rack wheel({2.65, 0, 11.1}, -Z);
         wheel.slab(0, .755, .244, 1.46, .322, .12, black);
-        wheel.sign(0, .635, .308, done(VALVE) ? "SUPPLY STABLE" : "STOP IN GREEN", .096, cream, 1, 4);
+        wheel.sign(0, .635, .308, done(VALVE) ? "NOMINAL" : "O2  /  kPa", .096, cream, 1, 4);
         for (int j = 0; j < 40; j++) {
             float f = (j + .5) / 40;
             wheel.face((f - .5) * 1.29, .813, .307, .028, .097, (f > .55 && f < .79) ? mint : iron, 3);
         }
         wheel.face(((done(VALVE) ? .67f : g.pct[VALVE]) - .5) * 1.29, .813, .315, .027, .163, lemon, 3);
         wheel.face(0, 1.972, .304, .381, .029, g.aim == VALVE ? ice : ink, 3);
+        for (int k : signs) {
+            V p = wheel.pt(k * .698, 1.728, .316);
+            float a = 3.86f - (done(VALVE) ? 2.93f : g.pct[VALVE] * 4.6f) + k * .12f;
+            rod(p, p + (wheel.a * cosf(a) + Y * sinf(a)) * .114f, .006, red, 0, 8);
+        }
         Rack intake({-2.56, 0, 12.64}, Z);
-        for (int j = 0; j < 3; j++)
-            progressLamps(intake, .77 * (j - 1), .923, .354, .62, FILTER1 + j);
+        for (int j = 0; j < 3; j++) {
+            float x = .77f * (j - 1);
+            progressLamps(intake, x, .923, .354, .62, FILTER1 + j);
+        }
     } else if (r == 2) {
         Rack p({1.87, 0, 21.79}, X);
-        p.slab(0, .472, .249, 1.064, .476, .108, ink);
-        p.sign(0, .31, .306, done(PICK) ? "PULLER IN KIT" : "TAKE PULLER", .097, g.aim == PICK ? ice : lemon,
-               1, 4);
-        if (!done(PICK))
-            pliers(Surface(p.pt(0, .521, .379), X, Y), 2.28, 0);
-        p.slab(0, .834, .258, 1.012, .157, .095, black);
-        p.sign(0, .802, .315, done(RELAY) ? "LINK ONLINE" : "USE PULLER", .097, done(RELAY) ? mint : amber, 1,
+        p.slab(0, 1.511, .224, .94, .108, .075, ink);
+        p.sign(0, 1.482, .266, done(RELAY) ? "BUS ONLINE" : "BUS OPEN", .083, done(RELAY) ? mint : amber, 1,
                4);
-        progressLamps(p, 0, 1.502, .341, .83, RELAY);
+        for (int k : signs)
+            p.face(.39 * k, 1.513, .266, .076, .036, g.aim == RELAY ? ice : done(RELAY) ? mint : amber, 3);
         for (int k = 0; k < 2; k++) {
             Rack terminal({-2.601, 0, 19.15f + 1.82f * k}, Z);
-            terminal.slab(0, .623, .289, 1.491, .231, .066, ink);
-            terminal.sign(0, .624, .327,
-                          g.choice      ? (g.choice == k + 1 ? "DOCKED" : "STANDBY")
-                          : done(RELAY) ? "INSTALL"
-                                        : "OFFLINE",
-                          .117, done(RELAY) ? mint : amber, 1, 4);
-            progressLamps(terminal, 0, .556, .33, 1.23, GARDEN + k);
+            button(terminal, 0, .858, .324, .121, GARDEN + k, done(GARDEN + k));
+            terminal.sign(.417, .826, .326,
+                          g.choice == k + 1     ? "LIVE"
+                          : enabled(GARDEN + k) ? "RDY"
+                                                : "---",
+                          .095, enabled(GARDEN + k) ? amber : mint, 1, 4);
+            progressLamps(terminal, 0, .568, .33, 1.23, GARDEN + k);
         }
     } else {
         Rack p({0, 0, 29.83}, X);
+        button(p, 0, 1.078, .492, .107, START, done(START));
         p.face(0, 1.45, .344, 1.274, .481, navy, 12);
         p.sign(0, 1.498, .351,
                done(START)     ? "SHIFT COMPLETE"
-               : g.choice == 1 ? "START GROW LAMPS"
-                               : "ACQUIRE SIGNAL",
+               : g.choice == 1 ? "GROW LAMPS"
+                               : "EARTH LINK",
                .117, phosphor, 2, 4, .004);
-        p.sign(0, 1.37, .353, done(START) ? "ALL BAYS ONLINE" : "LINK READY", .095, white, 1, 4);
+        p.sign(0, 1.37, .353, done(START) ? "ALL BAYS ONLINE" : "STANDBY", .095, white, 1, 4);
         progressLamps(p, 0, 1.28, .35, 1.07, START);
     }
 }

@@ -5,9 +5,10 @@ out=Path('build')
 out.mkdir(exist_ok=True)
 if 'test' in sys.argv:
     from PIL import Image
-    (out/'mare.rgb').write_bytes(Image.open('assets/mare.jpg').convert('RGB').tobytes())
+    for name in ('mare','relay','hardware'):
+        (out/(name+'.rgb')).write_bytes(Image.open('assets/'+name+'.jpg').convert('RGB').tobytes())
 with (out/'embedded.h').open('w') as f:
-    for key,asset in [('face','assets/type.bin'),('amb','assets/deck.s8'),('sky','assets/mare.jpg')]:
+    for key,asset in [('face','assets/type.bin'),('amb','assets/deck.s8'),('sky','assets/mare.jpg'),('backdrop','assets/relay.jpg'),('material','assets/hardware.jpg')]:
         data=Path(asset).read_bytes()
         print('static const unsigned char '+key+'Data[] =',file=f)
         for i in range(0,len(data),1024):

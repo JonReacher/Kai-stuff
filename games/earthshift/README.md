@@ -1,4 +1,4 @@
-# Earthshift | Night Shift
+# Earthshift
 
 You're the only technician on Lunar Relay 09. Check the badge count when the lights dim. Bring three bays back online and choose what to install in the fourth. Nothing can chase, injure or kill you. Take as long as you like.
 
@@ -6,9 +6,9 @@ You're the only technician on Lunar Relay 09. Check the badge count when the lig
 
 [Download Earthshift.exe](Earthshift.exe?raw=true) for 64-bit Windows 10 or 11 with an OpenGL 2.1 compatibility driver. If you have the ZIP, extract it first. All artwork and sound are embedded. There is no installer or network requirement. This demo is unsigned. Progress lasts for one session.
 
-Select **Begin shift**. Raise the scanner with **Q** or **X**. Check the two jobs on its screen, then open the case with **Tab** or **View**. Choose the vacuum. Center the first dust patch in your view and get close enough for the tool lights to turn blue. **Left click or tap RT once** and keep the patch in view. A second tap cancels work.
+Select **Begin shift**. Raise the scanner with **Q** or **X**. Read the instrument values, then open the case with **Tab** or **View**. Choose the vacuum. Center the first dust patch in your view and get close enough for the tool lights to turn blue. **Left click or tap RT once** and keep the patch in view. A second tap cancels work.
 
-There is no crosshair or floating task list. The scanner identifies what you're looking at. Read the terminals beside the doors to check progress. Each door opens when its bay is ready. You choose every tool yourself. Switches and consoles work with any tool or with empty hands.
+There is no crosshair or floating task list. The scanner identifies what you're looking at. Read the terminals beside the doors to check progress. Each door opens when its bay is ready. Choose a tool yourself when you need it. Dust requires the vacuum and clogged intakes require the brush. The breakers, pressure wheel, isolator lever and pushbuttons work by hand, even when you have a tool equipped.
 
 ## Controls
 
@@ -18,7 +18,7 @@ There is no crosshair or floating task list. The scanner identifies what you're 
 | Move faster | Hold Shift | Click left stick while moving forward |
 | Toggle crouch | C or Ctrl | Click right stick |
 | Focus and steady the view | Hold right mouse | Hold LT |
-| Work, collect, flip a breaker or operate a console | Left click | RT |
+| Clean or operate a physical control | Left click | RT |
 | Open or close the case | Tab or I | View |
 | Highlight a slot in the case | Move mouse, arrows, WASD or 1–6 | D-pad or left stick |
 | Equip highlighted tool | Left click | A or RT |
@@ -34,20 +34,20 @@ There is no crosshair or floating task list. The scanner identifies what you're 
 
 For the standard G7 Pro, connect by USB or its 2.4 GHz receiver on Windows. The game reads standard Xbox controls through XInput, including analog triggers and two vibration channels. The controller can be connected after launch. Disconnecting the active controller pauses play. For extra buttons, assign standard Xbox actions in GameSir Nexus. The game has no separate gyro, paddle or trigger-motor bindings.
 
-**Camera motion** defaults to Full. Reduced cuts head movement, removes turning blur and softens the lighting dips. Hold focus to read a small panel. **Eco** caps the 3D scene at 480p and skips bloom, haze and strip reflections. Balanced and Fine cap the scene at 720p and 1080p. Use a smaller window if needed. Vibration, look speed and sound are adjustable from the title and pause menus.
+**Camera motion** defaults to Full. Reduced cuts head movement, removes turning blur and softens the lighting dips. Hold focus to read a small panel. **Eco** caps the 3D scene at 480p and skips bloom, haze and strip reflections. Balanced caps the scene at 720p. **Fine** starts at up to 1080p, then adjusts internal resolution to the frame time. It keeps the lighting, textured surfaces, reflections and CRT effects active as the resolution changes. The menu always renders at window resolution. Vibration, look speed and sound are adjustable from the title and pause menus.
 
 ## Shift notes
 
 - **Service dock** — Vacuum three dust patches. Switch the breakers until the bus reads 24 A. You can switch them back off.
 - **Air plant** — Brush all three intake screens. Tap the wheel to start and tap again when the indicator reaches the green section. You can also hold and release in green. A miss resets the wheel.
-- **Operations** — Take the puller from below the auxiliary fuse. It goes into an empty slot in your case. Equip it to reseat the fuse, then use one of the two installation panels to choose a module.
-- **Expansion bay** — Start the grow lamps in the Glasshouse or acquire the Earth signal in the Observatory. When the console reads **Shift complete**, you can keep exploring. Pause and choose **End shift** to return to the title.
+- **Operations** — Pull the bus isolator lever on the freestanding pedestal. Press the illuminated button under one of the two monitors to install that module.
+- **Expansion bay** — Press the round switch below the display to power the grow lamps in the Glasshouse or the receiver in the Observatory. When the console reads **Shift complete**, you can keep exploring. Pause and choose **End shift** to return to the title.
 
 ## Build and test
 
 On Linux, install Python 3 and the ziglang 0.14.1 package. From this directory run `sh build.sh` to produce `build/Earthshift.exe` with Zig's bundled Windows toolchain.
 
-For the offscreen checks, install g++, Python with Pillow, the SDL2 runtime and a Mesa OpenGL driver. Run `sh check.sh`. The harness exercises both modules, wrong tools, swapping case slots, closed doors, overloading the bus, resetting the valve, backtracking and a complete shift driven by simulated XInput packets. It writes frames to `build/`. These checks run on Linux. Windows device polling, audio drivers and physical controller vibration require hardware testing.
+For the offscreen checks, install g++, Python with Pillow, the SDL2 runtime and a Mesa OpenGL driver. Run `sh check.sh`. The harness exercises both modules, wrong tools, swapping case slots, closed doors, overloading the bus, resetting the valve, backtracking menu selection, adaptive rendering and a complete shift driven by simulated XInput packets at 15, 30 and 60 frames per second. The tests check that the wrong tool cannot clean a surface and that controls work empty-handed. It writes frames to `build/`. These checks run on Linux. Windows device polling, audio drivers and physical controller vibration require hardware testing.
 
 After testing, run `sh record.sh` with FFmpeg installed to record a scripted Glasshouse shift at 960 by 540 and 20 fps. The recording uses the simulation clock.
 
@@ -60,4 +60,4 @@ After testing, run `sh record.sh` with FFmpeg installed to record a scripted Gla
 - `src/audio.h` mixes station ambience, reactive machinery, tool sounds, footsteps and distant knocks.
 - `src/pad.h` handles Xbox inputs and vibration. `src/windows.cpp` hosts the game. `src/test.cpp` hosts the offscreen checks and recorder.
 
-The lunar exterior and machinery ambience were generated for this project. The lettering uses rasterized Inter, DM Mono and Barlow Condensed under the SIL Open Font License. Notices are in `assets/`. The included type atlas is ready to use. See `glyphs.py` for the font paths used to regenerate it.
+The menu artwork, hardware texture atlas, lunar exterior and machinery ambience were generated for this project. The lettering uses rasterized Inter, DM Mono and Barlow Condensed under the SIL Open Font License. Notices are in `assets/`. The included type atlas is ready to use. See `glyphs.py` for the font paths used to regenerate it.

@@ -64,20 +64,19 @@ using B = unsigned char;
 using F = float;
 #define GL_REFS(M)                                                                                           \
     M(void, ColorMask, B, B, B, B)                                                                           \
-    M(void, DepthFunc, U) M(void, PixelStorei, U, I) M(void, Viewport, I, I, I, I) M(void, ClearColor, F, F, \
-                                                                                     F, F) M(void, Clear, U) \
-        M(void, Enable, U) M(void, Disable, U) M(void, BlendFunc, U, U) M(void, DepthMask, B)                \
-            M(void, GenTextures, I, U *) M(void, BindTexture, U, U) M(void, TexParameteri, U, U, I) M(       \
-                void, TexImage2D, U, I, I, I, I, I, U, U,                                                    \
-                const void *) M(void, CopyTexSubImage2D, U, I, I, I, I, I, I, I)                             \
-                M(void, ActiveTexture, U) M(void, GenBuffers, I, U *) M(void, BindBuffer, U, U)              \
+    M(void, DepthFunc, U)                                                                                    \
+    M(void, PixelStorei, U, I) M(void, Viewport, I, I, I, I) M(void, ClearColor, F, F, F, F)                 \
+        M(void, Clear, U) M(void, Enable, U) M(void, Disable, U) M(void, BlendFunc, U, U)                    \
+            M(void, DepthMask, B) M(void, GenTextures, I, U *) M(void, BindTexture, U, U)                    \
+                M(void, TexParameteri, U, U, I) M(void, TexImage2D, U, I, I, I, I, I, U, U, const void *) M( \
+                    void, CopyTexSubImage2D, U, I, I, I, I, I, I,                                            \
+                    I) M(void, ActiveTexture, U) M(void, GenBuffers, I, U *) M(void, BindBuffer, U, U)       \
                     M(void, BufferData, U, intptr_t, const void *, U) M(U, CreateShader, U)                  \
-                        M(void, ShaderSource, U, I, const char **,                                           \
-                          const int *) M(void, CompileShader, U) M(void, GetShaderiv, U, U, I *)             \
-                            M(void, GetShaderInfoLog, U, I, I *, char *) M(U, CreateProgram)                 \
-                                M(void, AttachShader, U,                                                     \
-                                  U) M(void, LinkProgram,                                                    \
-                                       U) M(void, GetProgramiv, U, U, I *)                                   \
+                        M(void, ShaderSource, U, I, const char **, const int *) M(void, CompileShader, U)    \
+                            M(void, GetShaderiv, U, U, I *) M(void, GetShaderInfoLog, U, I, I *, char *) M(  \
+                                U, CreateProgram) M(void, AttachShader, U,                                   \
+                                                    U) M(void, LinkProgram, U)                               \
+                                M(void, GetProgramiv, U, U, I *)                                             \
                                     M(void, GetProgramInfoLog, U, I, I *, char *) M(void, UseProgram, U)     \
                                         M(I, GetUniformLocation, U, const char *) M(void, Uniform1f, I, F)   \
                                             M(void, Uniform1i, I, I) M(void, Uniform2f, I, F, F)             \
@@ -117,9 +116,13 @@ U texture(int w, int h, U fmt, const void *data, bool tile = false, bool mips = 
     glTexImage2D(TEX, 0, fmt, w, h, 0, fmt, 5121, data);
     return t;
 }
-U shader(U type, const char *s) {
+U shader(U type, const char *s, bool opaque = false) {
     U a = glCreateShader(type);
-    glShaderSource(a, 1, &s, 0);
+    if (opaque) {
+        const char *lines[] = {"#version 120\n#define OPAQUE\n", strchr(s, '\n') + 1};
+        glShaderSource(a, 2, lines, 0);
+    } else
+        glShaderSource(a, 1, &s, 0);
     glCompileShader(a);
     int ok;
     glGetShaderiv(a, 35713, &ok);
@@ -130,10 +133,10 @@ U shader(U type, const char *s) {
     }
     return a;
 }
-U program(const char *v, const char *f) {
+U program(const char *v, const char *f, bool opaque = false) {
     U a = glCreateProgram();
     glAttachShader(a, shader(35633, v));
-    glAttachShader(a, shader(35632, f));
+    glAttachShader(a, shader(35632, f, opaque));
     const char *names[] = {"position", "normal", "tint", "coord"};
     for (U i = 0; i < 4; i++)
         glBindAttribLocation(a, i, names[i]);
@@ -195,15 +198,15 @@ void upload(Batch &b, bool stream = false) {
     glBufferData(BUFFER, count * sizeof(Vertex), verts, stream ? 35040 : 35044);
     count = 0;
 }
-void draw(Batch b, bool depthOnly = false) {
-    if (!b.count)
+void draw(Batch b, bool solidsOnly = false, int first = 0) {
+    if (first >= b.count)
         return;
     glBindBuffer(BUFFER, b.buf);
     for (int j = 0; j < 4; j++) {
         glEnableVertexAttribArray(j);
         glVertexAttribPointer(j, 3, 5126, 0, sizeof(Vertex), (void *)(j * sizeof(V)));
     }
-    glDrawArrays(4, 0, depthOnly ? b.solid : b.count);
+    glDrawArrays(4, first, (solidsOnly ? b.solid : b.count) - first);
 }
 Batch scratch;
 void flush() {

@@ -2,10 +2,10 @@
 #include "light.h"
 #include "game.h"
 
-const V ink = rgb(0x10191f), black = rgb(0x060b11), iron = rgb(0x33424a), steel = rgb(0x65737a),
-        cream = rgb(0xc7c2ab), white = rgb(0xe2e6dc), red = rgb(0xd55421), ochre = rgb(0xffad43),
-        mint = rgb(0x65ffca), amber = rgb(0xff8a2c), ice = rgb(0xadf3ff), lemon = rgb(0xffe2a0),
-        navy = rgb(0x122530);
+const V brass = rgb(0xd39848), ink = rgb(0x10191f), black = rgb(0x060b11), iron = rgb(0x33424a),
+        steel = rgb(0x65737a), cream = rgb(0xc7c2ab), white = rgb(0xe2e6dc), red = rgb(0xd55421),
+        ochre = rgb(0xffad43), mint = rgb(0x65ffca), amber = rgb(0xff8a2c), ice = rgb(0xadf3ff),
+        lemon = rgb(0xffe2a0), navy = rgb(0x122530);
 Batch shells[4], doors[3][2], extension[2], greenery;
 const char *labels[] = {"SERVICE DOCK", "AIR PLANT", "OPERATIONS", "EXPANSION"};
 const char *number[] = {"01", "02", "03", "04"};
@@ -214,7 +214,7 @@ void shell(int r) {
             box({0, 3.285f, z + j + 1}, 1.254, .238, 1.56, ink);
             box({0, 3.161f, z + j + 1}, 1.061, .031, 1.397, steel);
             for (int t = -2; t <= 2; t++) {
-                box({t * .196f, 3.132f, z + j + 1}, .123, .044, 1.3, r == 1 ? mint : ice, 3);
+                box({t * .196f, 3.132f, z + j + 1}, .123, .044, 1.3, r == 1 ? mint : white, 16);
             }
             for (int i : signs)
                 box({0, 3.09f, z + j + 1 + i * .476f}, 1.106, .045, .044, iron);
@@ -369,6 +369,8 @@ void expansion(bool radio) {
             } else {
                 r.slab(0, 1.58, -.065, 1.782, 1.71, 1.016, ink);
                 r.panel(0, 1.583, .47, 1.686, 1.65, steel);
+                if (s == -1 && i == 0)
+                    continue;
                 r.monitor(0, 1.783, .55, 1.298, .726, i == 1 ? amber : ice,
                           i == 0   ? "RECEIVER"
                           : i == 1 ? "LUNAR TIME"
@@ -410,6 +412,8 @@ void foliage() {
             }
         }
 }
+#include "maintenance.h"
+#include "outfit.h"
 void buildStation() {
     for (int i = 0; i < 4; i++) {
         shell(i);
@@ -419,6 +423,8 @@ void buildStation() {
             air();
         if (i == 2)
             ops();
+        serviceHardware(i);
+        habitation(i);
         upload(shells[i]);
         if (i < 3)
             for (int d = 0; d < 2; d++) {
@@ -458,6 +464,8 @@ void animated(int r) {
             }
         }
     } else if (r == 1) {
+        if (here() == 1)
+            fans();
         for (int j = FILTER1; j <= FILTER3; j++) {
             float h = 1 - g.pct[j];
             if (h > 0)
@@ -507,6 +515,8 @@ void animated(int r) {
                 if (g.choice == 1)
                     box(q, .77, .062, 1.571, mix(navy, lemon, g.power[3]), 3);
                 else {
+                    if (s == -1 && i == 0)
+                        continue;
                     V a = q - X * (s * .655) - Y * .613;
                     for (int j = -10; j <= 10; j++) {
                         float h = .025 + (done(START) ? .19 : .025) * (.5 + .5 * sinf(clockS * 6 + j * .43));
@@ -519,10 +529,28 @@ void animated(int r) {
 #include "gloves.h"
 #include "equipment.h"
 #include "panels.h"
+// The shell owns its exit frame, so include the pressure throat on both
+// sides. Test against the camera planes after zoom, roll and aspect changes.
+bool bayInView(int index) {
+    V center = V{0, 1.75f, index * 8.f + 4.f} - eye;
+    auto outside = [&](V plane) {
+        float radius = 3.8f * fabsf(plane.x) + 2.1f * fabsf(plane.y) + 4.7f * fabsf(plane.z);
+        return plane.dot(center) + radius < 0;
+    };
+    for (int sign : signs)
+        if (outside(forward + right * (sign * focal / aspect)) || outside(forward + up * (sign * focal)))
+            return false;
+    return true;
+}
 void renderWorld() {
-    beginWorld(g.power, torch, g.choice);
+    beginWorld();
     int room = bay(eye.z);
     int last = stage();
+    for (int i = 0; i < 3; i++)
+        if (g.door[i] <= 0) {
+            last = i;
+            break;
+        }
     bool visible[4] = {};
     use(depthP);
     viewUniforms();
@@ -534,9 +562,7 @@ void renderWorld() {
             int i = room + k * delta;
             if (i < 0 || i > last || i >= 4 || visible[i])
                 continue;
-            if (i < room && forward.z > .86f && eye.z - i * 8 > 8.5f)
-                continue;
-            if (i > room && forward.z < -.86f && i * 8 - eye.z > .5f)
+            if (i != room && !bayInView(i))
                 continue;
             visible[i] = true;
             draw(shells[i], true);
@@ -546,13 +572,23 @@ void renderWorld() {
     }
     glColorMask(1, 1, 1, 1);
     glDepthFunc(515);
-    use(worldP);
+    // Separate the solid pass from the cutouts so early depth rejection
+    // can skip shading occluded surfaces on compatibility drivers.
+    worldUniforms(quality ? solidP : solidEcoP, g.power, torch, g.choice);
+    for (int i = 0; i < 4; i++)
+        if (visible[i])
+            draw(shells[i], true);
+    worldUniforms(quality ? worldP : ecoP, g.power, torch, g.choice);
     for (int i = 0; i < 4; i++) {
         if (!visible[i])
             continue;
-        draw(shells[i]);
-        animated(i);
-        instruments(i);
+        draw(shells[i], false, shells[i].solid);
+        // Through two pressure throats only the far wall and its exit
+        // are legible. Don't stream remote fingersized moving parts.
+        if (abs(room - i) < 2 || i == 3) {
+            animated(i);
+            instruments(i);
+        }
         if (i < 3) {
             float t = smooth(g.door[i]);
             if (t < 1) {

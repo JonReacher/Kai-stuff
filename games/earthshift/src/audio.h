@@ -3,7 +3,8 @@
 // The mixer is called by one audio thread. Each buffer gets a single copy of the game state.
 struct MixState {
     unsigned events;
-    float gain, fan, work, press, pan, charge, echoPan, brownout, brush;
+    float gain, fan, work, press, pan, charge, echoPan, brownout, brush, bus, pump, radio, buzz, leak,
+        machinePan, rfPan, busPan;
 };
 unsigned pending = 0;
 void play(Sound s) {
@@ -17,13 +18,27 @@ MixState gather(bool active) {
                   : mode == PLAY   ? 1.f
                                    : .58f,
                   (1 - clamp(fabsf(eye.z - 12) / 6)) * (.17f + .83f * g.power[1]),
-                  work && g.aim <= FILTER3 ? 1.f : 0.f,
+                  work && (needed(g.aim) == BRUSH || needed(g.aim) == VACUUM) ? 1.f : 0.f,
                   work && g.aim == VALVE ? 1.f : 0.f,
                   pan,
-                  work && g.aim > VALVE ? 1.f : 0.f,
+                  work && serviceTool(g.aim) ? 1.f : 0.f,
                   right.dot((V{here() % 2 ? 2.8f : -2.8f, 1, 8.f * here() + .45f} - eye).unit()),
                   sinf(PI * clamp(g.lampDip / 1.24f)),
                   kit.shown == BRUSH ? 1.f : 0.f};
+    s.gain *= volume;
+    auto falloff = [](V source) {
+        V d = source - eye;
+        return 1.f / (1 + .23f * d.dot(d));
+    };
+    V pump = jobs[FITTING].p, rf = jobs[TUNE].p, bus = jobs[TEN].p;
+    s.bus = falloff(bus) * (.16f + amps() / 30.f);
+    s.pump = falloff(pump) * g.power[1];
+    s.leak = falloff(pump) * (!done(FITTING));
+    s.radio = falloff(rf) * (done(TUNE) ? .26f : 1.f);
+    s.buzz = (.21f + g.power[here()]) * (.27f + .73f * sq(cosf(eye.z * PI / 4 - PI / 2)));
+    s.machinePan = (pump - eye).unit().dot(right);
+    s.busPan = (bus - eye).unit().dot(right);
+    s.rfPan = (rf - eye).unit().dot(right);
     pending = 0;
     return s;
 }
@@ -76,11 +91,21 @@ struct Mixer {
                 if (u > 2.82f)
                     continue;
                 times[i] += 1.f / RATE;
-                if (i == KNOCK) {
-                    far += (.119f * tone(115, u) + .071f * tone(239, u) + .22f * rumble) * expf(-6.8f * u) *
-                           clamp(u * 90);
-                    far += .039f * tone(353, u) * expf(-4.5f * u) * clamp(u * 55);
-                }
+                if (i == KEYCAP)
+                    e += (air * .15f + tone(742, u) * .08f) * expf(-102 * u) +
+                         .11f * hiss * expf(-74 * fabsf(u - .084f));
+                if (i == METAL_STEP)
+                    e += (.068f * tone(340, u) + .041f * tone(723, u)) * expf(-13 * u);
+                if (i == DETENT)
+                    e += (.162f * hiss + .102f * tone(234, u)) * expf(-54 * u);
+                if (i == SCAN)
+                    e += .061f * tone(714 + 2200 * u, u) * expf(-13 * u);
+                if (i == RATCHET || i == THREAD)
+                    e += (air * .139f + tone(i == THREAD ? 462 : 835, u) * .053f) * expf(-13 * u) *
+                         sq(tone(i == THREAD ? 26 : 16, u));
+                if (i == PULL || i == COUPLE)
+                    e += (.27f * hiss + .093f * tone(139, u)) *
+                         expf(-27 * fabsf(u - (i == PULL ? .39f : .245f)));
                 if (i == RELAY_CHATTER) {
                     far += .08f * (air + .5f * tone(504, u)) * expf(-36 * fabsf(u - .33f));
                     far += (.066f * hiss + .022f * tone(1180 - 285 * u, u)) * expf(-1.9f * u) * clamp(u * 36);
@@ -137,6 +162,14 @@ struct Mixer {
             echo[p] = .25f * (e + tool + far) + .23f * (left + rightTap);
             float l = dry + e + far * (1 - s.echoPan * .89f) + (1 - pan * .49f) * tool + left,
                   r = dry * .96f + e + far * (1 + s.echoPan * .89f) + (1 + pan * .49f) * tool + rightTap;
+            float hum = s.bus * (.056f * tone(100, t) + .015f * tone(300, t));
+            float motor = s.pump * (.05f * tone(67, t) + .12f * rumble) * (.83f + .17f * tone(4, t)) +
+                          .066f * air * s.leak;
+            float rf = s.radio * (.063f * air + .025f * tone(829, t) * sq(tone(2, t)));
+            float lamp = s.buzz * (.007f * tone(120, t) + .003f * tone(492, t));
+            float stereo = .79f * (hum * s.busPan + motor * s.machinePan + rf * s.rfPan);
+            l += hum + motor + rf + lamp - stereo;
+            r += hum + motor + rf + lamp + stereo;
             *out++ = (int16_t)(clamp(l * gain, -1, 1) * 31500);
             *out++ = (int16_t)(clamp(r * gain, -1, 1) * 31500);
             cursor++;

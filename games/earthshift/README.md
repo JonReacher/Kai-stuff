@@ -1,16 +1,18 @@
 # Earthshift
 
-You're the only technician on Lunar Relay 09. Check the badge count when the lights dim. Bring three bays back online and choose what to install in the fourth. Nothing can chase, injure or kill you. Take as long as you like.
+The last crew left Lunar Relay 09 on standby. As its maintenance engineer, bring the station back into service and commission a Glasshouse or an Observatory. Take your time. There are no enemies, timed failures or survival meters.
 
 ## Play on Windows
 
-[Download Earthshift.exe](Earthshift.exe?raw=true) for 64-bit Windows 10 or 11 with an OpenGL 2.1 compatibility driver. If you have the ZIP, extract it first. All artwork and sound are embedded. There is no installer or network requirement. This demo is unsigned. Progress lasts for one session.
+[Download Earthshift-Windows.zip](Earthshift-Windows.zip?raw=true), extract it and run [Earthshift-Remake-Windows.exe](Earthshift-Remake-Windows.exe?raw=true). The unsigned executable runs offline on 64-bit Windows 10 or 11 with an OpenGL 2.1 compatibility driver. All art and audio are embedded.
 
-Select **Begin shift**. Raise the scanner with **Q** or **X**. Read the instrument values, then open the case with **Tab** or **View**. Choose the vacuum. Center the first dust patch in your view and get close enough for the tool lights to turn blue. **Left click or tap RT once** and keep the patch in view. A second tap cancels work.
+Choose **Begin shift**. Walk over to the equipment and look directly at it. Your glove reaches for controls within arm’s reach. Click once or tap RT to use them. You can keep a tool equipped while operating an ordinary control. Use **Q** or **X** for the scanner if you need a reading. Hold focus to steady the view for small print.
 
-There is no crosshair or floating task list. The scanner identifies what you're looking at. Read the terminals beside the doors to check progress. Each door opens when its bay is ready. Choose a tool yourself when you need it. Dust requires the vacuum and clogged intakes require the brush. The breakers, pressure wheel, isolator lever and pushbuttons work by hand, even when you have a tool equipped. Walk within arm’s reach and look at the control. Your right glove will settle near it while your left hand supports any tool you’re carrying. Click or tap RT to operate the control. You can keep looking and moving. Step out of reach or turn away to let go.
+Open the case with **Tab** or **View**. The starting slots hold the scanner, vacuum, brush, ARC-9, PH2 driver and 19 mm wrench, in that order. With a cleaning or mechanical tool, tap once and keep the work in view. Tap again or turn away to stop. For electronic faults, aim the ARC-9 until its waveform shows a fault code and distance, then pulse once. Watch for the equipment to restart.
 
-Each of the first three bays has one corrupted device. Equip the **ARC-9** from the case (initially **slot 4**, or **LB** from empty hands). Its screen shows the device, direction and range. Follow the amber signal on the hardware until the corners turn blue and the pistol reads **LOCK**. Left click or tap **RT** once. A successful pulse stops the interference and the pistol reads **RESTORED**. You can repair a device before or after the other jobs in its bay. The ARC-9 has no damage mode.
+Use the physical **STAT**, **NET** and **LOG** keys below a wall screen for live readings, link diagnostics and crew records. Clicking the screen within reach cycles the pages. An illuminated **GO** on the hatch control means the seal is ready for release.
+
+**Continue** returns you to the aisle in the last saved bay. Windows checks for changes every two seconds and on exit. It stores completed work, case order, pressure, carrier selection and settings in `%LOCALAPPDATA%\Earthshift\relay09.dat`. A partially completed cleaning or tool stroke may need repeating. **Save and end shift** returns to the title. Choose **New shift** and confirm to replace your checkpoint.
 
 ## Controls
 
@@ -20,7 +22,8 @@ Each of the first three bays has one corrupted device. Equip the **ARC-9** from 
 | Move faster | Hold Shift | Click left stick while moving forward |
 | Toggle crouch | C or Ctrl | Click right stick |
 | Focus and steady the view | Hold right mouse | Hold LT |
-| Clean, fire a repair pulse or operate a control | Left click | RT |
+| Use a tool, pulse or operate a control | Left click | RT |
+| Turn the valve or pull the isolator | Hold and drag horizontally or down | Hold RT and move the right stick |
 | Open or close the case | Tab or I | View |
 | Highlight a slot in the case | Move mouse, arrows, WASD or 1–6 | D-pad or left stick |
 | Equip highlighted tool | Left click | A or RT |
@@ -36,31 +39,49 @@ Each of the first three bays has one corrupted device. Equip the **ARC-9** from 
 
 For the standard G7 Pro, connect by USB or its 2.4 GHz receiver on Windows. The game reads standard Xbox controls through XInput, including analog triggers and two vibration channels. The controller can be connected after launch. Disconnecting the active controller pauses play. For extra buttons, assign standard Xbox actions in GameSir Nexus. The game has no separate gyro, paddle or trigger-motor bindings.
 
-**Camera motion** defaults to Full. Reduced cuts head movement, removes turning blur and softens the lighting dips. The helmet feed has heavy snow, horizontal tracking errors, color fringing and rolling scan lines. Hold focus to steady your aim and reduce the interference while you read a panel. **Eco** caps the 3D scene at 480p and skips bloom, haze and strip reflections. Balanced caps the scene at 720p. **Fine** starts at up to 1080p, then adjusts internal resolution to the frame time. It keeps the lighting, textured surfaces, reflections and CRT effects active as the resolution changes. The menu always renders at window resolution. Vibration, look speed and sound are adjustable from the title and pause menus.
+## Display and comfort
 
-## Shift notes
+Open **Settings** at the title or while paused. Use left and right to adjust the selected row. F11 toggles fullscreen and F2 cycles graphics presets. Resize the window in windowed mode. **Render limit** sets the maximum internal 3D height from 360p to 1080p within the display size. Menus stay at display resolution.
 
-- **Service dock** — Vacuum three dust patches. Switch the breakers until the bus reads 24 A. You can switch them back off. Repair the terminal on the right of the air plant door.
-- **Air plant** — Brush all three intake screens. Tap the wheel to start. Watch the dial in the center of the wheel or the gauge below it. Tap again when the indicator reaches the green section. You can also hold and release in green. A miss resets the wheel. Repair the router to the left of the Operations door.
-- **Operations** — Repair the antenna monitor above the bus isolator. Pull the lever on the pedestal. Press the illuminated button under one of the two monitors to install that module.
-- **Expansion bay** — Press the round switch below the display to power the grow lamps in the Glasshouse or the receiver in the Observatory. When the console reads **Shift complete**, you can keep exploring. Pause and choose **End shift** to return to the title.
+| Graphics | Auto render limit | Rendering |
+|---|---|---|
+| Eco | 480p | Simplified lighting and tape effects, skips haze, bloom and phosphor history |
+| Balanced | 720p | Surface lighting, glass reflections, bloom and analog persistence |
+| Fine | 1080p | Adjusts scene resolution in response to frame times |
+
+For slower graphics, try **Eco** and a **360p** limit. Adjust **Look speed**, vertical field of view (54–88 degrees), head bob, volume and vibration separately. VHS / CRT defaults to 100%. Set it to 0% to remove the tape noise or up to 150% to intensify it. For less motion, set head bob below 30% to suppress turning blur and reduce lighting dips.
+
+<details>
+<summary>Shift walkthrough and puzzle solutions</summary>
+
+1. **Service dock.** Vacuum all three patches on the deck. Set the left distribution cabinet to 24 A with the 10 A and 14 A breakers on and the 6 A breaker off. Repair the E40 terminal on the right with the ARC-9. Press GO beside the hatch.
+2. **Air plant.** Use the PH2 driver on the screw in the center of intake B. When the shutter retracts, brush all three grilles at close range. Pull the CHANGE / B drawer by hand. Tighten the leaking P2 return union with the wrench. Set the wheel to 55–79 kPa. Tap for a small step, or hold and release in the green band. Drag horizontally for finer control. Partial settings persist and a high reading reverses the next automatic stroke.
+3. **Network.** Repair the E42 router to the left of the Operations hatch. Seat the LAN plug below it. Verify the link on NET. The service dock’s NET page now carries the reference frequency. Return to the air plant and release the Operations hatch.
+4. **Operations.** Repair the E43 antenna above the isolator. Pull the lever with a tap or drag it down. Turn the carrier selector beside the window until it locks at 143.6 MHz. Press the button under the desired module on the opposite wall. This selects the module for the rest of the shift. Release the hatch.
+5. **Expansion bay.** On the left as you enter, engage the H2O feed for the Glasshouse or the RF coupler for the Observatory. Press the round switch below the central display. When it reads SHIFT COMPLETE you can keep exploring. Check LOG in an earlier bay for the reply from Earth.
+
+</details>
 
 ## Build and test
 
-On Linux, install Python 3 and the ziglang 0.14.1 package. From this directory run `sh build.sh` to produce `build/Earthshift.exe` with Zig's bundled Windows toolchain.
+Run these commands from `games/earthshift` on Linux. The Windows build requires Python 3 and the `ziglang==0.14.1` Python package. The offscreen host requires g++, Pillow, the SDL2 runtime and an OpenGL driver such as Mesa.
 
-For the offscreen checks, install g++, Python with Pillow, the SDL2 runtime and a Mesa OpenGL driver. Run `sh check.sh`. The harness exercises both modules, wrong tools, swapping case slots, closed doors, overloading the bus, resetting the valve, backtracking menu selection, adaptive rendering and a complete shift driven by simulated XInput packets at 15, 30 and 60 frames per second. The tests check ARC-9 hits and misses, door interlocks, case swaps, out-of-reach controls, walking and looking during contact, releasing the wheel by moving away, the valve setting on release and the separate requirements for cleaning and manual controls. It writes frames to `build/`. These checks run on Linux. Windows device polling, audio drivers and physical controller vibration require hardware testing.
+```sh
+sh check.sh
+SDL_VIDEODRIVER=offscreen ./build/check bench
+sh build.sh
+```
 
-After testing, run `sh record.sh` with FFmpeg installed to record a scripted Glasshouse shift at 960 by 540 and 20 fps. The recording uses the simulation clock.
+The checks write PPM captures to `build/`, exercise both endings and simulate an Xbox controller at three input rates. The benchmark measures rendering separately. The build writes `build/Earthshift-Remake-Windows.exe` and `build/Earthshift-Windows.zip`, then verifies the archived executable. With FFmpeg installed, `sh record.sh` after the checks records a scripted Glasshouse shift at 960 × 540 using the simulation clock.
+
+See [the playtest report](PLAYTEST.md) in the repository for measurements, captures and hardware testing limits.
 
 ## Source guide
 
-- `src/game.h` handles movement, tasks, manual equipment and station events.
-- `src/station.h`, `src/engine.h` and `src/light.h` contain geometry, rendering, lighting and CRT effects.
-- `src/gloves.h` builds the white pressure gloves and solves the elbow, wrist and finger positions from the current view, stride, tool grips and physical controls. `src/arc.h` renders the ARC-9, its signal display and the discharge.
-- `src/equipment.h` and `src/panels.h` draw tools, the field case, the ECHO scanner and bay instruments in 3D.
-- `src/interface.h` draws the title and pause menus.
-- `src/audio.h` mixes station ambience, reactive machinery, tool sounds, glove movement, repair pulses, footsteps and distant knocks.
-- `src/pad.h` handles Xbox inputs and vibration. `src/windows.cpp` hosts the game. `src/test.cpp` hosts the offscreen checks and recorder.
+- `game.h` handles first-person input, reach, physical controls, collision and system interlocks. `checkpoint.h` defines saved progress.
+- `station.h`, `outfit.h` and `maintenance.h` build the rooms, fixtures and machinery. `engine.h` and `light.h` handle geometry, lighting and the analog image.
+- `gloves.h`, `handtools.h`, `arc.h` and `equipment.h` pose the arms, grip tools and render the case and instruments.
+- `panels.h` draws equipment readouts and terminals. `interface.h` handles the title and pause screens.
+- `audio.h` mixes the station and the suit. `pad.h` handles XInput. `windows.cpp` hosts the Windows game and writes the profile. `test.cpp` hosts the Linux tests, benchmark and recorder. All are under `src/`.
 
 The menu artwork, hardware texture atlas, lunar exterior and machinery ambience were generated for this project. The lettering uses rasterized Inter, DM Mono and Barlow Condensed under the SIL Open Font License. Notices are in `assets/`. The included type atlas is ready to use. See `glyphs.py` for the font paths used to regenerate it.

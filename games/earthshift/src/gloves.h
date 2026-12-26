@@ -2,8 +2,8 @@
 // A loft follows the joint centres. The cross section is oval at the cuff,
 // flatter over the palm and round at the phalanges. Sizes are in metres.
 namespace suit {
-const V canvas = rgb(0xf4f3ee), lining = rgb(0xaab3b4), thread = rgb(0xeae9de), rubber = rgb(0x929fa2),
-        seal = rgb(0x505d62), seam = rgb(0x989fa1);
+const V canvas = rgb(0xf4f3ee), lining = rgb(0xaab3b4), thread = rgb(0xeae9de), rubber = rgb(0x617077),
+        seal = rgb(0x505d62), seam = rgb(0x717e80);
 struct Loop {
     V p;
     float w, h;
@@ -114,14 +114,14 @@ void grip(V center, V top, V out, V curl, float radius, int side, float scale = 
 // The resting hands follow the torso with small counter-swings at each step.
 // Lowering the gaze brings the back of the gloves into view.
 Pose relaxed(int side) {
-    float phase = g.step * PI / .83f, motion = reduced ? .18f : 1.f;
+    float phase = g.step * PI / .83f, motion = bobScale;
     float swing = side * g.move * sinf(phase) * motion;
     float breath = sinf(g.signal * 1.92f + .35f * side) * motion;
     float lift = clamp(-g.pitch * .74f) * .038f - .031f * g.focus;
     V wrist =
-        eye + right * (side * (.294f + .009f * breath) - g.turnSpeed * .008f * motion) +
+        eye + right * (side * (.261f + .009f * breath) - g.turnSpeed * .008f * motion) +
         forward * (.373f + .054f * swing) +
-        up * (-.25f + .009f * side + lift + .009f * swing + .005f * breath - g.tiltSpeed * .006f * motion);
+        up * (-.259f + .009f * side + lift + .009f * swing + .005f * breath - g.tiltSpeed * .006f * motion);
     V along = (forward - right * (.37f * side) + up * (.125f + .07f * swing)).unit();
     V out = (up * .87 + right * (.47 * side)).unit();
     V across = along.cross(out).unit() * side;
@@ -159,13 +159,22 @@ Pose pointPose(V tip, V normal, float press) {
 }
 Pose controlPose(int t) {
     bool held = body.engaged == t;
+    if (t == CASSETTE || t == COMMISSION)
+        return handlePose(fixture(t), Z, X, Y, t == CASSETTE ? .023f : .041f, 1.1f, held ? 1.f : .65f);
+    if (t == PLUG)
+        return handlePose(fixture(t) - Z * .024, Y, X, Z, .054, 1.10, held ? 1.f : .6f);
+    if (t == TUNE) {
+        float a = -2.25f + .90f * g.dial;
+        return pointPose(fixture(t) - X * .049 + (Y * cosf(a) - Z * sinf(a)) * .072, -X, 0);
+    }
     if (t == VALVE || t == RELAY) {
         V point = t == VALVE ? spinner() : leverHandle();
         V standOff = surfaceNormal(t) * (held ? 0.f : .028f);
         return handlePose(point + standOff, -X, -Z, Y, t == VALVE ? .041f : .058f, 1.13f, held ? 1.f : .65f);
     }
     V normal = surfaceNormal(t);
-    return pointPose(fixture(t) + normal * (held ? 0.f : .038f), normal, breaker(t) ? 0.f : pressDepth(t));
+    return pointPose(fixture(t) + normal * (held ? 0.f : .038f), normal,
+                     t >= GARDEN && t <= START ? pressDepth(t) : 0.f);
 }
 void digit(const Finger &f, V across, float r, bool thumb) {
     V a = f.a, b = f.b, c = f.c, d = f.d;
@@ -281,19 +290,31 @@ void draw(const Pose &p, int side) {
         V end = mix(p.wrist, f.a, .91f) + n * (.024f * k);
         padPiece(start, end, a, .0125 * k, .0076 * k, thread);
         rod(start + n * .007f, end + n * .006f, .0012, lining, 15, 5);
+        padPiece(end + n * .001, mix(f.a, f.b, .43) + n * .012, a, .013, .006, lining);
+        for (int i = 0; i < 5; i++) {
+            V q = mix(start, end, .2f * i) + a * .008 + n * .005;
+            rod(q, q + along * .004, .001, seal, 15, 4);
+        }
     }
     for (int j = 0; j < 2; j++) {
         V pos = mix(p.wrist, front, .276f + .05f * j) + n * (.034f * k);
         rod(pos - a * (.036 * k), pos + a * (.036 * k), .0016, seam, 15, 6);
     }
+    V patch = mid + n * (.039 * k);
+    plane(patch, a * .061, along * .021, seal);
+    for (int j = 0; j < 6; j++)
+        plane(patch + n * .0007 + a * (.008 * j - .02), a * .004, along * (j % 2 ? .01 : .015),
+              j == 0 ? ochre : thread);
     digit(p.fingers[4], n, .0202f * k, true);
 }
 void drawBody() {
     for (int side : signs) {
         Pose p = relaxed(side);
         auto &m = mounts[side > 0];
-        if (m.valid)
-            p = blend(p, m.pose, smooth(kit.lift > .01f ? kit.lift : g.tool));
+        if (m.valid) {
+            float raise = kit.lift > .01f ? kit.lift : g.tool;
+            p = blend(p, m.pose, smooth(raise * 2.7f));
+        }
         if (side > 0 && body.total > 0) {
             float sum = hi(0, 1 - body.total);
             for (int t = SIX; t < NTASK; t++) {

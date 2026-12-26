@@ -22,29 +22,53 @@ struct Surface {
         face(x, y, z + .0035, .005, .001, black, 0);
     }
 };
-const V phosphor = rgb(0x86ffc5), brass = rgb(0xd39848), shellColor = rgb(0xb5b397);
+const V phosphor = rgb(0x86ffc5), shellColor = rgb(0xb5b397);
 void readings(int room, char *a, char *b) {
     if (room == 0) {
         snprintf(a, 40, "DUST   %d SITES", 3 - cleaned(DUST1));
         snprintf(b, 40, "BUS LOAD  %02d/24 A", amps());
     } else if (room == 1) {
         snprintf(a, 40, "AIRFLOW    %d/3", cleaned(FILTER1));
-        strcpy(b, done(VALVE) ? "PRESSURE STABLE" : "LOW PRESSURE");
+        if (!done(COVER))
+            strcpy(b, "PH2 / INTAKE B");
+        else if (cleaned(FILTER1) < 3)
+            strcpy(b, "BRUSH SCREENS");
+        else if (!done(CASSETTE))
+            strcpy(b, "CHANGE FILTER B");
+        else if (!done(FITTING))
+            strcpy(b, "P2 UNION LEAK");
+        else if (!done(PLUG))
+            strcpy(b, "02 LAN OPEN");
+        else
+            strcpy(b, done(VALVE) ? "PRESSURE STABLE" : "SET O2 / GREEN");
     } else if (room == 2) {
-        strcpy(a, done(RELAY) ? "UPLINK ONLINE" : "UPLINK OFFLINE");
-        strcpy(b, done(RELAY) ? "BERTH 04 OPEN" : "AUX BUS OPEN");
+        strcpy(a, done(TUNE) ? "UPLINK ONLINE" : !done(RELAY) ? "BUS OPEN" : "TUNE / RF");
+        strcpy(b, done(TUNE) ? "SELECT MODULE" : "REF / 01 NET");
     } else {
         strcpy(a, g.choice == 1 ? "GLASSHOUSE 04" : "OBSERVATORY 04");
-        strcpy(b, done(START) ? "SHIFT COMPLETE" : g.choice == 1 ? "LAMPS OFFLINE" : "NO CARRIER");
+        strcpy(b, done(START)        ? "SHIFT COMPLETE"
+                  : done(COMMISSION) ? "POWER READY"
+                  : g.choice == 1    ? "FEED CLOSED"
+                                     : "COUPLER OPEN");
     }
     if (room < 3 && restored(room)) {
-        strcpy(a, "SEAL RELEASED");
+        strcpy(a, done(GATE0 + room) ? "HATCH OPEN" : "RELEASE HATCH");
         snprintf(b, 40, "%02d / %s", room + 2,
                  room == 2 ? (g.choice == 1 ? "GLASSHOUSE" : "OBSERVATORY") : labels[room + 1]);
     }
 }
 void miniature(Surface s, Item item) {
-    if (item == SCANNER) {
+    if (item == DRIVER || item == WRENCH) {
+        bool d = item == DRIVER;
+        rod(s.pt(-.103, 0, 0), s.pt(.071, 0, 0), d ? .007 : .011, steel);
+        rod(s.pt(-.112, 0, 0), s.pt(-.011, 0, 0), d ? .027 : .016, d ? red : ink);
+        for (int j = 0; j < 4; j++)
+            s.slab(-.088 + .019 * j, 0, d ? .025 : .015, .007, d ? .028 : .016, .006, brass);
+        if (d)
+            rod(s.pt(.07, 0, 0), s.pt(.096, 0, 0), .011, ink);
+        else
+            ring(s.pt(.071, 0, 0), s.a, s.u, .032, .011, steel, 0, 14);
+    } else if (item == SCANNER) {
         s.slab(0, 0, .004, .137, .084, .049, steel);
         s.slab(-.014, 0, .031, .093, .071, .009, black);
         s.face(-.014, 0, .037, .082, .061, phosphor * .14, 12);
@@ -174,7 +198,7 @@ void scanner(V pos) {
     for (int i = 0; i < 5; i++)
         s.slab(.122, .017 - .009 * i, .016, .028, .004, .003, black);
     s.disc(.122, -.041, .015, .015, .006, iron);
-    s.disc(.122, -.041, .021, .010, .004, g.unease > 0 ? red : amber, 3);
+    s.disc(.122, -.041, .021, .010, .004, here() < 3 && !arc.fixed[here()] ? red : amber, 3);
     s.disc(.122, -.041, .025, .005, .001, lemon, 3);
     s.disc(.122, -.078, .015, .011, .019, black);
     V cord = s.pt(.122, -.078, .034);
@@ -199,25 +223,29 @@ void scanner(V pos) {
     s.face(-.018, .049, .037, .19, .001, phosphor);
     s.print(-.018, .026, .037, a1, .0165, phosphor);
     s.print(-.018, .005, .037, a2, .0165, phosphor);
-    static const char *targets[NTASK] = {"REGOLITH", "REGOLITH",   "REGOLITH",    "6 A",       "10 A",
-                                         "14 A",     "INTAKE A",   "INTAKE B",    "INTAKE C",  "O2 MANIFOLD",
-                                         "ISOLATOR", "GLASSHOUSE", "OBSERVATORY", "LINE POWER"};
-    const char *detail = g.aim >= 0     ? targets[g.aim]
-                         : g.unease > 0 ? "2 LIFE SIGNS"
-                         : done(START)  ? "CREW INBOUND"
-                                        : "1 LIFE SIGN";
-    if (here() < 3 && !arc.fixed[here()] && g.aim < 0 && g.unease <= 0)
+    static const char *targets[NTASK] = {
+        "REGOLITH",    "REGOLITH", "REGOLITH",    "6 A",      "10 A",       "14 A",        "INTAKE A",
+        "INTAKE B",    "INTAKE C", "O2 MANIFOLD", "ISOLATOR", "GLASSHOUSE", "OBSERVATORY", "LINE POWER",
+        "PH2 / COVER", "FILTER B", "19 MM UNION", "LAN PLUG", "RF CARRIER", "FEED",        "TERMINAL",
+        "TERMINAL",    "TERMINAL", "HATCH",       "HATCH",    "HATCH"};
+    const char *detail = g.aim >= 0                         ? targets[g.aim]
+                         : here() < 3 && !arc.fixed[here()] ? "CRC ERROR"
+                         : done(START)                      ? "CREW INBOUND"
+                                                            : "LOCAL BUS OK";
+    if (here() < 3 && !arc.fixed[here()] && g.aim < 0 && g.noticeT <= 0)
         detail = "ARC-9  /  FAULT";
     if (g.noticeT > 0 && g.notice)
         detail = g.notice;
     s.print(-.018, -.025, .038, detail, .016, lemon);
     for (int i = 0; i < 53; i++) {
         float t = clockS * 4 - i * .24f;
-        float h = .002 + (.006f + .012f * (g.unease > 0)) * sq(sinf(t)) * sq(sinf(t * .69f));
+        float h =
+            .002 + (.006f + .012f * (here() < 3 && !arc.fixed[here()])) * sq(sinf(t)) * sq(sinf(t * .69f));
         s.face(-.111f + i * .00356f, -.057, .038, .002, h, phosphor * .79f);
     }
 }
 #include "arc.h"
+#include "handtools.h"
 void carryTool() {
     if (mode != PLAY)
         return;
@@ -236,6 +264,11 @@ void carryTool() {
     V drag = (right * (-.007f * g.turnSpeed + .014f * g.move * sinf(g.step * 3.78f)) +
               up * (-.008f * g.tiltSpeed + .009f * g.move * sinf(g.step * 7.56f))) *
              weight;
+    if (kit.shown == DRIVER || kit.shown == WRENCH) {
+        handTool(dip, drag);
+        flush();
+        return;
+    }
     if (kit.shown == ARC) {
         drawArc(dip, drag);
         flush();
@@ -247,12 +280,27 @@ void carryTool() {
         flush();
         return;
     }
-    float working = g.working && needed(g.aim) == kit.shown ? 1.f : 0.f;
+    bool scrubbing = kit.shown == BRUSH;
+    float working = g.service >= 0 && needed(g.service) == kit.shown ? smooth(g.contact) : 0;
+    float progress = working ? g.pct[g.service] : 0;
     V base = eye + right * (.156f - .057f * g.focus) - up * (.081f + dip - .019f * g.focus) +
              forward * .499f + drag;
     V f = (forward - right * (.39f - .16f * g.focus) + up * (.018f + .145f * working)).unit();
     V u = f.cross(right).unit(), a = u.cross(f);
     V tip = base + f * .393;
+    if (working > 0) {
+        V q = jobs[g.service].p;
+        if (scrubbing) {
+            q = q + X * .176 + Z * (.165 * sinf(progress * PI * 7)) + Y * (.385 - progress * .77);
+        } else {
+            q = q + X * (.24 * sinf(progress * PI * 4)) + Z * (.26 - progress * .52);
+        }
+        V axis = (q - base).unit();
+        f = mix(f, axis, working).unit();
+        u = f.cross(right).unit();
+        a = u.cross(f);
+        tip = mix(base + f * .393, q - axis * (scrubbing ? .092f : .045f), working);
+    }
     // Pistol grip and forward collar share their frames with the two gloves.
     V handle = base + f * .01 - u * .132;
     rod(handle - u * .087, handle + u * .111, .03, ink, 0, 16);
@@ -270,7 +318,13 @@ void carryTool() {
             V p = base + f * (j * .042f + .012f);
             rod(p, p + f * .014, .076, j == 2 ? brass : ink, 0, 18);
         }
-        rod(base + f * .173, tip, .045, steel, 0, 18);
+        rod(base + f * .173, base + f * .339, .045, steel, 0, 18);
+        rod(base + f * .313, tip, .029, iron, 0, 14);
+        if ((tip - base).len() > .52f) {
+            V joint = mix(base + f * .32, tip, .47);
+            rod(base + f * .329, joint, .037, steel, 0, 14);
+            rod(joint, joint + f * .037, .041, brass, 0, 12);
+        }
         rod(tip - f * .085, tip - f * .041, .053, red, 0, 18);
         for (int j = 0; j < 6; j++) {
             V p = base + f * (.212f + j * .013f);
@@ -306,7 +360,7 @@ void carryTool() {
             seed = 496;
             for (int i = 0; i < 44; i++) {
                 float t = fmodf(clockS * 1.44f + rnd(), 1.f);
-                V dust = jobs[g.aim].p + right * ((rnd() - .5) * .55) + up * (rnd() * .238);
+                V dust = tip + right * ((rnd() - .5) * .55) + up * (rnd() * .238);
                 V p = mix(dust, tip, t) + up * (.17 * sinf(PI * t));
                 plane(p, right * .006, up * .008, lemon * (.38f + .52f * rnd()), 3);
             }
@@ -323,13 +377,12 @@ void carryTool() {
     letters(sleeve - u * .005 - a * .001, f, u, kit.shown == BRUSH ? "BR / 03" : "EX / 02", ink, 1, .017, 0,
             .5, 9);
     plane(base + u * .092 + f * .084, a * .072, f * .151, black);
-    int count = g.working && needed(g.aim) == kit.shown ? int(g.pct[g.aim] * 7) + 1 : 0;
-    for (int j = 0; j < 7; j++)
-        plane(base + u * .094 + f * (.029 + .018 * j), a * .061, f * .01,
-              j < count                    ? mint
-              : needed(g.aim) == kit.shown ? ice
-              : j == 0                     ? amber
-                                           : iron,
+    for (int j = 0; j < 3; j++)
+        plane(base + u * .094 + f * (.052 + .033 * j), a * .043, f * .018,
+              j == 0                                 ? amber
+              : j == 1 && needed(g.aim) == kit.shown ? ice
+              : g.working                            ? mint
+                                                     : iron,
               3);
     flush();
 }

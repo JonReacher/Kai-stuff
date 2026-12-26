@@ -311,6 +311,51 @@ double seconds() {
     QueryPerformanceFrequency(&f);
     return t.QuadPart / double(f.QuadPart);
 }
+// Write a new record first. Interrupted writes never replace a usable shift.
+WCHAR profilePath[MAX_PATH], staging[MAX_PATH];
+Profile previousProfile = {};
+bool loadProfile() {
+    WCHAR dir[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", dir, MAX_PATH);
+    if (!n || n > MAX_PATH - 35) {
+        saveFailed = true;
+        return false;
+    }
+    lstrcatW(dir, L"\\Earthshift");
+    CreateDirectoryW(dir, nullptr);
+    lstrcpyW(profilePath, dir);
+    lstrcatW(profilePath, L"\\relay09.dat");
+    lstrcpyW(staging, dir);
+    lstrcatW(staging, L"\\relay09.tmp");
+    HANDLE h = CreateFileW(profilePath, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+        return false;
+    DWORD nread;
+    bool ok = ReadFile(h, &previousProfile, sizeof(Profile), &nread, nullptr) && nread == sizeof(Profile);
+    CloseHandle(h);
+    return ok && previousProfile.load() && previousProfile.fullscreen;
+}
+void persistProfile() {
+    if (!profilePath[0])
+        return;
+    if (mode != TITLE)
+        checkpoint.store();
+    Profile profile = {};
+    profile.save(full);
+    if (!memcmp(&profile, &previousProfile, sizeof profile))
+        return;
+    saveFailed = true;
+    HANDLE h = CreateFileW(staging, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+        return;
+    DWORD written;
+    bool ok = WriteFile(h, &profile, sizeof profile, &written, nullptr) && written == sizeof profile;
+    CloseHandle(h);
+    if (ok && MoveFileExW(staging, profilePath, MOVEFILE_REPLACE_EXISTING)) {
+        previousProfile = profile;
+        saveFailed = false;
+    }
+}
 int WINAPI WinMain(HINSTANCE h, HINSTANCE, LPSTR, int) {
     SetProcessDPIAware();
     WNDCLASSA wc = {};
@@ -359,10 +404,12 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE, LPSTR, int) {
     InitializeCriticalSection(&guard);
     ending = CreateEvent(0, TRUE, FALSE, 0);
     HANDLE audio = CreateThread(0, 0, soundThread, 0, 0, 0);
+    if (loadProfile())
+        toggleFull();
     ShowWindow(hwnd, SW_SHOW);
     UpdateWindow(hwnd);
     timeBeginPeriod(1);
-    double last = seconds();
+    double last = seconds(), nextSave = last + 2;
     while (running) {
         memset(hit, 0, sizeof hit);
         in = {};
@@ -378,6 +425,10 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE, LPSTR, int) {
             inputs();
             controls();
             update();
+        }
+        if (now >= nextSave) {
+            persistProfile();
+            nextSave = now + 2;
         }
         motors(active && running);
         MixState s = gather(active);
@@ -396,6 +447,7 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE, LPSTR, int) {
         if (remain > .002)
             Sleep(DWORD(remain * 1000 - 1));
     }
+    persistProfile();
     motors(false);
     timeEndPeriod(1);
     SetEvent(ending);

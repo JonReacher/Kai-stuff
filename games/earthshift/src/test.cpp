@@ -2,6 +2,7 @@
 #include "audio.h"
 #include "pad.h"
 #include <assert.h>
+#include <chrono>
 extern "C" {
 int SDL_Init(unsigned);
 int SDL_GL_SetAttribute(int, int);
@@ -122,6 +123,18 @@ void work(int task, float hold = -1) {
         b.use = true;
         tick(b);
         if (j == n / 2 && !capture) {
+            if (task == COVER)
+                save("build/driver.ppm");
+            if (task == FITTING)
+                save("build/wrench.ppm");
+            if (task == CASSETTE)
+                save("build/cassette.ppm");
+            if (task == PLUG)
+                save("build/connector.ppm");
+            if (task == COMMISSION)
+                save("build/commission.ppm");
+            if (task == GATE0)
+                save("build/hatch.ppm");
             if (task == FILTER2)
                 save("build/brush.ppm");
             if (task == VALVE)
@@ -222,6 +235,8 @@ void approach(float x, float z, bool pad = false) {
     }
 }
 void padRoute() {
+    checkpoint = {};
+    openPage(ROOT);
     change(TITLE);
     controller = true;
     sim.reset();
@@ -245,11 +260,11 @@ void padRoute() {
         padLook(needed(job) == EMPTY ? fixture(job) : jobs[job].p);
         assert(g.aim == job);
         padTick(0, 220);
+        if (job == VALVE)
+            for (int i = 1; i < int(1.22f * fps); i++)
+                padTick(0, 220);
         padTick();
         if (job == VALVE) {
-            idle(1.17f);
-            padTick(0, 221);
-            padTick();
             idle(.46f);
         } else
             idle(jobs[job].seconds + (needed(job) == EMPTY ? 1.18f : .13f));
@@ -257,7 +272,8 @@ void padRoute() {
     };
     auto zap = [&](int r) {
         assert(kit.shown == EMPTY && !arc.fixed[r] && !restored(r));
-        button(0x100);
+        for (int i = 0; i < 3; i++)
+            button(0x100);
         idle(.5);
         assert(kit.shown == ARC);
         padLook(devices[r].center);
@@ -288,14 +304,26 @@ void padRoute() {
     useRT(FOURTEEN);
     approach(0, 5.36, true);
     zap(0);
-    idle(1.74);
+    auto openGate = [&](int r) {
+        float z = r * 8 + (r == 2 ? 23.02f - 16 : 6.68f);
+        approach(1.52, z, true);
+        useRT(GATE0 + r);
+        idle(1.74);
+        approach(0, z, true);
+    };
+    openGate(0);
     walkTo(12.37);
+    approach(-1.33, 12.64, true);
     assert(kit.chosen == EMPTY);
     padLook(jobs[FILTER1].p);
     padTick(0, 240);
     padTick();
     idle(1.4);
     assert(!done(FILTER1) && kit.shown == EMPTY);
+    button(0x100);
+    button(0x100);
+    idle(.54);
+    useRT(COVER);
     button(0x100);
     button(0x100);
     idle(.53);
@@ -306,21 +334,44 @@ void padRoute() {
     button(0x2000);
     idle(.29);
     assert(kit.shown == EMPTY);
+    approach(-1.56, 12.64, true);
+    useRT(CASSETTE);
+    approach(1.38, 12.61, true);
+    button(0x100);
+    idle(.5);
+    useRT(FITTING);
+    button(0x2000);
+    idle(.48);
     approach(1.25, 11.1, true);
     useRT(VALVE);
+    approach(-1.84, 14.62, true);
+    useRT(PLUG);
     approach(0, 12.36, true);
     zap(1);
-    idle(1.74);
+    openGate(1);
     walkTo(20.11);
     assert(kit.chosen == EMPTY);
     approach(1.70, 20.36, true);
     useRT(RELAY);
     zap(2);
+    approach(1.43, 19.15, true);
+    for (int i = 0; i < carrier; i++) {
+        padLook(jobs[TUNE].p);
+        assert(g.aim == TUNE);
+        padTick(0, 220);
+        padTick();
+        idle(.33f);
+    }
+    assert(done(TUNE));
     assert(kit.chosen == EMPTY);
     approach(-1.48, 20.94, true);
     useRT(RADIO);
-    approach(0, 21.06, true);
-    idle(1.74);
+    approach(0, 23, true);
+    openGate(2);
+    walkTo(25.66);
+    approach(-1.28, 25.98, true);
+    useRT(COMMISSION);
+    approach(0, 26.28, true);
     walkTo(28.03);
     approach(0, 28.49, true);
     useRT(START);
@@ -453,6 +504,8 @@ void inventoryTests() {
 }
 void run(int choice) {
 
+    checkpoint = {};
+    openPage(ROOT);
     change(TITLE);
     wait(capture ? 1.5 : .1);
     save("build/title.ppm");
@@ -463,6 +516,7 @@ void run(int choice) {
     assert(mode == PLAY);
     save("build/dock.ppm");
     if (!capture) {
+        assert(!enabled(GATE0));
         Input move = {};
         move.z = 1;
         for (int i = 0; i < fps * 4; i++)
@@ -538,11 +592,39 @@ void run(int choice) {
     approach(0, 5.36);
     repair(0);
     assert(amps() == 24 && restored(0));
+    auto openGate = [&](int r) {
+        float z = r * 8 + (r == 2 ? 7.02f : 6.68f);
+        approach(1.52, z);
+        assert(!g.door[r]);
+        work(GATE0 + r, .25);
+        wait(1.7);
+        assert(g.door[r] > .99);
+        approach(0, z);
+    };
+    openGate(0);
     look({0, 1.4, 8}, .65);
     wait(1.24);
     walk(9.22);
     save("build/air.ppm");
     walk(12.37);
+    if (!capture) {
+        look(jobs[FILTER1].p, .6);
+        assert(g.aim != FILTER1);
+    }
+    approach(-1.33, 12.64);
+    if (!capture) {
+        work(COVER);
+        assert(!done(COVER) && !enabled(FILTER2));
+        pressTool(DRIVER);
+        work(COVER, .36);
+        assert(!done(COVER) && g.runningTask == COVER);
+        pressTool(EMPTY);
+        assert(g.runningTask == -1 && !done(COVER));
+    }
+    pressTool(DRIVER);
+    work(COVER);
+    wait(.55f);
+    assert(done(COVER) && enabled(FILTER2));
     if (!capture) {
         pressTool(VACUUM);
         work(FILTER1);
@@ -553,6 +635,14 @@ void run(int choice) {
     work(FILTER2);
     work(FILTER3);
     pressTool(EMPTY);
+    approach(-1.56, 12.64);
+    work(CASSETTE);
+    assert(done(CASSETTE));
+    approach(1.38, 12.61);
+    pressTool(WRENCH);
+    work(FITTING);
+    assert(done(FITTING));
+    pressTool(EMPTY);
     look(jobs[VALVE].p, .96);
     approach(1.25, 11.10);
     if (!capture) {
@@ -561,27 +651,68 @@ void run(int choice) {
         assert(body.reach[VALVE] > .95f);
         Input on = {};
         on.use = true;
-        tick(on);
-        tick();
-        wait(.41);
-        assert(g.valveHeld && g.pct[VALVE] > .17f);
+        for (int i = 0; i < 8; i++)
+            tick(on);
+        assert(g.valveHeld && g.pct[VALVE] > .12f);
         float angle = g.yaw;
-        Input freeLook = {};
-        freeLook.dx = 57;
-        tick(freeLook);
-        assert(g.yaw > angle + .1f && g.valveHeld);
+        on.dx = 6;
+        tick(on);
+        assert(g.dragging && g.yaw == angle);
+        tick();
+        assert(!g.valveHeld && !done(VALVE) && g.pct[VALVE] > .12f);
+        float partial = g.pct[VALVE];
         approach(.46, 11.10);
-        assert(!g.valveHeld && !done(VALVE) && g.pct[VALVE] == 0);
-        approach(1.25, 11.10);
-        work(VALVE, .25);
-        assert(!restored(1) && g.pct[VALVE] == 0);
-    }
-    work(VALVE, 1.31);
+        assert(!inReach(VALVE) && g.pct[VALVE] == partial);
+        approach(1.25, 11.1);
+        work(VALVE, .93f);
+    } else
+        work(VALVE, 1.25);
     assert(done(VALVE) && valveSetting() >= .55f && valveSetting() <= .79f);
+    approach(-1.84, 14.62);
+    work(PLUG);
+    assert(done(PLUG) && !linked());
     look({0, 1.46, 16}, .73);
     approach(0, 12.36);
     repair(1);
-    assert(restored(1));
+    assert(restored(1) && linked());
+    if (!capture) {
+        checkpoint.store();
+        Profile disk = {};
+        disk.save(false);
+        newShift();
+        assert(!linked());
+        assert(disk.load());
+        checkpoint.resume();
+        wait(.32);
+        assert(linked() && done(CASSETTE) && restored(1) && g.door[0] == 1);
+        approach(0, 12.36);
+    }
+    // Read the recovered carrier from the dock over the repaired network.
+    look({0, 1.44, 7.4}, .82);
+    approach(0, 6.85);
+    approach(2.08, 6.69);
+    look({2.39, 1.52, 7.39}, .7);
+    wait(.3);
+    assert(g.aim == TERM0);
+    Input key = {};
+    key.use = true;
+    tick(key);
+    wait(.43);
+    assert(g.page[0] == 1);
+    save("build/network.ppm");
+    if (!capture) {
+        tick(key);
+        wait(.46);
+        assert(g.page[0] == 2);
+        save("build/log.ppm");
+        tick(key);
+        wait(.46);
+        assert(g.page[0] == 0);
+    }
+    approach(0, 6.85);
+    look({0, 1.53, 16}, 1);
+    walk(13.42);
+    openGate(1);
     look({0, 1.4, 16}, .61);
     wait(1.2);
     walk(17.05);
@@ -604,7 +735,15 @@ void run(int choice) {
     assert(done(RELAY) && kit.chosen == EMPTY);
     save("build/lever-down.ppm");
     repair(2);
+    assert(!enabled(RADIO) && enabled(TUNE));
+    approach(1.43, 19.15);
+    for (int i = 0; i < carrier; i++) {
+        work(TUNE);
+        wait(.31);
+        assert(g.channel == i + 1);
+    }
     assert(enabled(RADIO) && enabled(GARDEN));
+    save("build/carrier.ppm");
     look({0, 1.48, 24}, .43);
     int module = choice == 1 ? GARDEN : RADIO;
     look(jobs[module].p, .73);
@@ -625,10 +764,16 @@ void run(int choice) {
     assert(g.choice == choice);
     assert(!enabled(GARDEN) && !enabled(RADIO));
     look({0, 1.6, 24}, .63);
-    approach(0, 21.11);
+    approach(0, 23);
+    openGate(2);
     wait(1.3);
     walk(25.12);
     save(choice == 1 ? "build/garden.ppm" : "build/radio.ppm");
+    assert(!enabled(START));
+    approach(-1.28, 25.98);
+    work(COMMISSION);
+    assert(enabled(START));
+    approach(0, 26.28);
     walk(28.03);
     approach(0, 28.49);
     aim(START);
@@ -643,6 +788,13 @@ void run(int choice) {
     look(jobs[START].p + Y * .39, .54);
     wait(1.38);
     assert(stage() == 4 && mode == PLAY);
+    if (!capture) {
+        checkpoint.store();
+        assert(checkpoint.valid());
+        Checkpoint corrupt = checkpoint;
+        corrupt.items[0] = corrupt.items[1];
+        assert(!corrupt.valid());
+    }
     wait(1.9);
     save("build/end.ppm");
     b = {};
@@ -660,16 +812,60 @@ void run(int choice) {
     for (int i = 0; i < fps * 3; i++)
         tick(b);
     assert(here() == 2);
-    printf("Completed branch %d and returned to operations.\n", choice);
+    assert(done(START));
+    checkpoint.resume();
+    wait(.4);
+    assert(stage() == 4 && g.choice == choice && here() == 3);
+    printf("Completed branch %d, returned to operations and resumed the finished shift.\n", choice);
 }
 void displayTests() {
+    checkpoint = {};
+    openPage(ROOT);
     change(TITLE);
     Input b = {};
     b.mx = (menuX() + menuWidth() - .5f) * H / 720;
     b.my = (menuTop() + rowHeight * 1.5f) * H / 720;
     b.click = true;
     tick(b);
-    assert(selection == 1 && quality == 2);
+    assert(page == SETTINGS && selection == 0);
+    save("build/settings.ppm");
+    b = {};
+    b.plus = true;
+    tick(b);
+    assert(quality == 2);
+    setting(1, 1);
+    assert(renderLimit == 1);
+    setting(1, -1);
+    setting(2, 1);
+    assert(full);
+    setting(2, 1);
+    setting(4, 1);
+    assert(fov == 70);
+    setting(4, -1);
+    setting(6, -1);
+    assert(analog < 1);
+    setting(6, 1);
+    setting(7, -1);
+    assert(volume < .8f);
+    setting(7, 1);
+    b = {};
+    b.back = true;
+    tick(b);
+    assert(page == ROOT);
+    b = {};
+    b.next = true;
+    tick(b);
+    tick(b);
+    b = {};
+    b.accept = true;
+    tick(b);
+    assert(page == GUIDE);
+    save("build/controls.ppm");
+    tick(b);
+    assert(page == ROOT);
+    b = {};
+    b.next = true;
+    tick(b);
     b = {};
     b.prev = true;
     tick(b);
@@ -697,16 +893,95 @@ void displayTests() {
     save("build/paused.ppm");
     b = {};
     b.mx = (menuX() + 45) * H / 720;
-    b.my = (menuTop() + rowHeight * 7.5f) * H / 720;
+    b.my = (menuTop() + rowHeight * 3.5f) * H / 720;
     b.click = true;
     tick(b);
-    assert(mode == TITLE && running);
+    assert(mode == TITLE && running && checkpoint.valid());
+    b = {};
+    b.accept = true;
+    tick(b);
+    assert(mode == PLAY);
     quality = 1;
     resolution = {};
     puts("Menu hit regions, pause and adaptive Fine resolution passed.");
 }
-int main(int argc, char **) {
-    capture = argc > 1;
+// Render the same dock view with the aisle sealed and then open. This
+// path uses wall time and readback so queued GPU work is charged, too.
+void benchmark() {
+    for (int preset = 0; preset < 3; ++preset) {
+        quality = preset == 2 ? 1 : 0;
+        renderLimit = preset == 0 ? 1 : 0;
+        for (int open = 0; open < 2; ++open) {
+            newShift();
+            if (open) {
+                for (float &v : g.pct)
+                    v = 1;
+                g.choice = 1;
+                for (bool &v : arc.fixed)
+                    v = true;
+                for (float &v : g.door)
+                    v = 1;
+                for (float &v : g.power)
+                    v = 1;
+            }
+            auto frame = []() {
+                tick();
+                render();
+                glReadPixels(0, 0, 1, 1, RGB, 5121, buf);
+            };
+            for (int i = 0; i < 5; i++)
+                frame();
+            auto start = std::chrono::steady_clock::now();
+            for (int i = 0; i < 30; i++)
+                frame();
+            double ms =
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() * 1000 / 30;
+            printf("%s %dp, %s: %.2f ms/frame, %.2f fps\n", presets[quality], rh, open ? "open" : "sealed",
+                   ms, 1000 / ms);
+            assert(!glGetError());
+            fflush(stdout);
+        }
+    }
+}
+void audioTests() {
+    static_assert(NSOUNDS < 32, "event mask");
+    newShift();
+    tick();
+    int16_t samples[2048];
+    MixState silent = {};
+    for (int sound = 0; sound < NSOUNDS; sound++) {
+        Mixer reference = {}, test = {};
+        reference.init();
+        test.init();
+        MixState audio = gather(true);
+        audio.events = 0;
+        int16_t base[2048];
+        bool heard = false;
+        for (int i = 0; i < 18; i++) {
+            reference.buffer(base, 1024, audio);
+            audio.events = i == 0 ? 1u << sound : 0;
+            test.buffer(samples, 1024, audio);
+            audio.events = 0;
+            if (memcmp(base, samples, sizeof base))
+                heard = true;
+        }
+        assert(heard);
+    }
+    Mixer mute = {};
+    mute.init();
+    mute.buffer(samples, 1024, silent);
+    for (auto v : samples)
+        assert(!v);
+    puts("Every sound event changes PCM output. Muted start is silent.");
+    change(TITLE);
+}
+int main(int argc, char **argv) {
+    bool measure = argc > 1 && !strcmp(argv[1], "bench");
+    if (measure) {
+        W = 960;
+        H = 540;
+    }
+    capture = argc > 1 && !strcmp(argv[1], "record");
     if (capture) {
         fps = 20;
         W = 960;
@@ -729,8 +1004,14 @@ int main(int argc, char **) {
     mixer.init();
     printf("Render device %s\n", glGetString(7937));
     fflush(stdout);
-    if (!capture)
+    if (measure) {
+        benchmark();
+        return 0;
+    }
+    if (!capture) {
+        audioTests();
         displayTests();
+    }
     run(1);
     if (capture) {
         pclose(movie);
@@ -746,4 +1027,5 @@ int main(int argc, char **) {
             padRoute();
         }
     }
+    return 0;
 }

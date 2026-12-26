@@ -20,7 +20,10 @@ void receiverGlass(Surface s) {
                           : z < 0                ? "TURN"
                           : fabsf(x) > fabsf(dy) ? (x < 0 ? "LEFT" : "RIGHT")
                                                  : (dy > 0 ? "UP" : "DOWN");
-        snprintf(label, sizeof(label), "%s %.1fM", dir, range);
+        if (lock)
+            snprintf(label, sizeof(label), "E4%d %.1fM", r == 0 ? 0 : r + 1, range);
+        else
+            snprintf(label, sizeof(label), "%s %.1fM", dir, range);
     } else
         strcpy(label, ack ? "RESTORED" : "NO FAULT");
     s.print(0, .025, .010, fault ? devices[r].name : ack ? "CRC  OK" : "BUS CLEAR", .0155, shade);
@@ -82,7 +85,29 @@ void drawArc(float dip, V drag) {
     casting(base, a * .183, u * .139, f * .249, .025, iron);
     casting(base + f * .031, a * .186, u * .141, f * .132, .021, shellColor);
     casting(base + f * .098, a * .174, u * .125, f * .048, .016, ink);
-    // Recessed sight and the high-voltage deck.
+    // Recessed induction deck. A three-position status bank is visible
+    // above the CRT even when the bottom grip falls outside the view.
+    for (int i = -1; i <= 1; i++) {
+        V key = s.pt(i * .058, .076, -.026) + u * (i == 1 ? -.007 * kick : 0);
+        casting(key, a * .046, u * .022, f * .041, .004, ink);
+        casting(key + u * .008, a * .039, u * .018, f * .032, .003, i == 1 ? red : cream);
+        plane(key - f * .021, a * .031, u * .007,
+              i == 1   ? (kick > 0 ? white : amber)
+              : i == 0 ? (arc.target >= 0 ? mint : iron)
+                       : ice,
+              3);
+    }
+    for (int i = 0; i < 4; i++) {
+        V ridge = handle - u * .067 + u * (.034 * i);
+        rod(ridge, ridge + u * .008, .032, iron);
+    }
+    s.slab(.108, 0, -.062, .019, .119, .081, ink);
+    for (int i = 0; i < 9; i++) {
+        s.slab(.117, .045 - .011 * i, -.068, .008, .005, .061, steel);
+    }
+    s.slab(-.088, .003, .002, .008, .083, .012, ink);
+    s.face(-.088, .003, .009, .005, .074, arc.target >= 0 ? mint : amber);
+
     s.slab(0, .072, -.148, .095, .016, .141, black);
     for (int i = 0; i < 6; i++)
         s.slab(0, .082, -.11 - i * .018, .086, .005, .009, steel);

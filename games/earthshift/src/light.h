@@ -16,7 +16,7 @@ const char *worldFS = R"GLSL(#version 120
 varying vec3 P,N,C,T;
 uniform vec3 eye,fo;
 uniform sampler2D noiseT,fontT,skyT,materialT;
-uniform float closeUp;
+uniform float closeUp,tape;
 uniform float time,rich,torch,branch,powerDip;
 uniform vec4 power;
 vec3 diffuse,gloss,n,v;
@@ -44,19 +44,39 @@ void main(){
  n=normalize(N);if(dot(n,v)<0.)n=-n;
  float dist=length(eye-P);
  vec3 albedo=C;
- if(m==12.){gl_FragColor=vec4(C*(.93+.07*cos(uv.y*560.)),1.);return;}
+ if(m==12.||m==10.){
+  vec2 q=2.*uv-1.;
+  float curve=dot(q,q);
+  float scan=.16*cos(uv.y*(1.+.037*curve)*530.+time*12.);
+  float flyback=1.-smoothstep(.005,.083,abs(fract(uv.y+.36*time)-.5));
+  float sheen=smoothstep(.45,1.,1.-abs(q.x+q.y*.31+.62))*smoothstep(.06,.96,-q.y);
+  float bevel=smoothstep(.8,1.,max(abs(q.x),abs(q.y))+.047*curve);
+  vec3 cathode=C*(1.12-.3*curve+tape*(scan+.42*flyback))+.064*sheen;
+  gl_FragColor=vec4(mix(cathode,vec3(.008,.013,.014),bevel),1.);return;
+ }
  if(m==8.){
   vec2 sky=(uv-.5)*vec2(1.,abs(n.z)>.5?.63:.79)+.5;
   sky+=vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)*.062;
   vec3 env=texture2D(skyT,clamp(sky,.001,.999)).rgb;
-  gl_FragColor=vec4(env*vec3(.92,1.02,1.16)+vec3(.009,.018,.028),1);return;
+  vec3 film=texture2D(noiseT,uv*vec2(2.,1.)).rgb;
+  float scratches=(1.-smoothstep(.015,.12,film.b))*.21;
+  float frost=.14*pow(max(abs(uv.x-.5),abs(uv.y-.5))*2.,5.);
+  gl_FragColor=vec4(env*vec3(.97,1.01,1.05)+vec3(.006,.013,.017)+
+       vec3(.62,.73,.79)*(scratches+frost*film.r+.033*film.r),1);return;
  }
+#ifndef OPAQUE
  if(m==4.||m==9.){
   float a=texture2D(fontT,uv).r;if(a<.30)discard;
   albedo*=.4+.6*a;
  }
- if(m==3.||m==4.||m==10.){
-  if(m==10.)albedo*=.8+.16*sin(uv.y*320.)+.04*sin(time*69.);
+#endif
+
+ if(m==3.||m==4.||m==16.){
+  if(m==4.)albedo*=1.-tape*(.055+.07*sin(gl_FragCoord.y*3.14+time*8.));
+  if(m==16.){
+    float hot=P.z<8.?power.x:P.z<16.?power.y:P.z<24.?power.z:power.w;
+    albedo=mix(vec3(.62,.382,.16)*(.52+.3*step(.0,P.x)),C,hot)*powerDip;
+  }
   gl_FragColor=vec4(albedo,1);return;
  }
  vec3 an=abs(n);
@@ -68,12 +88,15 @@ void main(){
  float scuff=grain.z-.5;
  float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
  float oc=1.;
+#ifndef OPAQUE
  if(m==6.){
   vec2 t=(uv-.5)*2.;
   float d=length(t)+grime*.87+.16*fine;
   if(d>.87)discard;
   albedo*=.52+fine*.65+grime*.39+abs(d-.4)*.85;
  }
+#endif
+
  if(m==5.)albedo*=mix(1.,.11,step(.5,fract((surface.x+surface.y)*6.)));
  // The four padded regions are enamel, deck plate, access hatch and intake.
  // A single material lookup supplies diffuse detail and variations in polish.
@@ -106,6 +129,13 @@ void main(){
     albedo*=.965+weave.x*weave.y*.097+grime*.12;
     n=normalize(n+vec3(fine,grime,scuff)*.09);
  }
+ if(m==1.&&abs(P.x)<.68){
+    vec2 stud=fract(uv*vec2(16.,17.))-.5;
+    float dotR=length(stud);
+    float tread=1.-smoothstep(.29,.38,dotR);
+    albedo=mix(albedo,vec3(.135,.145,.14)*(.85+.28*tread),.74);
+    n=normalize(n+vec3(stud.x,0.,stud.y)*tread*.36);
+ }
  if(m==1.){
     n=normalize(n+vec3(.12*scuff+.065*grime,.0,.085*fine+.07*grime));
  }else if(m==0.||m==13.||m==14.){
@@ -116,22 +146,35 @@ void main(){
  float room=floor(P.z/8.);
  float z=mod(P.z,8.);
  float fixedUp=room<1.?power.x:room<2.?power.y:room<3.?power.z:power.w;
- vec3 lampTint=vec3(.53,.78,1.);
- if(room==1.)lampTint=vec3(.46,.95,.92);
- if(room==2.)lampTint=vec3(.58,.75,1.);
+ vec3 lampTint=vec3(.91,.93,.87);
+ if(room==1.)lampTint=vec3(.67,.96,.83);
+ if(room==2.)lampTint=vec3(.72,.84,.98);
  if(room>2.)lampTint=branch<1.5?vec3(.94,1.,.66):vec3(.52,.78,1.);
- vec3 key=lampTint*(.68+.58*fixedUp)*powerDip;
- diffuse=vec3(.041,.062,.087)+lampTint*.046*max(n.y,0.);
+ vec3 key=mix(mix(lampTint,vec3(1.,.58,.26),.36)*.78,lampTint*1.79,fixedUp)*powerDip;
+ diffuse=vec3(.080,.093,.107)+lampTint*.046*max(n.y,0.);
  gloss=vec3(0);
  shine=m==1.?.96:.39;
  vec3 p=vec3(P.xy,z);
  lamp(vec3(0.,3.08,2.)-p,key,.95);
  lamp(vec3(0.,3.08,6.)-p,key,1.);
- vec3 amber=vec3(.55,.53,.46);
- vec3 blue=vec3(.14,.51,.94);
+ vec3 amber=vec3(1.09,.732,.417);
+ vec3 blue=vec3(.36,.628,.94);
  lamp(vec3(-2.35,2.19,4.75)-p,room==1.?blue:amber,.87);
  lamp(vec3(2.56,2.30,3.23)-p,room==1.?amber:blue,.83);
- lamp(vec3(0.,2.5,7.43)-p,mix(amber,vec3(.12,1.,.62),fixedUp)*.64,.54);
+ lamp(vec3(0.,2.5,7.43)-p,mix(amber,vec3(.48,1.,.7),fixedUp)*.85,.54);
+ float prior=room<1.?0.:room<2.?power.x:room<3.?power.y:power.z;
+ diffuse+=vec3(.53,.52,.392)*prior*(1.-smoothstep(0.,2.68,z))*(1.-smoothstep(.89,1.7,abs(P.x)));
+ if(room==0.||room==2.||room>2.){
+    // Project the aperture and mullions along a single hard solar direction.
+    bool endWall=room>2.;
+    float travel=endWall?7.76-z:3.0-p.x;
+    float pane=endWall?p.x+.4*travel:z-.39*travel-3.23;
+    float sill=p.y+travel*.47-(endWall?1.86:1.69);
+    float aperture=(1.-smoothstep(.95,1.,max(abs(pane)/(endWall?2.78:1.51),abs(sill)/(endWall?1.12:.74))));
+    float strut=smoothstep(.038,.09,abs(abs(pane)-(endWall?1.92:.61)));
+    vec3 sun=endWall?vec3(.36,.42,.83):vec3(.83,.42,-.36);
+    diffuse+=vec3(1.78,1.87,2.03)*max(0.,dot(n,sun))*aperture*strut;
+ }
  if(room>2.){
   lamp(vec3(0.,2.44,7.2)-p,vec3(.56,.84,1.5)*1.63,1.6);
   lamp(vec3(sign(p.x)*2.52,2.35,clamp(p.z,2.,6.))-p,(branch<1.5?vec3(1.52,1.4,.67):vec3(.21,.73,1.35))*fixedUp,.54);
@@ -171,11 +214,11 @@ void main(){
   }
  }
  float fresnel=1.-nv;fresnel*=fresnel;
- float wet=m==1.?.35:m==14.?.25:.15;
+ float wet=m==1.?(abs(P.x)<.68?.068:.26):m==14.?.25:.15;
  float spec=wet*clamp(metal*2.2+scuff,.25,1.72);
  if(closeUp>.5){
     // Local fill from the suit instrument light.
-    diffuse+=vec3(.33,.30,.25)*(.36+.64*nv);
+    diffuse+=vec3(.31,.28,.25)*(.36+.64*nv);
     gloss+=vec3(.47,.52,.53)*fresnel;
     oc=mix(oc,1.,.67);
  }
@@ -184,7 +227,7 @@ void main(){
     // Diffuse white multi-layer insulation picks up the local bay lights.
     diffuse=diffuse*.58+vec3(.192,.175,.156)*(.25+.75*nv)
         +vec3(.327,.28,.24)*max(0.,dot(n,normalize(vec3(-.42,.84,-.19))));
-    diffuse=diffuse/(1.+diffuse*.267);
+    diffuse=diffuse/(1.+diffuse*.601);
     float fold=cos(uv.y*74.+1.26*sin(uv.x*15.));
     oc*=.985-.10*pow(max(0.,fold),4.);
     spec=.035;
@@ -198,6 +241,66 @@ void main(){
   lit+=vec3(.21,.56,.74)*haze(vec3(-2.56,2.32,z0+4.83));
  }
  gl_FragColor=vec4(lit,1.);
+}
+)GLSL";
+// Eco retains the same surfaces and hot/cold light cues with no per-pixel
+// lamp loop, haze, history sample, bloom or reflection reconstruction.
+const char *ecoFS = R"GLSL(#version 120
+varying vec3 P,N,C,T;
+uniform vec3 eye,fo;
+uniform sampler2D noiseT,fontT,skyT,materialT;
+uniform float closeUp,torch,powerDip,time,tape;
+uniform vec4 power;
+void main(){
+ float m=floor(T.z+.5);
+ vec2 uv=T.xy;
+ vec3 c=C;
+ float room=floor(P.z*.125), z=mod(P.z,8.);
+ float live=room<1.?power.x:room<2.?power.y:room<3.?power.z:power.w;
+#ifndef OPAQUE
+ if(m==4.||m==9.){
+   float a=texture2D(fontT,uv).r;if(a<.3)discard;
+   c*=.4+.6*a;
+ }
+#endif
+
+ if(m==3.||m==4.||m==10.||m==12.||m==16.){
+   if(m==16.)c=mix(vec3(.41,.23,.12),c,live)*powerDip;
+   if(m==10.||m==12.)c*=1.+tape*.16*sin(uv.y*450.+time*7.);
+   gl_FragColor=vec4(c,1.);return;
+ }
+ vec3 v=normalize(eye-P);
+ vec3 n=normalize(N);if(dot(n,v)<0.)n=-n;
+ if(m==8.){
+   vec2 st=(uv-.5)*vec2(1.,abs(n.z)>.5?.63:.79)+.5;
+   gl_FragColor=vec4(texture2D(skyT,st+vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)*.062).rgb,1.);return;
+ }
+ vec2 surf=abs(n.y)>.7?P.xz:abs(n.x)>.7?P.zy:P.xy;
+#ifndef OPAQUE
+ if(m==6.){
+   float r=length(uv-.5)+(texture2D(noiseT,surf*.69).x-.5)*.435;
+   if(r>.435)discard;
+   c*=.63+r*.73;
+ }
+#endif
+ if(m==5.) c*=mix(1.,.11,step(.5,fract((surf.x+surf.y)*6.)));
+ else if(m!=6.&&m!=9.&&m!=15.){
+   vec2 at=m==1.?vec2(.5,0.):m==2.?vec2(.5):m==13.?vec2(0.,.5):vec2(0.);
+   vec3 paint=texture2D(materialT,at+.005+.49*uv).rgb;
+   c*=paint*(m==1.?1.96:m==2.?2.45:1.47);
+ }
+ float nz=abs(n.z);
+ float gain=.59+.25*n.y+.075*nz;
+ gain*=.64+.36*clamp(P.y*2.5,0.,1.);
+ float stripe=1.-smoothstep(0.,1.94,abs(mod(z,4.)-2.));
+ vec3 light=mix(vec3(.77,.635,.51),vec3(1.06,1.18,1.18),live)*powerDip;
+ light*=gain+.23*stripe;
+ if(room==1.)light*=vec3(.86,1.09,1.12);
+ if(room!=1.)light+=vec3(.25,.32,.41)*max(.0,n.y)*stripe;
+ if(torch>0.)light+=smoothstep(.85,.97,dot(-v,fo));
+ if(closeUp>.5)light=light*.57+vec3(.336,.31,.285);
+ float edge=1.-max(0.,dot(n,v));
+ gl_FragColor=vec4(c*light+.044*edge*edge,1.);
 }
 )GLSL";
 const char *screenVS = R"GLSL(#version 120
@@ -234,21 +337,31 @@ void main(){
 }
 )GLSL";
 const char *gradeFS = R"GLSL(#version 120
-uniform sampler2D scene,blur,noiseT;
+uniform sampler2D scene,blur,noiseT,history;
+uniform float tape,exposure,persist;
 uniform float time,rich,still,disturbance;
 uniform vec2 px,turn;
 varying vec3 T;
 void main(){
  vec2 q=T.xy-.5;
  float r=dot(q,q);
- vec2 uv=.5+q*(.976+.083*r);
+ vec2 uv=.5+q*(1.+tape*(-.024+.083*r));
  vec2 row=gl_FragCoord.xy;
  float field=floor(time*30.);
  vec2 jitter=fract(field*vec2(.23457,.39783));
  vec2 grit=texture2D(noiseT,row/512.+jitter).ga-.5;
  float band=abs(fract(uv.y+.131*time)-.5);
  float tracking=1.-smoothstep(.003,.037,band);
- float gain=1.-.76*still;
+ float gain=tape*(1.-.74*still);
+ if(rich<.5){
+    vec2 wave=texture2D(noiseT,vec2(jitter.x,(floor(row.y*.5)+.5)/512.)).ga-.5;
+    uv.x+=px.x*gain*(wave.x*(.83+6.*tracking+disturbance*4.));
+    vec3 src=texture2D(scene,uv).rgb;
+    src.r=mix(src.r,texture2D(scene,uv-px*vec2(1.,0.)).r,.33*gain);
+    src*=exposure*(1.13-.74*r)*(1.+gain*(.115*(step(.5,fract(row.y*.5))*2.-1.)+.13*tracking));
+    src+=gain*(grit.x*(.15+.16*tracking)+grit.y*.05+wave.x*.034);
+    gl_FragColor=vec4(src,1.);return;
+ }
  // Independent, raster-locked line noise and vertical sync drift.
  vec2 line=texture2D(noiseT,vec2(jitter.x,(floor(row.y*.5)+.5)/512.)).ga-.5;
  float streak=1.-smoothstep(.0002,.006,abs(fract(uv.y-time*.071+line.y*.004)-.09));
@@ -261,31 +374,37 @@ void main(){
          +streak*(2.1+line.y*2.)+scar*2.2;
  drift+=.24*sin(uv.y*115.+field*.51);
 
- uv.x+=px.x*gain*drift;
+ float tear=step(.925,fract(field*.137))*tracking;
+ uv.x+=px.x*gain*(drift+tear*(4.+disturbance*7.));
  vec2 sweep=turn*(1.-.58*still);
- vec2 d=px*vec2(.72,.14)+sweep*.44;
+ vec2 d=px*vec2(.57,.14)*gain+sweep*.25;
  vec3 center=texture2D(scene,uv).rgb;
  vec3 a=texture2D(scene,uv-d).rgb,b=texture2D(scene,uv+d).rgb;
  vec3 c=center*.48+.26*(a+b);
  if(rich>.5){
-   vec2 fringe=px*(q*(4.12+3.9*r)+vec2(.96+tracking*4.11,0.))*(1.-still*.48);
+   vec2 fringe=px*gain*(q*(4.12+3.9*r)+vec2(.96+tracking*4.11,0.))*(1.-still*.48);
    c.r=mix(c.r,texture2D(scene,uv-fringe).r,.49);
    c.b=mix(c.b,texture2D(scene,uv+fringe).b,.56);
    if(dot(sweep,sweep)>.0000001){
      c=c*.57+.215*(texture2D(scene,uv-sweep).rgb+texture2D(scene,uv+sweep).rgb);
    }
-   c+=texture2D(blur,uv).rgb*.81;
+   c+=texture2D(blur,uv).rgb*.57;
+   // Magnetic chroma smear with one previous scene for phosphor decay.
+   vec3 old=texture2D(history,uv-px*vec2(2.,0.)).rgb;
+   c+=max(old-c,vec3(0.))*vec3(.093,.17,.107)*persist*gain;
+   c.rg=mix(c.rg,a.rg,.13*gain);
+
  }
  float y=dot(c,vec3(.26,.65,.09));
- c=mix(c,vec3(y),.20);
- c=pow(max(c,vec3(0.)),vec3(.89))*vec3(.84,1.04,1.135);
- c=c*(1.14-r*1.02)+vec3(-.022,.0,.011);
+ c=mix(c,vec3(y),.138)*exposure;
+ c=pow(max(c,vec3(0.)),vec3(.84))*vec3(1.01,1.012,1.026);
+ c=c*(1.086-r*.86)+vec3(-.032,-.024,-.015);
  float raster=step(.5,fract(row.y*.5))*2.-1.;
  vec3 mask=vec3(1.)-step(vec3(.33334),fract((row.x+vec3(0.,1.,2.))/3.));
  float drop=step(.454,line.y)*smoothstep(.21,.47,grit.y);
- c*=1.+gain*(.178*raster+.112*(mask-.333)+.182*tracking+.107*line.y);
- c+=gain*(grit.x*.273+grit.y*.128+line.x*.047+snow.x*(.099+.23*tracking+.32*head)
-       +drop*(.47+tracking*.5)+scar*.166+streak*(.07+.25*grit.y));
+ c*=1.+gain*(.128*raster+.074*(mask-.333)+.186*tracking+.05*line.y);
+ c+=gain*(grit.x*(.119+disturbance*.15)+grit.y*.066+line.x*.039+snow.x*(.053+.26*tracking+.32*head)
+       +drop*(.31+tracking*.5)+scar*.126+streak*(.07+.25*grit.y));
  gl_FragColor=vec4(c,1.);
 }
 )GLSL";
@@ -326,8 +445,12 @@ uniform sampler2D src;
 varying vec3 T;
 void main(){gl_FragColor=texture2D(src,T.xy);}
 )GLSL";
-U depthP, worldP, bloomP, softP, gradeP, hudP, copyP, sceneT, bloomT, tempT, outputT;
+U solidP, solidEcoP;
+U depthP, worldP, ecoP, bloomP, softP, gradeP, hudP, copyP, sceneT, bloomT, tempT, outputT;
+U historyT;
+bool validHistory;
 int outputW, outputH;
+const int limits[] = {0, 360, 480, 540, 720, 900, 1080};
 int rw, rh;
 void allocate(U &t, int w, int h) {
     if (!t)
@@ -344,6 +467,9 @@ void initRenderer() {
         fail("Not enough memory");
     loadAssets();
     worldP = program(worldVS, worldFS);
+    ecoP = program(worldVS, ecoFS);
+    solidP = program(worldVS, worldFS, true);
+    solidEcoP = program(worldVS, ecoFS, true);
     depthP = program(worldVS, depthFS);
     bloomP = program(screenVS, bloomFS);
     softP = program(screenVS, softFS);
@@ -400,15 +526,19 @@ void viewUniforms() {
     uniform("up", up);
     glUniform2f(loc("scale"), focal / aspect, focal);
 }
-void beginWorld(float *power, bool torch, int branch) {
+void beginWorld() {
     aspect = float(W) / H;
     int target = int(lo(H, quality == 0 ? 480 : quality == 1 ? 720 : 1080));
+    if (renderLimit)
+        target = int(lo(H, limits[renderLimit]));
     int h = quality == 2 ? resolution.height(target) : target;
     int w = int(lo(W, h * aspect + .5f));
     if (rw != w || rh != h) {
         rw = w;
         rh = h;
         allocate(sceneT, rw, rh);
+        allocate(historyT, rw, rh);
+        validHistory = false;
         allocate(bloomT, rw / 6, rh / 6);
         allocate(tempT, rw / 6, rh / 6);
     }
@@ -416,13 +546,16 @@ void beginWorld(float *power, bool torch, int branch) {
     glEnable(DEPTH);
     glDisable(BLEND);
     glClear(0x4100);
-    use(worldP);
+}
+void worldUniforms(U pass, float *power, bool torch, int branch) {
+    use(pass);
     bind(0, noiseT);
     bind(1, fontT);
     bind(2, skyT);
     bind(3, materialT);
     glUniform1i(loc("materialT"), 3);
     uni("closeUp", 0);
+    uni("tape", analog);
     glUniform1i(loc("noiseT"), 0);
     glUniform1i(loc("fontT"), 1);
     glUniform1i(loc("skyT"), 2);
@@ -462,7 +595,7 @@ void post() {
     }
     // On large laptop or external displays, scale the final composite instead
     // of paying the VHS shader cost at 4K for a much smaller 3D image.
-    int outH = int(lo(H, hi(720, rh * 1.3f)));
+    int outH = int(lo(H, quality ? hi(720, rh * 1.3f) : rh));
     int outW = int(lo(W, aspect * outH + .5f));
     if (outH < H && (outputW != outW || outputH != outH)) {
         outputW = outW;
@@ -474,16 +607,27 @@ void post() {
     bind(0, sceneT);
     bind(1, bloomT);
     bind(2, noiseT);
+    bind(3, validHistory ? historyT : sceneT);
+    glUniform1i(loc("history"), 3);
+    static float lastFrame;
+    uni("persist", validHistory ? clamp(1.3f - 7.5f * (clockS - lastFrame)) : 0);
+    lastFrame = clockS;
+    uni("tape", analog);
+    uni("exposure", g.exposure);
     glUniform1i(loc("blur"), 1);
     glUniform1i(loc("noiseT"), 2);
     uni("rich", quality > 0);
     uni("time", clockS);
-    float blur = mode == PLAY && !reduced ? .0037f * (1.f - .8f * g.focus) * (1.f - kit.lift) : 0;
+    float blur = mode == PLAY && !reduced ? .00155f * analog * (1.f - .8f * g.focus) * (1.f - kit.lift) : 0;
     glUniform2f(loc("turn"), g.turnSpeed * blur / aspect, g.tiltSpeed * blur);
     uni("still", hi(kit.lift, g.focus));
     uni("disturbance", reduced ? 0 : clamp(g.lampDip));
     glUniform2f(loc("px"), 1.f / rw, 1.f / rh);
     screen();
+    U old = historyT;
+    historyT = sceneT;
+    sceneT = old;
+    validHistory = true;
     if (outH < H) {
         bind(0, outputT);
         glCopyTexSubImage2D(TEX, 0, 0, 0, 0, 0, outW, outH);

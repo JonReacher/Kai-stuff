@@ -103,7 +103,7 @@ void main(){
  }
  if(m==15.){
     vec2 weave=sin(uv*vec2(130.,78.));
-    albedo*=.91+weave.x*weave.y*.084+grime*.23;
+    albedo*=.965+weave.x*weave.y*.097+grime*.12;
     n=normalize(n+vec3(fine,grime,scuff)*.09);
  }
  if(m==1.){
@@ -111,7 +111,7 @@ void main(){
  }else if(m==0.||m==13.||m==14.){
     n=normalize(n+vec3(scuff,fine,grime)*.058);
  }
- if(m!=9.)albedo*=max(.12,1.+.55*grime+.19*fine+.22*scuff);
+ if(m!=9.&&m!=15.)albedo*=max(.12,1.+.55*grime+.19*fine+.22*scuff);
  nv=clamp(dot(n,v),0.,1.);
  float room=floor(P.z/8.);
  float z=mod(P.z,8.);
@@ -181,7 +181,12 @@ void main(){
  }
  if(m==2.)oc*=.84;
  if(m==15.){
-    diffuse+=vec3(.36,.34,.31)*max(0.,dot(n,normalize(vec3(-.5,.86,.2))));
+    // Diffuse white multi-layer insulation picks up the local bay lights.
+    diffuse=diffuse*.58+vec3(.192,.175,.156)*(.25+.75*nv)
+        +vec3(.327,.28,.24)*max(0.,dot(n,normalize(vec3(-.42,.84,-.19))));
+    diffuse=diffuse/(1.+diffuse*.267);
+    float fold=cos(uv.y*74.+1.26*sin(uv.x*15.));
+    oc*=.985-.10*pow(max(0.,fold),4.);
     spec=.035;
  }
  if(m==6.)spec=0.;
@@ -243,11 +248,17 @@ void main(){
  vec2 grit=texture2D(noiseT,row/512.+jitter).ga-.5;
  float band=abs(fract(uv.y+.131*time)-.5);
  float tracking=1.-smoothstep(.003,.037,band);
- float gain=1.-.63*still;
+ float gain=1.-.76*still;
  // Independent, raster-locked line noise and vertical sync drift.
  vec2 line=texture2D(noiseT,vec2(jitter.x,(floor(row.y*.5)+.5)/512.)).ga-.5;
  float streak=1.-smoothstep(.0002,.006,abs(fract(uv.y-time*.071+line.y*.004)-.09));
- float drift=line.x*(.72+tracking*3.34+disturbance*2.12)+streak*(1.36+line.y);
+ // Tracking loss sweeps down the frame. Horizontal tape scars and
+ // two-pixel snow stay locked to the output raster at every scene scale.
+ vec2 snow=texture2D(noiseT,(floor(row*.5)+.5)/512.-jitter).ga-.5;
+ float scar=step(.452,line.x)*smoothstep(.03,.41,snow.y);
+ float head=smoothstep(.935,1.,1.-uv.y)*(.61+.39*sin(field*.31));
+ float drift=line.x*(1.21+tracking*5.46+disturbance*3.15+head*7.8)
+         +streak*(2.1+line.y*2.)+scar*2.2;
  drift+=.24*sin(uv.y*115.+field*.51);
 
  uv.x+=px.x*gain*drift;
@@ -257,7 +268,7 @@ void main(){
  vec3 a=texture2D(scene,uv-d).rgb,b=texture2D(scene,uv+d).rgb;
  vec3 c=center*.48+.26*(a+b);
  if(rich>.5){
-   vec2 fringe=px*(q*(3.17+3.1*r)+vec2(.73+tracking*2.95,0.))*(1.-still*.48);
+   vec2 fringe=px*(q*(4.12+3.9*r)+vec2(.96+tracking*4.11,0.))*(1.-still*.48);
    c.r=mix(c.r,texture2D(scene,uv-fringe).r,.49);
    c.b=mix(c.b,texture2D(scene,uv+fringe).b,.56);
    if(dot(sweep,sweep)>.0000001){
@@ -271,9 +282,10 @@ void main(){
  c=c*(1.14-r*1.02)+vec3(-.022,.0,.011);
  float raster=step(.5,fract(row.y*.5))*2.-1.;
  vec3 mask=vec3(1.)-step(vec3(.33334),fract((row.x+vec3(0.,1.,2.))/3.));
- float drop=step(.481,line.y)*smoothstep(.275,.47,grit.y);
- c*=1.+gain*(.126*raster+.071*(mask-.333)+.118*tracking+.077*line.y);
- c+=gain*(grit.x*.173+grit.y*.082+line.x*.03+drop*(.32+tracking*.46)+streak*(.03+.16*grit.y));
+ float drop=step(.454,line.y)*smoothstep(.21,.47,grit.y);
+ c*=1.+gain*(.178*raster+.112*(mask-.333)+.182*tracking+.107*line.y);
+ c+=gain*(grit.x*.273+grit.y*.128+line.x*.047+snow.x*(.099+.23*tracking+.32*head)
+       +drop*(.47+tracking*.5)+scar*.166+streak*(.07+.25*grit.y));
  gl_FragColor=vec4(c,1.);
 }
 )GLSL";

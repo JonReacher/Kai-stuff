@@ -66,7 +66,7 @@ void device(int r) {
         return;
     auto &d = devices[r];
     Rack p(d.center, X);
-    bool bad = !arc.fixed[r], tracking = here() == r && kit.shown == ARC && !kit.open && !hand.active(),
+    bool bad = !arc.fixed[r], tracking = here() == r && kit.shown == ARC && !kit.open && body.total < .48f,
          lock = arc.target == r;
     float w = d.halfW, h = d.halfH;
     if (r == 1) {
@@ -134,6 +134,21 @@ void instruments(int r) {
             float a = 3.86f - (valveSetting() * 4.6f) + k * .12f;
             rod(p, p + (wheel.a * cosf(a) + Y * sinf(a)) * .114f, .006, red, 0, 8);
         }
+        // Repeat pressure on the centre spindle. The long gauge below the
+        // wheel can fall outside the helmet view at arm's length.
+        V hub = jobs[VALVE].p - X * .208;
+        rod(hub + X * .01, hub - X * .009, .114, ink, 0, 28);
+        for (int i = 0; i <= 24; i++) {
+            float q = i / 24.f;
+            float theta = (q - .5f) * 4.15f;
+            V ray = Y * cosf(theta) - Z * sinf(theta);
+            rod(hub - X * .012 + ray * .081, hub - X * .012 + ray * .098, .0055,
+                q > .55f && q < .79f ? mint : steel, 3, 5);
+        }
+        float theta = (valveSetting() - .5f) * 4.15f;
+        V stem = hub - X * .018;
+        rod(stem, stem + (Y * cosf(theta) - Z * sinf(theta)) * .088, .005, lemon, 3, 8);
+        rod(hub - X * .016, hub - X * .028, .017, steel);
         Rack intake({-2.56, 0, 12.64}, Z);
         for (int j = 0; j < 3; j++) {
             float x = .77f * (j - 1);

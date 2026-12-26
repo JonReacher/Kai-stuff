@@ -231,9 +231,8 @@ void carryTool() {
         return;
     glClear(0x100);
     float weight = (reduced ? .13f : 1.f) * (1 - .63f * g.focus);
-    float dip = (1 - smooth(g.tool)) * .70f + hand.weight() * .91f;
-    if (dip > .58f)
-        return;
+    float dip = (1 - smooth(g.tool)) * .70f + body.total * .286f;
+
     V drag = (right * (-.007f * g.turnSpeed + .014f * g.move * sinf(g.step * 3.78f)) +
               up * (-.008f * g.tiltSpeed + .009f * g.move * sinf(g.step * 7.56f))) *
              weight;

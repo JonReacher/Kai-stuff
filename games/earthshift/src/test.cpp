@@ -105,7 +105,7 @@ void walk(float target) {
     wait(.26);
 }
 void aim(int task) {
-    look(jobs[task].p,
+    look(needed(task) == EMPTY ? fixture(task) : jobs[task].p,
          .38f + fabsf(g.yaw - atan2f(jobs[task].p.x - g.pos.x, jobs[task].p.z - g.pos.z)) * .26f);
     if (g.aim != task) {
         fprintf(stderr, "Aimed at %d got %d from %.2f %.2f\n", task, g.aim, g.pos.x, g.pos.z);
@@ -114,6 +114,8 @@ void aim(int task) {
 }
 void work(int task, float hold = -1) {
     aim(task);
+    if (needed(task) == EMPTY)
+        wait(.21);
     int n = hold > 0 ? int(hold * fps) : breaker(task) ? int(.98f * fps) : int(jobs[task].seconds * fps) + 2;
     for (int j = 0; j < n; j++) {
         Input b = {};
@@ -131,9 +133,7 @@ void work(int task, float hold = -1) {
         }
     }
     tick();
-    if (hand.active())
-        wait(task == VALVE ? .72f : .54f);
-    assert(!hand.active());
+    assert(!g.valveHeld);
 }
 void pressTool(Item t) {
     Input b = {};
@@ -187,6 +187,40 @@ void padLook(V target) {
     for (int i = 0; i < fps / 4; i++)
         padTick();
 }
+// Walk from station to station using only the movement inputs, including
+// the full XInput deadzone and acceleration path on controller runs.
+void approach(float x, float z, bool pad = false) {
+    V target = {x, 1.61f, z};
+    for (int i = 0; i < fps * 6; i++) {
+        V delta = target - g.pos;
+        delta.y = 0;
+        if (delta.len() < .044f && g.vel.len() < .26f)
+            break;
+        V direction = delta.unit();
+        V strafe = X * cosf(g.yaw) - Z * sinf(g.yaw);
+        V forward = Z * cosf(g.yaw) + X * sinf(g.yaw);
+        float speed = clamp(delta.len() * 2.32f);
+        float dx = direction.dot(strafe), dz = direction.dot(forward);
+        if (pad) {
+            float mag = 32766 * (.16f + speed * .84f);
+            padTick(0, 0, 0, int(dx * mag), int(dz * mag));
+        } else {
+            Input move = {};
+            move.x = dx * speed;
+            move.z = dz * speed;
+            tick(move);
+        }
+    }
+    for (int i = 0; i < fps / 4; i++)
+        if (pad)
+            padTick();
+        else
+            tick();
+    if ((target - g.pos).len() > .092f) {
+        fprintf(stderr, "Walk stopped %.2f,%.2f expected %.2f,%.2f\n", g.pos.x, g.pos.z, x, z);
+        exit(1);
+    }
+}
 void padRoute() {
     change(TITLE);
     controller = true;
@@ -208,12 +242,12 @@ void padRoute() {
         idle(.32f);
     };
     auto useRT = [&](int job) {
-        padLook(jobs[job].p);
+        padLook(needed(job) == EMPTY ? fixture(job) : jobs[job].p);
         assert(g.aim == job);
         padTick(0, 220);
         padTick();
         if (job == VALVE) {
-            idle(1.58f);
+            idle(1.17f);
             padTick(0, 221);
             padTick();
             idle(.46f);
@@ -249,8 +283,10 @@ void padRoute() {
     walkTo(4.73);
     useRT(DUST3);
     button(0x2000);
+    approach(-1.55, 4.78, true);
     useRT(TEN);
     useRT(FOURTEEN);
+    approach(0, 5.36, true);
     zap(0);
     idle(1.74);
     walkTo(12.37);
@@ -270,17 +306,23 @@ void padRoute() {
     button(0x2000);
     idle(.29);
     assert(kit.shown == EMPTY);
+    approach(1.25, 11.1, true);
     useRT(VALVE);
+    approach(0, 12.36, true);
     zap(1);
     idle(1.74);
     walkTo(20.11);
     assert(kit.chosen == EMPTY);
+    approach(1.70, 20.36, true);
     useRT(RELAY);
     zap(2);
     assert(kit.chosen == EMPTY);
+    approach(-1.48, 20.94, true);
     useRT(RADIO);
+    approach(0, 21.06, true);
     idle(1.74);
     walkTo(28.03);
+    approach(0, 28.49, true);
     useRT(START);
     assert(stage() == 4 && g.choice == 2);
     button(0x10);
@@ -367,14 +409,32 @@ void inventoryTests() {
     padTick();
     wait(.95);
     assert(done(DUST1) && kit.chosen == VACUUM);
+    look(jobs[SIX].p, .7f);
+    assert(g.aim == -1);
+    Input test = {};
+    test.use = true;
+    tick(test);
+    tick();
+    assert(amps() == 0);
+    approach(-1.55, 4.66);
     aim(SIX);
+    wait(.33);
+    assert(body.reach[SIX] > .94f && amps() == 0);
+    save("build/ready.ppm");
     padTick(0, 230);
     padTick(0, 33);
     padTick(0, 209);
     padTick();
-    assert(amps() == 0 && hand.active());
-    wait(1.12);
-    assert(amps() == 6 && !hand.active() && kit.shown == VACUUM);
+    assert(amps() == 6 && body.engaged == SIX);
+    V pos = g.pos;
+    float yaw = g.yaw;
+    Input turn = {};
+    turn.dx = 44;
+    turn.x = .7;
+    tick(turn);
+    assert(g.yaw > yaw + .09f && (g.pos - pos).len() > .0001f);
+    wait(.35);
+    assert(amps() == 6 && body.engaged < 0 && kit.shown == VACUUM);
     padTick(0x20);
     padTick();
     wait(.46);
@@ -463,6 +523,8 @@ void run(int choice) {
     walk(4.73);
     work(DUST3);
     pressTool(EMPTY);
+    look(jobs[TEN].p, .72);
+    approach(-1.55, 4.78);
     if (!capture)
         work(SIX);
     work(TEN);
@@ -472,6 +534,8 @@ void run(int choice) {
         work(SIX);
     }
     assert(amps() == 24 && !restored(0));
+    look({0, 1.4, 8}, .78);
+    approach(0, 5.36);
     repair(0);
     assert(amps() == 24 && restored(0));
     look({0, 1.4, 8}, .65);
@@ -489,12 +553,33 @@ void run(int choice) {
     work(FILTER2);
     work(FILTER3);
     pressTool(EMPTY);
+    look(jobs[VALVE].p, .96);
+    approach(1.25, 11.10);
     if (!capture) {
+        aim(VALVE);
+        wait(.26);
+        assert(body.reach[VALVE] > .95f);
+        Input on = {};
+        on.use = true;
+        tick(on);
+        tick();
+        wait(.41);
+        assert(g.valveHeld && g.pct[VALVE] > .17f);
+        float angle = g.yaw;
+        Input freeLook = {};
+        freeLook.dx = 57;
+        tick(freeLook);
+        assert(g.yaw > angle + .1f && g.valveHeld);
+        approach(.46, 11.10);
+        assert(!g.valveHeld && !done(VALVE) && g.pct[VALVE] == 0);
+        approach(1.25, 11.10);
         work(VALVE, .25);
         assert(!restored(1) && g.pct[VALVE] == 0);
     }
-    work(VALVE, 1.69);
+    work(VALVE, 1.31);
     assert(done(VALVE) && valveSetting() >= .55f && valveSetting() <= .79f);
+    look({0, 1.46, 16}, .73);
+    approach(0, 12.36);
     repair(1);
     assert(restored(1));
     look({0, 1.4, 16}, .61);
@@ -503,6 +588,8 @@ void run(int choice) {
     save("build/ops.ppm");
     assert(!enabled(RADIO) && !enabled(GARDEN));
     walk(20.11);
+    look(jobs[RELAY].p, .62);
+    approach(1.70, 20.36);
     aim(RELAY);
     wait(.27);
     save("build/lever.ppm");
@@ -511,7 +598,7 @@ void run(int choice) {
     b.click = b.use = true;
     tick(b);
     tick();
-    wait(.60);
+    wait(.19);
     save("build/pulling.ppm");
     wait(.85);
     assert(done(RELAY) && kit.chosen == EMPTY);
@@ -520,14 +607,17 @@ void run(int choice) {
     assert(enabled(RADIO) && enabled(GARDEN));
     look({0, 1.48, 24}, .43);
     int module = choice == 1 ? GARDEN : RADIO;
+    look(jobs[module].p, .73);
+    approach(-1.48, jobs[module].p.z);
     aim(module);
+    wait(.26);
     save("build/module.ppm");
     b = {};
     b.click = b.use = true;
     tick(b);
     tick();
     assert(!enabled(GARDEN) && !enabled(RADIO));
-    wait(.49);
+    wait(.07);
     save("build/push.ppm");
     wait(.65);
     look(jobs[module].p + Y * .68, .54);
@@ -535,16 +625,19 @@ void run(int choice) {
     assert(g.choice == choice);
     assert(!enabled(GARDEN) && !enabled(RADIO));
     look({0, 1.6, 24}, .63);
+    approach(0, 21.11);
     wait(1.3);
     walk(25.12);
     save(choice == 1 ? "build/garden.ppm" : "build/radio.ppm");
     walk(28.03);
+    approach(0, 28.49);
     aim(START);
+    wait(.23);
     b = {};
     b.click = b.use = true;
     tick(b);
     tick();
-    wait(.49);
+    wait(.07);
     save("build/power.ppm");
     wait(.65);
     look(jobs[START].p + Y * .39, .54);

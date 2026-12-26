@@ -520,9 +520,6 @@ void animated(int r) {
 #include "equipment.h"
 #include "panels.h"
 void renderWorld() {
-    V prior[] = {eye, forward, right, up};
-    float priorFocal = focal;
-    contactView();
     beginWorld(g.power, torch, g.choice);
     int room = bay(eye.z);
     int last = stage();
@@ -575,12 +572,9 @@ void renderWorld() {
     flush();
     glDepthFunc(513);
     uni("closeUp", 1);
-    reachGlove();
-    flush();
+    suit::begin();
     carryTool();
-    eye = prior[0];
-    forward = prior[1];
-    right = prior[2];
-    up = prior[3];
-    focal = priorFocal;
+    if (mode == PLAY)
+        suit::drawBody();
+    flush();
 }

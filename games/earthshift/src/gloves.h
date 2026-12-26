@@ -2,8 +2,8 @@
 // A loft follows the joint centres. The cross section is oval at the cuff,
 // flatter over the palm and round at the phalanges. Sizes are in metres.
 namespace suit {
-const V canvas = rgb(0xc5b99c), leather = rgb(0x564f43), pad = rgb(0x262e32), thread = rgb(0xe7d4ab),
-        band = rgb(0xe77023);
+const V canvas = rgb(0xf4f3ee), lining = rgb(0xaab3b4), thread = rgb(0xeae9de), rubber = rgb(0x929fa2),
+        seal = rgb(0x505d62), seam = rgb(0x989fa1);
 struct Loop {
     V p;
     float w, h;
@@ -49,186 +49,262 @@ void padPiece(V a, V b, V wide, float w, float h, V color) {
           {b + d * h * .55f, .001, .001}},
          wide, color, 8);
 }
-void digit(V a, V b, V c, V tip, V across, float r, bool thumb = false) {
-    V d1 = (b - a).unit(), d2 = (c - b).unit(), d3 = (tip - c).unit();
-    // Continuous under-glove, double-layer knuckles and a rubber fingertip.
-    loft({{a - d1 * r * .65f, r * .34f, r * .4f},
-          {a, r, r},
-          {b, r * .88f, r * .88f},
-          {c, r * .81f, r * .82f},
-          {tip, r * .68f, r * .72f},
-          {tip + d3 * r * .56f, .001, .001}},
-         across, leather, 9);
-    padPiece(a, b - d1 * r * .25f, across, r * 1.026, r * 1.06, canvas);
-    padPiece(b + d2 * r * .18f, c - d2 * r * .17f, across, r * .94, r * .96, thumb ? canvas : rgb(0x998c73));
-    padPiece(c + d3 * r * .14f, tip, across, r * .91, r * .9, pad);
-    rod(b - d1 * r * .39, b - d1 * r * .26, r * 1.016, thread, 15, 9);
+// All poses use the same joint layout. The joint targets can be blended
+// in world space without swapping meshes or hiding a hand between uses.
+struct Finger {
+    V a, b, c, d;
+};
+struct Pose {
+    V wrist, across, out;
+    Finger fingers[5];
+    float scale;
+};
+struct Mount {
+    Pose pose;
+    bool valid;
+};
+Mount mounts[2];
+void begin() {
+    mounts[0].valid = mounts[1].valid = false;
 }
-void sleeve(V wrist, V end, V reference, float scale) {
-    V axis = (end - wrist).unit(), side = axis.cross(reference).unit(), across = side.cross(axis);
-    float k = scale;
-    auto at = [&](float v) { return wrist + axis * (k * v); };
-    loft({{at(-.054), .034f * k, .033f * k},
-          {wrist, .049f * k, .044f * k},
-          {at(.053), .059f * k, .054f * k},
-          {at(.10), .067f * k, .062f * k},
-          {at(.163), .078f * k, .073f * k},
-          {at(.275), .088f * k, .076f * k},
-          {end, .096f * k, .091f * k}},
-         across, canvas, 14);
-    // Pressure seal, anodised wrist lock and a hi-vis fabric band.
-    for (int j = 0; j < 3; j++)
-        rod(at(-.008 + j * .013), at(.001 + j * .013), (.052 + j * .002) * k, pad, 15, 16);
-    rod(at(.029), at(.076), .068 * k, ink, 0, 20);
-    rod(at(.033), at(.044), .070 * k, steel, 0, 20);
-    rod(at(.048), at(.064), .071 * k, band, 0, 20);
-    rod(at(.069), at(.079), .070 * k, steel, 0, 20);
-    for (int j = 0; j < 4; j++) {
-        float v = .098f + j * .034f, r = (.071f + j * .005f) * k;
-        loft({{at(v - .013), r * .90f, r * .89f},
-              {at(v), r * 1.04f, r},
-              {at(v + .011), r, r * .93f},
-              {at(v + .015), r * .91f, r * .90f}},
-             across, j == 1 ? band : canvas, 14);
+Pose blend(Pose p, const Pose &goal, float weight) {
+    if (weight <= 0)
+        return p;
+    if (weight >= 1)
+        return goal;
+    auto joint = [&](V &v, V to) { v = mix(v, to, weight); };
+    joint(p.wrist, goal.wrist);
+    joint(p.across, goal.across);
+    joint(p.out, goal.out);
+    p.scale += (goal.scale - p.scale) * weight;
+    for (int i = 0; i < 5; i++) {
+        auto &f = p.fingers[i];
+        auto &g = goal.fingers[i];
+        joint(f.a, g.a);
+        joint(f.b, g.b);
+        joint(f.c, g.c);
+        joint(f.d, g.d);
     }
-    float len = (end - wrist).len() / k;
-    for (float t = .232f; t < len - .048f; t += .053f) {
-        float r = (.09f + .007f * (t - .23f) / len) * k;
-        V wrinkle = side * (.006f * sinf(t * 65) * k);
-        loft({{at(t - .019), r * .94f, r * .88f},
-              {at(t) + wrinkle, r * 1.06f, r * .98f},
-              {at(t + .009), r * 1.04f, r * .94f},
-              {at(t + .028), r * .95f, r * .89f}},
-             across, rgb(0xacaa96), 14);
-    }
-    if (len > .34f) {
-        rod(at(.26), at(.31), .096 * k, pad, 15, 16);
-        rod(at(.265), at(.272), .097 * k, thread, 15, 16);
-        rod(at(.292), at(.304), .097 * k, band, 15, 16);
-    }
-    casting(at(.055) + across * (.069 * k), axis * (.061 * k), side * (.073 * k), across * (.025 * k),
-            .006 * k, iron);
-    plane(at(.055) + across * (.082 * k), axis * (.028 * k), side * (.054 * k), black);
-    for (int j = -1; j <= 1; j++)
-        plane(at(.055) + across * (.083 * k) + side * (j * .014 * k), axis * (.015 * k), side * (.007 * k),
-              j == 1 ? amber : mint, 3);
+    return p;
 }
-V elbow(int side) {
-    return eye + right * (side < 0 ? -.57f : .41f) - up * .49f + forward * .17f;
-}
-// top points along the handle towards the index finger. out points from
-// the grip to the back of the hand. curl points towards the knuckles.
-void grip(V center, V top, V out, V curl, float radius, int side, float scale = 1, float closed = 1,
-          float trigger = 0) {
+Pose handlePose(V center, V top, V out, V curl, float radius, float k, float closed, float trigger = 0) {
     top = top.unit();
     out = (out - top * out.dot(top)).unit();
     curl = (curl - out * curl.dot(out) - top * curl.dot(top)).unit();
-    float k = scale, r = radius / k;
-    auto h = [&](float u, float o, float c) { return center + (top * u + out * o + curl * c) * k; };
-    V wrist = h(-.018, r + .034, -.068);
-    sleeve(wrist, elbow(side), out, k);
-    loft({{h(-.018, r + .033, -.086), .034f * k, .029f * k},
-          {wrist, .049f * k, .033f * k},
-          {h(-.005, r + .023, -.033), .063f * k, .035f * k},
-          {h(0, r + .019, .009), .06f * k, .029f * k},
-          {h(0, r + .014, .029), .044f * k, .016f * k}},
-         top, canvas, 14);
+    float r = radius / k;
+    auto h = [&](float x, float y, float z) { return center + (top * x + out * y + curl * z) * k; };
+    Pose p = {h(-.016, r + .034, -.084), top, out, {}, k};
     for (int j = 0; j < 4; j++) {
-        float u = .0415f - j * .0276f, bend = closed;
-        float sz = j == 3 ? .87f : j == 2 ? .967f : 1.f;
-        float extension = j == 0 ? trigger : 0;
-        V a = h(u, r + .019, .011);
-        V b = h(u, r * .74f + .007 + .022 * (1 - bend), r + .014 + extension);
-        V c = h(u, -r * .64f * bend + .025 * (1 - bend), r + .013 + .03 * (1 - bend) + extension);
-        V d =
-            h(u, -r * bend - .012 + .046 * (1 - bend), r * (1 - bend) + .007 + .044 * (1 - bend) + extension);
-        digit(a, b, c, d, top, .0146f * k * sz);
-        padPiece(h(u * .89f - .006, r + .047, -.045), h(u, r + .045, .001), top, .0115 * k, .0065 * k, pad);
-        padPiece(h(u, r + .040, .008), h(u, r + .032, .022), top, .011 * k, .004 * k, leather);
+        float u = .0414f - j * .0276f, bend = closed, e = j == 0 ? trigger : 0;
+        float offset = j == 3 ? -.012f : j == 1 ? .004f : 0;
+        p.fingers[j] = {h(u, r + .019, .014 + offset),
+                        h(u, .74f * r + .007 + .022 * (1 - bend), r + .014 + e + offset),
+                        h(u, -r * .64f * bend + .025 * (1 - bend), r + .013 + .03 * (1 - bend) + e + offset),
+                        h(u, -r * bend - .012 + .046 * (1 - bend),
+                          r * (1 - bend) + .007 + .044 * (1 - bend) + e + offset)};
     }
-    // Opposed thumb on the camera-facing side of each handle.
-    V a = h(.015, r + .01, -.048), b = h(.045, .006, -r - .022);
-    V c = h(.048, -r * .82, -r - .014), d = h(.033, -r - .013, -.002);
-    digit(a, b, c, d, top, .0205f * k, true);
-    rod(h(-.052, r + .046, -.047), h(.045, r + .046, -.047), .002 * k, thread, 15, 8);
+    p.fingers[4] = {h(.015, r + .01, -.053), h(.045, .006, -r - .022), h(.048, -r * .82, -r - .014),
+                    h(.033, -r - .013, -.002)};
+    return p;
 }
-// Index extension for switches and pushbuttons. The remaining fingers close
-// against the palm while the fingertip follows the moving cap.
-void point(V tip, V outward, V lateral, float press) {
-    V d = (-outward - lateral * .32f + Y * (.36f + .09f * press)).unit();
-    V a = d.cross(Y).unit();
-    if (a.dot(lateral) < 0)
-        a = -a;
-    V n = d.cross(a).unit();
-    if (n.y < 0)
-        n = -n;
-    float k = 1.17f;
-    auto h = [&](float x, float y, float z) { return tip + (a * x + n * y + d * z) * k; };
-    V wrist = h(.042, -.036, -.202);
-    sleeve(wrist, elbow(1), n, k);
-    loft({{h(.042, -.037, -.227), .033f * k, .024f * k},
-          {wrist, .048f * k, .030f * k},
-          {h(.041, -.023, -.15), .063f * k, .036f * k},
-          {h(.042, -.018, -.104), .059f * k, .032f * k},
-          {h(.04, -.02, -.085), .038f * k, .016f * k}},
-         a, canvas, 14);
-    digit(h(0, 0, -.107), h(-.005, .009, -.066), h(-.002, .006, -.032), h(0, 0, -.008), a, .0158 * k);
-    for (int i = 1; i < 4; i++) {
-        float x = i * .0275f;
-        digit(h(x, -.01, -.106), h(x, -.035, -.076), h(x, -.068, -.089), h(x, -.068, -.117), a,
-              (.016f - i * .0007f) * k);
-    }
+void grip(V center, V top, V out, V curl, float radius, int side, float scale = 1, float closed = 1,
+          float trigger = 0) {
+    mounts[side > 0] = {handlePose(center, top, out, curl, radius, scale, closed, trigger), true};
+}
+// The resting hands follow the torso with small counter-swings at each step.
+// Lowering the gaze brings the back of the gloves into view.
+Pose relaxed(int side) {
+    float phase = g.step * PI / .83f, motion = reduced ? .18f : 1.f;
+    float swing = side * g.move * sinf(phase) * motion;
+    float breath = sinf(g.signal * 1.92f + .35f * side) * motion;
+    float lift = clamp(-g.pitch * .74f) * .038f - .031f * g.focus;
+    V wrist =
+        eye + right * (side * (.294f + .009f * breath) - g.turnSpeed * .008f * motion) +
+        forward * (.373f + .054f * swing) +
+        up * (-.25f + .009f * side + lift + .009f * swing + .005f * breath - g.tiltSpeed * .006f * motion);
+    V along = (forward - right * (.37f * side) + up * (.125f + .07f * swing)).unit();
+    V out = (up * .87 + right * (.47 * side)).unit();
+    V across = along.cross(out).unit() * side;
+    out = across.cross(along) * side;
+    auto f = [&](float u, float y, float z) { return wrist + across * u + out * y + along * z; };
+    Pose p = {wrist, across, out, {}, 1.055};
     for (int j = 0; j < 4; j++) {
-        float x = j * .0275f;
-        padPiece(h(x, .007, -.153), h(x, .012, -.114), a, .012 * k, .007 * k, pad);
+        float u = .043 - j * .0285f, s = j == 3 ? .805f : j == 2 ? .962f : j == 1 ? 1.04f : 1.f;
+        float flex = .012f * j + .005f * breath + .005f * swing;
+        float base = .101f + (s - 1) * .07f;
+        p.fingers[j] = {f(u, 0, base), f(u * 1.052f, -.005f - flex * .45f, base + .044f * s),
+                        f(u * 1.09f, -.023f - flex * .80f, base + (.071f - flex * .47f) * s),
+                        f(u * 1.10f, -.048f - flex, base + (.081f - flex * .82f) * s)};
     }
-    digit(h(-.004, -.031, -.169), h(-.03, -.046, -.139), h(-.022, -.068, -.115), h(-.006, -.068, -.097), n,
-          .019 * k, true);
+    p.fingers[4] = {f(.028, -.016, .03), f(.061, -.035, .052), f(.078, -.05, .083), f(.071, -.068, .111)};
+    return p;
+}
+Pose pointPose(V tip, V normal, float press) {
+    V lateral = Y.cross(-normal);
+    V d = (-normal - lateral * .25f + Y * (.245f + .075f * press)).unit();
+    V a = d.cross(Y).unit();
+    V n = a.cross(d).unit();
+    float k = 1.078;
+    auto h = [&](float x, float y, float z) { return tip + (a * x + n * y + d * z) * k; };
+    Pose p = {h(-.042, -.036, -.202), a, n, {}, k};
+    p.fingers[0] = {h(0, 0, -.106), h(.002, .008, -.066), h(.002, .005, -.032), h(0, 0, -.008)};
+    for (int j = 1; j < 4; j++) {
+        float x = -j * .0275f, dz = -.007 * (j - 1);
+        p.fingers[j] = {h(x, -.008, -.102 + dz), h(x, -.027, -.067 + dz), h(x, -.06, -.067 + dz),
+                        h(x, -.077, -.092 + dz)};
+    }
+    p.fingers[4] = {h(.004, -.031, -.169), h(.034, -.046, -.139), h(.029, -.068, -.115),
+                    h(.008, -.072, -.097)};
+    return p;
+}
+Pose controlPose(int t) {
+    bool held = body.engaged == t;
+    if (t == VALVE || t == RELAY) {
+        V point = t == VALVE ? spinner() : leverHandle();
+        V standOff = surfaceNormal(t) * (held ? 0.f : .028f);
+        return handlePose(point + standOff, -X, -Z, Y, t == VALVE ? .041f : .058f, 1.13f, held ? 1.f : .65f);
+    }
+    V normal = surfaceNormal(t);
+    return pointPose(fixture(t) + normal * (held ? 0.f : .038f), normal, breaker(t) ? 0.f : pressDepth(t));
+}
+void digit(const Finger &f, V across, float r, bool thumb) {
+    V a = f.a, b = f.b, c = f.c, d = f.d;
+    V first = (b - a).unit(), middle = (c - b).unit(), end = (d - c).unit();
+    // A single insulated shell narrows at the flexion creases. The soft
+    // overglove wraps around a lighter grey reinforced fingertip.
+    loft({{a - first * r, .48f * r, .6f * r},
+          {a, r, 1.03f * r},
+          {mix(a, b, .34f), r * 1.04f, r},
+          {b - first * r * .36f, r * .95f, r * .95f},
+          {b, r * .86f, r * .86f},
+          {b + middle * r * .34f, r * .952f, r * .948f},
+          {c - middle * r * .29f, r * .911f, r * .887f},
+          {c, r * .78f, r * .8f},
+          {c + end * r * .31f, r * .86f, r * .86f},
+          {d, r * .71f, r * .70f},
+          {d + end * r * .54f, .001, .001}},
+         across, canvas, 10);
+    padPiece(c + end * r * .47f, d, across, r * .88f, r * .877f, thumb ? lining : rubber);
+    rod(b - first * r * .14f, b + middle * r * .085f, r * .922f, seam, 15, 10);
+    rod(c - middle * r * .13f, c + end * r * .05f, r * .84f, seam, 15, 10);
+}
+// Analytic elbow solve with an outward pole, followed by a continuous
+// pressure garment from the shoulder through the elbow to the wrist.
+void sleeve(V wrist, V normal, int side, float k) {
+    V shoulder = eye + right * (side * .229) - Y * .243f - forward * .057f;
+    V span = wrist - shoulder, dir = span.unit();
+    V pole = right * (.62f * side) - Y + forward * .06;
+    pole = (pole - dir * pole.dot(dir)).unit();
+    float length = span.len();
+    float bend = sqrtf(hi(.0016f, .354f * .354f - length * length * .25f));
+    V elbow = mix(shoulder, wrist, .515f) + pole * bend;
+    V axis = (elbow - wrist).unit();
+    V tangent = axis.cross(normal);
+    if (tangent.len() < .035f)
+        tangent = axis.cross(right);
+    tangent = tangent.unit();
+    V across = tangent.cross(axis);
+    auto at = [&](float x) { return wrist + axis * x; };
+    float len = (elbow - wrist).len();
+    float r = .078f * k;
+    // Oblique folds with different pitches break up the cylindrical sleeve.
+    loft({{at(-.027), .037f * k, .035f * k},
+          {wrist, .047f * k, .042f * k},
+          {at(.035), .052f * k, .048f * k},
+          {at(.069), .061f * k, .057f * k},
+          {at(.093), .071f * k, .067f * k},
+          {at(len * .39f), r * .944f, r * .897f},
+          {at(len * .49f) + tangent * .003f, r * 1.026f, r * .957f},
+          {at(len * .59f), r * .97f, r * .955f},
+          {at(len * .72f), r * 1.095f, r},
+          {at(len * .81f), r * 1.02f, r * .98f},
+          {elbow, r * 1.1f, r * 1.05f},
+          {mix(elbow, shoulder, .32f), r * 1.18f, r * 1.12f},
+          {shoulder, r * 1.28f, r * 1.24f}},
+         across, canvas, 14);
+    for (int j = 0; j < 5; j++) {
+        float t = .099f + j * (len - .133f) / 5.f;
+        float rad = r * (.93f + j * .033f);
+        V off = tangent * (sinf(33 * t) * .005) + across * (.004 * cosf(t * 45));
+        loft({{at(t - .014), rad * .89f, rad * .87f},
+              {at(t) + off, rad * 1.025f, rad * .989f},
+              {at(t + .007) + off, rad, rad * .961f},
+              {at(t + .018), rad * .938f, rad * .88f}},
+             across, j == 0 ? thread : canvas, 12);
+    }
+    rod(at(.013), at(.071), .060 * k, seal, 0, 16);
+    rod(at(.022), at(.063), .064 * k, lining, 15, 18);
+    rod(at(.029), at(.056), .065 * k, canvas, 15, 18);
+    for (int i = 0; i < 16; i++) {
+        float a = PI * i / 8;
+        V offset = (across * cosf(a) + tangent * sinf(a)) * (.065f * k);
+        rod(at(.031) + offset, at(.054) + offset, .0016, seam, 15, 5);
+    }
+    rod(at(.071), at(.079), .065 * k, seam, 15, 18);
+    // Twin stitched felled seam and an ivory pressure-lock latch.
+    for (int s : signs) {
+        V a = at(.082) + across * (r * .849f) + tangent * (s * .006);
+        for (int i = 1; i <= 7; i++) {
+            float t = i / 7.f;
+            V b = at(.082 + (len - .10) * t) + across * (r * (.871f + t * .205f)) + tangent * (s * .006);
+            rod(a, b, .0023, lining, 15, 5);
+            a = b;
+        }
+    }
+    V clasp = at(.043) + across * (.063 * k);
+    casting(clasp, axis * .047, tangent * .058, across * .012, .004, lining);
+    plane(clasp + across * .0065, axis * .022, tangent * .037, seal);
+    for (int j = -1; j <= 1; j++)
+        plane(clasp + across * .007 + tangent * (j * .011), axis * .016, tangent * .006, thread, 15);
+}
+void draw(const Pose &p, int side) {
+    float k = p.scale;
+    V a = p.across.unit(), n = p.out.unit();
+    V front = (p.fingers[0].a + p.fingers[3].a) * .5f;
+    V along = (front - p.wrist).unit();
+    V mid = mix(p.wrist, front, .55);
+    sleeve(p.wrist, n, side, k);
+    loft({{p.wrist - along * .024, .036f * k, .029f * k},
+          {p.wrist, .045f * k, .034f * k},
+          {mix(p.wrist, front, .22), .052f * k, .034f * k},
+          {mid, .060f * k, .036f * k},
+          {mix(p.wrist, front, .87), .061f * k, .03f * k},
+          {front, .057f * k, .023f * k},
+          {front + along * .012, .04f * k, .009f * k}},
+         a, canvas, 14);
+    // Padded metacarpals with twin rows of stitching across the back.
+    for (int j = 0; j < 4; j++) {
+        auto &f = p.fingers[j];
+        float w = j == 3 ? .896f : j == 2 ? .962f : 1.f;
+        digit(f, a, .0149f * k * w, false);
+        V start = mix(p.wrist, f.a, .40f) + n * (.030f * k);
+        V end = mix(p.wrist, f.a, .91f) + n * (.024f * k);
+        padPiece(start, end, a, .0125 * k, .0076 * k, thread);
+        rod(start + n * .007f, end + n * .006f, .0012, lining, 15, 5);
+    }
+    for (int j = 0; j < 2; j++) {
+        V pos = mix(p.wrist, front, .276f + .05f * j) + n * (.034f * k);
+        rod(pos - a * (.036 * k), pos + a * (.036 * k), .0016, seam, 15, 6);
+    }
+    digit(p.fingers[4], n, .0202f * k, true);
+}
+void drawBody() {
+    for (int side : signs) {
+        Pose p = relaxed(side);
+        auto &m = mounts[side > 0];
+        if (m.valid)
+            p = blend(p, m.pose, smooth(kit.lift > .01f ? kit.lift : g.tool));
+        if (side > 0 && body.total > 0) {
+            float sum = hi(0, 1 - body.total);
+            for (int t = SIX; t < NTASK; t++) {
+                float w = body.reach[t];
+                if (!w)
+                    continue;
+                sum += w;
+                p = blend(p, controlPose(t), w / sum);
+            }
+        }
+        draw(p, side);
+    }
 }
 } // namespace suit
-// A short lean moves the camera into reach. It does not move the collision
-// body, change the original aim, or let the operator cross a closed door.
-void contactView() {
-    if (!hand.active())
-        return;
-    int t = hand.task;
-    V point = jobs[t].p;
-    V normal = breaker(t) || t == GARDEN || t == RADIO ? X : t == VALVE ? -X : -Z;
-    V lateral = Y.cross(-normal);
-    float range = t == VALVE ? 1.27f : t == RELAY ? 1.02f : .88f;
-    if (t == VALVE)
-        point = point - X * .11 - Y * .123;
-    if (t == RELAY)
-        point.y = 1.17;
-    if (t >= GARDEN)
-        point.y += .19;
-    V target =
-        point + normal * range - lateral * (t == RELAY ? .36f : .182f) + Y * (t >= GARDEN ? .33f : .185f);
-    float blend = hand.weight();
-    V dir = mix(forward, (point - target).unit(), blend).unit();
-    eye = mix(eye, target, blend);
-    forward = dir;
-    right = Y.cross(forward).unit();
-    up = forward.cross(right);
-    focal += (1.58f - focal) * blend;
-}
-void reachGlove() {
-    int t = hand.task;
-    if (t < 0)
-        return;
-    float grasp = smooth(clamp((hand.age - .12f) / .30f)) * smooth(clamp(1 - hand.exit / .245f));
-    if (grasp < .01f)
-        return;
-    float open = smooth(clamp((hand.age - .31f) / .125f)) * smooth(clamp(1 - hand.exit / .095f));
-    V from = eye + forward * .43f + right * .235f - up * .47f;
-    auto reach = [&](V p) { return mix(from, p, grasp) + right * (.09f * sinf(grasp * PI)); };
-    if (t == RELAY) {
-        suit::grip(reach(leverHandle()), -X, -Z, Y, .058f, 1, 1.46, open);
-    } else if (t == VALVE) {
-        suit::grip(reach(spinner()), X, -Z, Y, .041f, 1, 1.39, open);
-    } else {
-        V outward = t == START ? -Z : X;
-        V contact = breaker(t) ? switchFace(t) : buttonFace(t);
-        suit::point(reach(contact), outward, Y.cross(-outward), pressDepth(t));
-    }
-}

@@ -66,12 +66,12 @@ void drawArc(float dip, V drag) {
     rod(handle - u * .091, handle + u * .099, .031, ink, 0, 16);
     rod(handle - u * .076, handle - u * .098, .04, steel, 0, 16);
     casting(handle + f * .052 + u * .039, a * .053, u * .02, f * .089, .006, iron);
-    rod(handle + u * .089 + f * .064, handle + u * .038 + f * (.055f - .013f * kick), .013, ochre);
+    rod(handle + u * .089 + f * .064, handle + u * .038 + f * (.055f - .013f * kick), .013, stripe);
     suit::grip(handle, u, a, f, .031, 1, 1.17, 1, .021f * (1 - kick));
     // A separate insulated foregrip keeps the support hand below the electrodes.
     V fore = base + f * .079 - a * .091 - u * .089;
     rod(fore - u * .087, fore + u * .081, .022, ink, 0, 14);
-    rod(fore - u * .091, fore - u * .072, .028, brass, 0, 14);
+    rod(fore - u * .091, fore - u * .072, .028, nickel, 0, 14);
     rod(fore + u * .078, fore + u * .078 + a * .07, .028, iron, 0, 14);
     suit::grip(fore, u, -a, f, .023, -1, 1.11);
     if (kick > 0 && arc.hit >= 0)
@@ -90,7 +90,7 @@ void drawArc(float dip, V drag) {
     for (int i = -1; i <= 1; i++) {
         V key = s.pt(i * .058, .076, -.026) + u * (i == 1 ? -.007 * kick : 0);
         casting(key, a * .046, u * .022, f * .041, .004, ink);
-        casting(key + u * .008, a * .039, u * .018, f * .032, .003, i == 1 ? red : cream);
+        casting(key + u * .008, a * .039, u * .018, f * .032, .003, i == 1 ? cobalt : enamel);
         plane(key - f * .021, a * .031, u * .007,
               i == 1   ? (kick > 0 ? white : amber)
               : i == 0 ? (arc.target >= 0 ? mint : iron)
@@ -113,20 +113,20 @@ void drawArc(float dip, V drag) {
         s.slab(0, .082, -.11 - i * .018, .086, .005, .009, steel);
     for (int k : signs) {
         s.slab(k * .093, 0, -.095, .013, .118, .051, ink);
-        s.slab(k * .096, .005, -.098, .015, .081, .028, brass);
+        s.slab(k * .096, .005, -.098, .015, .081, .028, nickel);
         s.slab(k * .104, 0, -.095, .005, .048, .007, black);
         V start = base + a * (.061 * k) + u * .047 + f * .095;
         V tip = start + f * .207 + u * .038;
-        rod(start, tip, .011, brass, 0, 14);
+        rod(start, tip, .011, nickel, 0, 14);
         for (int j = 0; j < 5; j++) {
             float t = .083f + j * .122f;
-            rod(mix(start, tip, t), mix(start, tip, t + .087f), .032f - .002f * j, j == 0 ? ochre : ink, 0,
+            rod(mix(start, tip, t), mix(start, tip, t + .087f), .032f - .002f * j, j == 0 ? stripe : ink, 0,
                 16);
         }
         rod(mix(start, tip, .68f), mix(start, tip, .76f), .018, steel);
         rod(mix(start, tip, .91f), tip, .015, ink);
         V contact = tip + u * .025;
-        rod(tip, contact, .011, brass);
+        rod(tip, contact, .011, nickel);
         rod(contact, contact + u * .008, .012, kick > 0 ? white : arc.target >= 0 ? ice : amber, 3);
         if (kick > 0)
             discharge(contact, arc.end, k, sqrtf(kick));
@@ -139,7 +139,7 @@ void drawArc(float dip, V drag) {
     }
     s.slab(0, .058, .006, .158, .008, .023, ink);
     s.slab(-.027, -.061, .004, .078, .018, .003, black);
-    s.print(-.027, -.066, .006, "ARC - 9", .012, cream);
+    s.print(-.027, -.066, .006, "ARC - 9", .012, enamel);
     for (int i = 0; i < 5; i++)
         s.face(.022 + i * .01, -.061, .005, .007, .011, i < 5 * (1 - arc.cool / .41f) ? mint : ink);
     receiverGlass(s);

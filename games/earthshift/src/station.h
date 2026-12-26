@@ -2,10 +2,10 @@
 #include "light.h"
 #include "game.h"
 
-const V brass = rgb(0xd39848), ink = rgb(0x10191f), black = rgb(0x060b11), iron = rgb(0x33424a),
-        steel = rgb(0x65737a), cream = rgb(0xc7c2ab), white = rgb(0xe2e6dc), red = rgb(0xd55421),
-        ochre = rgb(0xffad43), mint = rgb(0x65ffca), amber = rgb(0xff8a2c), ice = rgb(0xadf3ff),
-        lemon = rgb(0xffe2a0), navy = rgb(0x122530);
+const V nickel = rgb(0x8eabbc), ink = rgb(0x10191f), black = rgb(0x060b11), iron = rgb(0x33424a),
+        steel = rgb(0x65737a), enamel = rgb(0xbbc7cc), white = rgb(0xe2e9eb), cobalt = rgb(0x397da1),
+        stripe = rgb(0x9dbcca), mint = rgb(0x65ffca), amber = rgb(0xefae62), ice = rgb(0xadf3ff),
+        porcelain = rgb(0xd2e5ed), navy = rgb(0x122530);
 Batch shells[4], doors[3][2], extension[2], greenery;
 const char *labels[] = {"SERVICE DOCK", "AIR PLANT", "OPERATIONS", "EXPANSION"};
 const char *number[] = {"01", "02", "03", "04"};
@@ -63,7 +63,7 @@ struct Rack {
             slab(x + (i - (n - 1) * .5) * .085, y, d + .03, .06, .056, .036,
                  i == 0   ? amber
                  : i == 1 ? mint
-                          : cream,
+                          : enamel,
                  i < 2 ? 3 : 0);
     }
 };
@@ -86,7 +86,7 @@ void crate(V p, float w, float h, float l, V color) {
         box(p + Z * (l * .504 * i), w * .3, .09, .02, black);
     }
     Rack r(p - Z * (l * .51), X);
-    r.face(0, -.14 * h, .015, .32, .076, cream);
+    r.face(0, -.14 * h, .015, .32, .076, enamel);
     r.sign(0, -.14 * h - .017, .018, "LRS   /   094", .048, ink, 1);
 }
 void window(V p, V a, float w, float h) {
@@ -110,17 +110,17 @@ void doorPanel(int d, int s) {
     box({s * .567f, 1.34f, z}, 1.13, 2.68, .28, iron);
     for (int f : signs) {
         Rack r({s * .567f, 0, z + f * .14f}, X * (-f));
-        r.panel(0, 1.3, .008, 1.064, 2.54, cream);
-        r.slab(0, 1.44, .083, 1.05, .25, .035, red);
+        r.panel(0, 1.3, .008, 1.064, 2.54, enamel);
+        r.slab(0, 1.44, .083, 1.05, .25, .035, cobalt);
         r.slab(s * f * .477, 1.3, .096, .086, 2.57, .08, ink);
         r.slab(0, .316, .09, .942, .38, .043, steel);
         r.vents(0, .315, .116, .68, .18);
         r.slab(0, 1.95, .096, .746, .333, .07, iron);
         r.slab(0, 1.95, .14, .661, .25, .04, black);
         r.face(0, 1.95, .163, .61, .19, navy, 2);
-        r.face(0, .86, .099, .65, .036, red);
+        r.face(0, .86, .099, .65, .036, cobalt);
         r.sign(0, .921, .094, "LRS   /   09", .083, ink, 1);
-        r.sign(0, 1.38, .131, number[d + 1], .196, cream, 2, 9, .01);
+        r.sign(0, 1.38, .131, number[d + 1], .196, enamel, 2, 9, .01);
     }
 }
 void portal(int i) {
@@ -135,22 +135,22 @@ void portal(int i) {
         int room = f == 1 ? i - 1 : i;
         r.slab(0, 2.847, .088, 3.09, .431, .18, black);
         r.sign(.12, 2.768, .194, labels[room], .21, white, 0, 4, .022);
-        r.sign(-1.266, 2.758, .194, number[room], .276, amber, 2, 4);
+        r.sign(-1.266, 2.758, .194, number[room], .276, ice, 2, 4);
         r.slab(0, 2.59, .112, 2.27, .07, .16, black);
-        r.face(0, 2.575, .194, 1.75, .027, lemon, 3);
+        r.face(0, 2.575, .194, 1.75, .027, porcelain, 3);
         for (int s : signs) {
             r.panel(2.28 * s, 1.54, .057, 1.96, 2.96, steel);
             r.slab(1.348 * s, 1.33, .094, .217, 2.69, .215, ink);
-            r.slab(1.351 * s, 1.33, .21, .079, 2.57, .014, ochre, 5);
+            r.slab(1.351 * s, 1.33, .21, .079, 2.57, .014, stripe, 5);
             r.slab(1.19 * s, 1.25, .191, .06, 2.42, .08, iron);
             r.slab(1.69 * s, 1.61, .08, .38, .71, .134, ink);
             r.vents(2.37 * s, .491, .142, 1.32, .6);
             if (s < 0 || f == 1)
-                r.sign(s * 2.36, 1.217, .139, number[room], 1.16, cream, 2, 9);
+                r.sign(s * 2.36, 1.217, .139, number[room], 1.16, enamel, 2, 9);
             if (s < 0 || f == 1)
                 r.sign(s * 2.23, 1.06, .139, "LUNAR RELAY", .092, ink, 1, 9, .018);
             for (int j = 0; j < 3; j++)
-                r.slab(s * (2.91 + j * .13), 1.9, .16, .065, 2.18, .083, j ? ink : red);
+                r.slab(s * (2.91 + j * .13), 1.9, .16, .065, 2.18, .083, j ? ink : cobalt);
             for (int j = 0; j < 5; j++)
                 r.face(s * 1.693, 1.425 + j * .064, .155, .194, .025, steel);
         }
@@ -160,18 +160,18 @@ void portal(int i) {
 void wall(int s, float z, int i, int room) {
     V a = Z * (-s);
     Rack r({3.34f * s, 0, z}, a);
-    r.panel(0, 1.64, 0, 1.96, 3.06, (i + room) % 2 ? cream : steel);
-    r.slab(0, 1.62, .073, 2, .213, .027, room == 1 ? navy : red);
+    r.panel(0, 1.64, 0, 1.96, 3.06, (i + room) % 2 ? enamel : steel);
+    r.slab(0, 1.62, .073, 2, .213, .027, room == 1 ? navy : cobalt);
     r.slab(0, .25, .1, 1.99, .41, .18, iron);
     r.vents(0, .34, .215, 1.8, .2);
     for (int j = 0; j < 3; j++) {
         V q = r.pt(0, 2.78 + j * .154, .164);
-        rod(q - Z, q + Z, .064, j == 1 ? red : iron);
+        rod(q - Z, q + Z, .064, j == 1 ? cobalt : iron);
         for (float t : farSides)
             rod(q + Z * t, q + Z * (t + .055), .077, steel);
     }
     r.slab(0, .134, .24, 1.91, .13, .12, black);
-    r.face(0, .134, .304, 1.34, .03, room == 1 ? mint : lemon, 3);
+    r.face(0, .134, .304, 1.34, .03, room == 1 ? mint : porcelain, 3);
     // Rib frame and angled shoulders
     r.slab(-.96 * s, 1.49, .155, .115, 3.06, .23, ink);
     solid(r.pt(-.96 * s, 2.956, .659), a * .15, (Y + r.b) * .89, (Y - r.b) * .155, iron);
@@ -179,13 +179,14 @@ void wall(int s, float z, int i, int room) {
     if (i == 1 || i == 2) {
         V q = r.pt(0, 2.585, .348);
         solid(q, a * 1.37, (Y + r.b) * .12, (Y - r.b) * .121, ink);
-        plane(q + (r.b - Y) * .065, a * 1.229, (r.b + Y) * .067, (s == -1) == (room != 1) ? lemon : ice, 3);
+        plane(q + (r.b - Y) * .065, a * 1.229, (r.b + Y) * .067, (s == -1) == (room != 1) ? porcelain : ice,
+              3);
     }
 }
 void locker(Rack r, int k) {
     for (int i : signs) {
         float a = i * .431f;
-        r.panel(a, 1.274, .01, .838, 2.438, k ? red : cream);
+        r.panel(a, 1.274, .01, .838, 2.438, k ? cobalt : enamel);
         r.vents(a, 2.183, .084, .607, .223);
         r.slab(a + .234, 1.26, .121, .074, .331, .107, ink);
         r.face(a, 1.904, .084, .42, .172, black);
@@ -204,9 +205,9 @@ void shell(int r) {
             float x = i * .94f, k = z + j + .5f;
             plane({x, 0, k}, X * .928, Z * .988, (abs(i) == 2 ? iron : steel) * (.93f + rnd() * .19f), 1);
             if (abs(i) == 1) {
-                plane({x * .849f, .004f, k}, X * .058, Z * .99, r == 1 ? ice : ochre, 11);
+                plane({x * .849f, .004f, k}, X * .058, Z * .99, r == 1 ? ice : stripe, 11);
                 if (j % 2 == 0)
-                    plane({x * .948f, .005f, k}, X * .05, Z * .24, cream, 11);
+                    plane({x * .948f, .005f, k}, X * .05, Z * .24, enamel, 11);
             }
             plane({x, 3.478f, k}, X * .912, Z * .963, (i % 2 ? iron : steel), 0);
         }
@@ -225,18 +226,18 @@ void shell(int r) {
             wall(s, z + j * 2 + 1, j, r);
         for (int j = 0; j < 4; j++) {
             V q = {s * (1.52f + j * .19f), 3.26f, z};
-            rod(q, q + Z * 8, .082, j == 1 ? red : j == 3 ? steel : iron);
+            rod(q, q + Z * 8, .082, j == 1 ? cobalt : j == 3 ? steel : iron);
             for (int i = 0; i < 4; i++)
                 rod(q + Z * (i * 2 + .4), q + Z * (i * 2 + .47), .094, black);
         }
         cable({s * 2.64f, 3.05f, z + .82f}, {s * 2.65f, 3.08f, z + 6.83f}, .579, .033, black);
-        cable({s * 2.6f, 3.06f, z + 1.08f}, {s * 2.59f, 3.08f, z + 6.79f}, .412, .021, red);
+        cable({s * 2.6f, 3.06f, z + 1.08f}, {s * 2.59f, 3.08f, z + 6.79f}, .412, .021, cobalt);
     }
     if (r == 0) {
         Rack rear({0, 0, .02}, -X);
         rear.slab(0, 1.74, 0, 6.77, 3.5, .23, iron);
-        rear.panel(0, 1.66, .118, 3.13, 2.78, cream);
-        rear.slab(0, 1.51, .205, 3.12, .264, .04, red);
+        rear.panel(0, 1.66, .118, 3.13, 2.78, enamel);
+        rear.slab(0, 1.51, .205, 3.12, .264, .04, cobalt);
         rear.sign(0, 1.92, .2, "L R S   /   0 9", .404, iron, 0);
         rear.sign(0, 1.16, .2, "TRANSFER LOCK    /    SEALED", .154, ink, 1);
         for (int s : signs)
@@ -251,15 +252,15 @@ void shell(int r) {
             box({s * 1.92f, 1.9f, 31.605f}, .114, 2.45, .23, ink);
             box({s * 2.82f, 1.9f, 31.57f}, .094, 2.76, .23, steel);
         }
-        box({0, .582f, 31.52f}, 6.33, .213, .53, cream);
+        box({0, .582f, 31.52f}, 6.33, .213, .53, enamel);
     }
 }
 void dock() {
     Rack p({-2.718f, 0, 4.78f}, Z);
     p.slab(0, 1.25, -.241, 2.69, 2.48, .731, iron);
-    p.panel(0, 1.32, .114, 2.54, 2.259, cream);
+    p.panel(0, 1.32, .114, 2.54, 2.259, enamel);
     p.slab(0, 2.179, .196, 2.35, .33, .093, ink);
-    p.sign(0, 2.118, .251, "01    /    POWER BUS", .182, lemon, 0, 4, .009);
+    p.sign(0, 2.118, .251, "01    /    POWER BUS", .182, porcelain, 0, 4, .009);
     p.vents(0, .423, .197, 2.24, .307);
     for (int j = -1; j < 2; j++) {
         p.panel(j * .56, 1.34, .19, .535, 1.049, iron);
@@ -268,13 +269,13 @@ void dock() {
     }
 
     for (int j : signs)
-        p.slab(j * 1.086, 1.331, .21, .105, 1.364, .09, red, 5);
+        p.slab(j * 1.086, 1.331, .21, .105, 1.364, .09, cobalt, 5);
     locker(Rack({-2.855f, 0, 1.57}, Z), 1);
     locker(Rack({2.85, 0, 6.23}, -Z), 0);
     window({3.06, 1.689, 3.224}, -Z, 3.11, 1.557);
     for (int i = 0; i < 3; i++)
-        crate({2.678f, .371f, 2.52f + i * .882f}, .854, .68, .8, i == 1 ? red : steel);
-    crate({-2.477f, .402f, 6.498}, .835, .753, .804, red);
+        crate({2.678f, .371f, 2.52f + i * .882f}, .854, .68, .8, i == 1 ? cobalt : steel);
+    crate({-2.477f, .402f, 6.498}, .835, .753, .804, cobalt);
     crate({-2.59f, 1.084f, 6.606}, .782, .55, .704, steel);
     for (int i = 0; i < 9; i++) {
         float z = 2.34f + i * .376f;
@@ -286,7 +287,7 @@ void dock() {
 void air() {
     Rack a({-2.56, 0, 12.64}, Z);
     a.slab(0, 1.317, -.293, 3.124, 2.546, .886, iron);
-    a.panel(0, 1.505, .137, 2.97, 1.927, cream);
+    a.panel(0, 1.505, .137, 2.97, 1.927, enamel);
     a.slab(0, 2.272, .204, 2.705, .26, .056, ink);
     a.sign(0, 2.218, .237, "PARTICULATE INTAKE", .15, mint, 0, 4, .013);
     for (int j = -1; j <= 1; j++) {
@@ -297,7 +298,7 @@ void air() {
     Rack r({2.65, 0, 11.1}, -Z);
     r.slab(0, 1.264, -.248, 2.26, 2.51, .732, navy);
     r.panel(0, 1.43, .114, 2.017, 1.937, steel);
-    r.sign(0, 2.134, .19, "PRESSURE   /   02", .161, lemon, 0, 4);
+    r.sign(0, 2.134, .19, "PRESSURE   /   02", .161, porcelain, 0, 4);
     r.dial(0, 1.41, .177, .529, .067, ink);
     r.dial(0, 1.41, .25, .342, .056, iron);
     r.dial(0, 1.41, .3, .086, .18, steel);
@@ -305,21 +306,21 @@ void air() {
         for (int j = 0; j < 3; j++) {
             float z = s == 1 ? 13.54f + j * .63f : 9.44f + j * .61f;
             V q = {s * 2.799f, .12f, z};
-            rod(q, q + Y * 2.34, .282, j ? steel : cream, 0, 20);
+            rod(q, q + Y * 2.34, .282, j ? steel : enamel, 0, 20);
             for (float h : bands)
-                rod(q + Y * h, q + Y * (h + .115), .31, h == 1.86f ? red : ink);
-            rod(q + Y * 2.34, q + Y * 2.7, .068, red);
-            rod(q + Y * 2.7, q + Y * 2.7 + X * (s * .515), .068, red);
+                rod(q + Y * h, q + Y * (h + .115), .31, h == 1.86f ? cobalt : ink);
+            rod(q + Y * 2.34, q + Y * 2.7, .068, cobalt);
+            rod(q + Y * 2.7, q + Y * 2.7 + X * (s * .515), .068, cobalt);
             Rack w(q - X * (s * .291), -Z * s);
             w.sign(0, 1.27, .014, "O2", .24, white, 2, 9);
         }
         r.dial(s * .698, 1.728, .204, .163, .07, ink);
-        r.dial(s * .698, 1.728, .279, .134, .023, cream);
+        r.dial(s * .698, 1.728, .279, .134, .023, enamel);
         for (int i = 0; i <= 22; i++) {
             float angle = -.79f + i * .214f;
             V d = r.a * cosf(angle) + Y * sinf(angle);
             V ctr = r.pt(s * .698, 1.728, .306);
-            rod(ctr + d * (i % 5 ? .106 : .092), ctr + d * .125, .003, i > 18 ? red : ink, 0, 5);
+            rod(ctr + d * (i % 5 ? .106 : .092), ctr + d * .125, .003, i > 18 ? cobalt : ink, 0, 5);
         }
         r.dial(s * .698, 1.728, .31, .016, .015, ink);
         r.vents(s * .693, 1.071, .208, .282, .48);
@@ -329,22 +330,22 @@ void ops() {
     window({3.04, 1.66, 19.14}, -Z, 3.73, 1.68);
     Rack t({1.87, 0, 21.79}, X);
     t.slab(0, .798, -.36, 1.218, 1.556, .95, iron);
-    t.panel(0, 1.082, .139, 1.121, .928, cream);
+    t.panel(0, 1.082, .139, 1.121, .928, enamel);
     t.vents(0, .383, .131, .92, .41);
     t.slab(0, 1.153, .219, .816, .633, .082, ink);
     t.screws(0, 1.153, .27, .744, .545);
     t.slab(0, 1.153, .263, .556, .565, .025, black);
     for (int k : signs) {
-        t.slab(k * .308, 1.15, .273, .053, .409, .038, ochre, 5);
+        t.slab(k * .308, 1.15, .273, .053, .409, .038, stripe, 5);
         t.slab(k * .216, 1.15, .304, .062, .237, .148, iron);
     }
     t.sign(0, .677, .219, "BUS ISOLATOR", .088, ink, 1);
-    t.monitor(0, 1.973, .041, .972, .538, amber, "ANTENNA");
+    t.monitor(0, 1.973, .041, .972, .538, ice, "ANTENNA");
     for (int j = 0; j < 2; j++) {
         Rack p({-2.601f, 0, 19.15f + 1.82f * j}, Z);
         p.slab(0, 1.185, -.224, 1.797, 2.343, .765, steel);
         p.panel(0, 1.502, .181, 1.69, 1.631, iron);
-        p.sign(0, 2.119, .25, j ? "OBSERVATORY" : "GLASSHOUSE", .202, cream, 2, 4, .018);
+        p.sign(0, 2.119, .25, j ? "OBSERVATORY" : "GLASSHOUSE", .202, enamel, 2, 4, .018);
         p.monitor(0, 1.542, .249, 1.2, .697, j ? ice : mint, j ? "04-B   /   RF" : "04-A   /   BIO");
         p.slab(0, .851, .261, 1.282, .46, .102, ink);
         p.screws(0, .851, .318, 1.18, .358);
@@ -352,7 +353,7 @@ void ops() {
         p.vents(0, .409, .197, 1.4, .31);
     }
     locker(Rack({-2.81f, 0, 17.27}, Z), 0);
-    crate({-2.58, .384, 22.362}, .787, .723, .781, red);
+    crate({-2.58, .384, 22.362}, .787, .723, .781, cobalt);
 }
 void expansion(bool radio) {
     for (int s : signs) {
@@ -361,8 +362,8 @@ void expansion(bool radio) {
             r.slab(0, .4, -.067, 1.769, .734, 1.038, iron);
             r.vents(0, .429, .455, 1.58, .383);
             if (!radio) {
-                r.slab(0, .814, 0, 1.735, .249, 1.044, cream);
-                r.slab(0, .967, 0, 1.6, .071, .952, rgb(0x362619));
+                r.slab(0, .814, 0, 1.735, .249, 1.044, enamel);
+                r.slab(0, .967, 0, 1.6, .071, .952, rgb(0x1f2c34));
                 r.slab(0, 2.431, 0, 1.71, .169, .971, steel);
                 for (int j : signs)
                     r.slab(j * .83, 1.62, .407, .045, 1.61, .045, iron);
@@ -371,7 +372,7 @@ void expansion(bool radio) {
                 r.panel(0, 1.583, .47, 1.686, 1.65, steel);
                 if (s == -1 && i == 0)
                     continue;
-                r.monitor(0, 1.783, .55, 1.298, .726, i == 1 ? amber : ice,
+                r.monitor(0, 1.783, .55, 1.298, .726, i == 1 ? mint : ice,
                           i == 0   ? "RECEIVER"
                           : i == 1 ? "LUNAR TIME"
                                    : "TRACKING");
@@ -383,7 +384,7 @@ void expansion(bool radio) {
     }
     Rack desk({0, 0, 29.83}, X);
     desk.slab(0, .603, 0, 1.626, 1.164, .558, iron);
-    desk.slab(0, 1.106, .042, 1.837, .14, .836, cream);
+    desk.slab(0, 1.106, .042, 1.837, .14, .836, enamel);
     desk.vents(0, .532, .283, 1.342, .612);
     desk.monitor(0, 1.45, .157, 1.267, .469, radio ? ice : mint, radio ? "LINK  /  04-B" : "GROW  /  04-A");
     desk.slab(0, 1.066, .448, .687, .335, .078, ink);
@@ -404,7 +405,7 @@ void foliage() {
                     V a = X * cosf(angle) + Z * sinf(angle), b = a.cross(Y);
                     V base = mix(p, crown, .24 + .075 * i), mid = base + a * (.123 + rnd() * .12) + Y * .126,
                       tip = mid + a * .143 - Y * .083;
-                    V col = mix(rgb(0x246835), rgb(0xb9d454), rnd());
+                    V col = mix(rgb(0x246835), rgb(0x79c79b), rnd());
                     for (int t : signs)
                         quad(base, mid + b * (.098 * t) - Y * .045, tip, mid, (Y + b * (.43 * t)).unit(),
                              col);
@@ -444,7 +445,8 @@ void animated(int r) {
         Rack p({-2.718, 0, 4.78}, Z);
         for (int j = 0; j < 3; j++) {
             float k = breakerTravel(j + SIX), x = (j - 1) * .56f;
-            casting(p.pt(x, 1.337 + k * .197, .343), p.a * .305, Y * .149, p.b * .138, .025, k ? mint : red);
+            casting(p.pt(x, 1.337 + k * .197, .343), p.a * .305, Y * .149, p.b * .138, .025,
+                    k ? mint : cobalt);
             for (int t : signs) {
                 p.dial(x + t * .142, 1.337 + k * .197, .289, .029, .098, black);
                 p.dial(x + t * .143, 1.337 + k * .197, .389, .02, .008, steel, 0, 6);
@@ -460,7 +462,7 @@ void animated(int r) {
                 if (i < g.pct[j] * 34)
                     continue;
                 plane(q + X * dx + Z * (dz * .86) - Y * (.025 - i * .00037), X * l, Z * (l * .78),
-                      i % 3 ? rgb(0x6a5845) : rgb(0x352921), 6);
+                      i % 3 ? rgb(0x666e77) : rgb(0x363d45), 6);
             }
         }
     } else if (r == 1) {
@@ -469,23 +471,23 @@ void animated(int r) {
         for (int j = FILTER1; j <= FILTER3; j++) {
             float h = 1 - g.pct[j];
             if (h > 0)
-                plane(jobs[j].p + X * .176 + Y * ((h - 1) * .465), Z * .708, Y * (.984 * h), rgb(0xc29c69),
+                plane(jobs[j].p + X * .176 + Y * ((h - 1) * .465), Z * .708, Y * (.984 * h), rgb(0x9ca6b0),
                       6);
         }
         V q = jobs[VALVE].p - X * .11;
-        ring(q, Z, Y, .39, .046, red, 0, 32);
+        ring(q, Z, Y, .39, .046, cobalt, 0, 32);
         V knob = spinner();
         rod(knob + X * .143, knob - X * .084, .021, steel, 0, 14);
-        rod(knob + X * .067, knob - X * .069, .041, ochre, 0, 16);
+        rod(knob + X * .067, knob - X * .069, .041, stripe, 0, 16);
         for (int j = -3; j <= 3; j++)
             rod(knob + X * (.017 * j), knob + X * (.017 * j + .006), .042, iron, 0, 14);
-        rod(knob - X * .075, knob - X * .088, .046, red, 0, 16);
+        rod(knob - X * .075, knob - X * .088, .046, cobalt, 0, 16);
         rod(q - X * .046, q + X * .053, .117, ink, 0, 24);
         rod(q - X * .058, q - X * .046, .077, steel, 0, 24);
-        rod(q - X * .081, q - X * .058, .044, ochre, 0, 6);
+        rod(q - X * .081, q - X * .058, .044, stripe, 0, 6);
         for (int i = 0; i < 4; i++) {
             float a = i * PI / 2 + -valveAngle();
-            rod(q, q + (Y * cosf(a) + Z * sinf(a)) * .396, .033, i ? red : lemon);
+            rod(q, q + (Y * cosf(a) + Z * sinf(a)) * .396, .033, i ? cobalt : porcelain);
         }
     } else if (r == 2) {
         Rack t({1.87, 0, 21.79}, X);
@@ -496,11 +498,11 @@ void animated(int r) {
         for (int k : signs) {
             V o = X * (k * .148);
             rod(hub + X * (k * .266), hub + X * (k * .277), .048, iron, 0, 6);
-            casting(hub + o + axis * .163, X * .049, normal * .088, axis * .29, .008, cream);
+            casting(hub + o + axis * .163, X * .049, normal * .088, axis * .29, .008, enamel);
             rod(grip + X * (k * .159), grip + X * (k * .189), .067, ink, 0, 16);
             rod(grip + X * (k * .189), grip + X * (k * .204), .052, steel, 0, 12);
         }
-        rod(grip - X * .159, grip + X * .159, .058, red, 0, 24);
+        rod(grip - X * .159, grip + X * .159, .058, cobalt, 0, 24);
         for (int i = -6; i <= 6; i++) {
             V p = grip + X * (i * .022);
             rod(p - X * .0035, p + X * .0035, .059, ink, 0, 16);
@@ -513,7 +515,7 @@ void animated(int r) {
             for (int i = 0; i < 3; i++) {
                 V q = {2.762f * s, 2.322f, 25.98f + 1.82f * i};
                 if (g.choice == 1)
-                    box(q, .77, .062, 1.571, mix(navy, lemon, g.power[3]), 3);
+                    box(q, .77, .062, 1.571, mix(navy, porcelain, g.power[3]), 3);
                 else {
                     if (s == -1 && i == 0)
                         continue;
@@ -542,8 +544,20 @@ bool bayInView(int index) {
             return false;
     return true;
 }
+// Both door leaves share the same travel in the depth and color passes.
+void drawHatch(int i, bool depthOnly) {
+    float t = smooth(g.door[i]);
+    if (t >= 1)
+        return;
+    for (int j = 0; j < 2; j++) {
+        uniform("eye", eye - X * ((j * 2 - 1) * 1.11f * t));
+        draw(doors[i][j], depthOnly, 0, depthOnly);
+    }
+    uniform("eye", eye);
+}
 void renderWorld() {
     beginWorld();
+    liveGeometry = true;
     int room = bay(eye.z);
     int last = stage();
     for (int i = 0; i < 3; i++)
@@ -565,9 +579,11 @@ void renderWorld() {
             if (i != room && !bayInView(i))
                 continue;
             visible[i] = true;
-            draw(shells[i], true);
+            draw(shells[i], true, 0, true);
             if (i == 3 && g.choice)
-                draw(extension[g.choice - 1], true);
+                draw(extension[g.choice - 1], true, 0, true);
+            if (i < 3)
+                drawHatch(i, true);
         }
     }
     glColorMask(1, 1, 1, 1);
@@ -590,14 +606,7 @@ void renderWorld() {
             instruments(i);
         }
         if (i < 3) {
-            float t = smooth(g.door[i]);
-            if (t < 1) {
-                for (int j = 0; j < 2; j++) {
-                    uniform("eye", eye - X * ((j * 2 - 1) * 1.11f * t));
-                    draw(doors[i][j]);
-                }
-                uniform("eye", eye);
-            }
+            drawHatch(i, false);
             for (int f : signs)
                 for (int k : signs) {
                     V p = {k * 1.69f, 1.814f, 8.f * (i + 1) + f * .37f};
@@ -605,12 +614,13 @@ void renderWorld() {
                 }
         }
     }
-    flush();
+    flushWorld(false);
     glDepthFunc(513);
     uni("closeUp", 1);
     suit::begin();
     carryTool();
     if (mode == PLAY)
         suit::drawBody();
-    flush();
+    flushWorld(true);
+    liveGeometry = false;
 }

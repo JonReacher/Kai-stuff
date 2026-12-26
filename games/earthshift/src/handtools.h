@@ -16,9 +16,9 @@ void handTool(float dip, V drag) {
         rod(tip - f * .16, tip - f * .016, .011, steel);
         solid(tip - f * .011, across * .019, back * .004, f * .021, ink);
         solid(tip - f * .011, back * .019, across * .004, f * .021, ink);
-        rod(grip - f * .095, grip + f * .083, .034, red, 0, 18);
+        rod(grip - f * .095, grip + f * .083, .034, cobalt, 0, 18);
         rod(grip - f * .095, grip - f * .078, .036, ink);
-        rod(grip + f * .061, grip + f * .078, .041, brass);
+        rod(grip + f * .061, grip + f * .078, .041, nickel);
         for (int i = 0; i < 10; i++) {
             float angle = i * PI / 5;
             V q = grip + (across * cosf(angle) + back * sinf(angle)) * .032;
@@ -34,7 +34,7 @@ void handTool(float dip, V drag) {
         rod(grip - length * .081, grip + length * .106, .031, ink);
         for (int j = -3; j < 5; j++) {
             V q = grip + length * (.022 * j);
-            rod(q, q + length * .009, .033, j == 4 ? ochre : iron);
+            rod(q, q + length * .009, .033, j == 4 ? stripe : iron);
         }
         suit::grip(grip, -length, side, f, .032, 1, 1.08);
     }

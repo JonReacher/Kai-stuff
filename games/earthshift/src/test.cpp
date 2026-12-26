@@ -532,7 +532,7 @@ void run(int choice) {
         tick();
         quality = 0;
         save("build/eco.ppm");
-        quality = 1;
+        quality = 2;
     }
     if (!capture && choice == 1) {
         walk(4.63);
@@ -806,6 +806,10 @@ void run(int choice) {
     save("build/window.ppm");
     if (capture)
         return;
+    approach(0, 25.28);
+    look({0, 1.45f, 30}, .8);
+    wait(.23);
+    save(choice == 1 ? "build/greenon.ppm" : "build/radio-on.ppm");
     look({0, 1.5f, 24}, .85);
     b = {};
     b.z = 1;
@@ -813,6 +817,18 @@ void run(int choice) {
         tick(b);
     assert(here() == 2);
     assert(done(START));
+    approach(0, 22.87f);
+    approach(2.06, 22.68);
+    look({2.39, 1.55, 23.39}, .8);
+    wait(.3);
+    assert(g.aim == TERM2);
+    while (g.page[2] != 2) {
+        int prev = g.page[2];
+        tick(key);
+        wait(.46);
+        assert(g.page[2] != prev);
+    }
+    save(choice == 1 ? "build/earthrx.ppm" : "build/earthrf.ppm");
     checkpoint.resume();
     wait(.4);
     assert(stage() == 4 && g.choice == choice && here() == 3);
@@ -830,7 +846,12 @@ void displayTests() {
     assert(page == SETTINGS && selection == 0);
     save("build/settings.ppm");
     b = {};
+    assert(quality == 2);
     b.plus = true;
+    tick(b);
+    assert(quality == 0);
+    tick(b);
+    assert(quality == 1);
     tick(b);
     assert(quality == 2);
     setting(1, 1);
@@ -875,17 +896,49 @@ void displayTests() {
     assert(mode == PLAY);
     for (int j = 0; j < 8; j++)
         resolution.sample(16.6);
-    assert(resolution.step == 0);
+    assert(resolution.height(720) == 720);
+    for (int j = 0; j < 180; j++)
+        resolution.sample(1000.f / 30);
+    assert(resolution.height(1080) == 720);
+    // Exercise a Full HD display without confusing timing inputs with a benchmark.
+    int oldH = H;
+    H = 1080;
+    Resolution display;
+    for (int j = 0; j < 540; j++)
+        display.sample(16.67f);
+    assert(display.height(1080) == 1080);
+    for (int j = 0; j < 160; j++)
+        display.sample(50);
+    assert(display.height(1080) == 480);
+    for (int j = 0; j < 500; j++)
+        display.sample(16);
+    assert(display.height(1080) == 480);
+    H = oldH;
     for (int j = 0; j < 160; j++)
         resolution.sample(55);
     assert(resolution.height(720) == 480);
     save("build/adaptive.ppm");
+    bool direct = targets.enabled;
+    targets.enabled = false;
+    save("build/compatibility.ppm");
+    targets.enabled = direct;
     assert(rh == 480);
     for (int j = 0; j < 1200; j++)
         resolution.sample(16);
-    assert(resolution.step == 0);
+    assert(resolution.height(720) == 720);
     save("build/fine.ppm");
     assert(rh == 720);
+    FrameMeter probe;
+    for (int i = 0; i < 31; i++)
+        probe.add(1000.f / 30);
+    assert(fabsf(probe.rate - 30.f) < .01f);
+    b.stats = true;
+    tick(b);
+    assert(meter.visible);
+    save("build/meter.ppm");
+    tick(b);
+    assert(!meter.visible);
+    b.stats = false;
     b = {};
     b.pause = true;
     tick(b);
@@ -901,19 +954,21 @@ void displayTests() {
     b.accept = true;
     tick(b);
     assert(mode == PLAY);
-    quality = 1;
+    quality = 2;
     resolution = {};
     puts("Menu hit regions, pause and adaptive Fine resolution passed.");
 }
-// Render the same dock view with the aisle sealed and then open. This
-// path uses wall time and readback so queued GPU work is charged, too.
-void benchmark() {
-    for (int preset = 0; preset < 3; ++preset) {
-        quality = preset == 2 ? 1 : 0;
-        renderLimit = preset == 0 ? 1 : 0;
-        for (int open = 0; open < 2; ++open) {
+// Keep the raster fixed during a sample. Include a pixel readback to
+// account for queued draws and the upscale to the actual display size.
+void benchmark(bool fine) {
+    const char *views[] = {"sealed dock", "open corridor", "air plant"};
+    for (int preset = 0; preset < (fine ? 2 : 3); ++preset) {
+        quality = fine ? 2 : preset == 2 ? 1 : 0;
+        renderLimit = fine ? (preset == 0 ? 4 : 2) : (preset == 0 ? 1 : 0);
+        for (int view = 0; view < (fine ? 3 : 2); ++view) {
             newShift();
-            if (open) {
+            validHistory = false;
+            if (view) {
                 for (float &v : g.pct)
                     v = 1;
                 g.choice = 1;
@@ -924,20 +979,25 @@ void benchmark() {
                 for (float &v : g.power)
                     v = 1;
             }
+            if (view == 2) {
+                g.pos.z = 11.4f;
+                g.yaw = 1.4f;
+            }
             auto frame = []() {
                 tick();
                 render();
                 glReadPixels(0, 0, 1, 1, RGB, 5121, buf);
             };
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 8; i++)
                 frame();
             auto start = std::chrono::steady_clock::now();
-            for (int i = 0; i < 30; i++)
+            constexpr int samples = 30;
+            for (int i = 0; i < samples; i++)
                 frame();
-            double ms =
-                std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() * 1000 / 30;
-            printf("%s %dp, %s: %.2f ms/frame, %.2f fps\n", presets[quality], rh, open ? "open" : "sealed",
-                   ms, 1000 / ms);
+            double ms = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() *
+                        1000 / samples;
+            printf("%s %dp -> %dp, %s: %.2f ms/frame, %.2f fps\n", presets[quality], rh, H, views[view], ms,
+                   1000 / ms);
             assert(!glGetError());
             fflush(stdout);
         }
@@ -976,10 +1036,11 @@ void audioTests() {
     change(TITLE);
 }
 int main(int argc, char **argv) {
-    bool measure = argc > 1 && !strcmp(argv[1], "bench");
+    bool fine = argc > 1 && !strcmp(argv[1], "bench-fine");
+    bool measure = fine || (argc > 1 && !strcmp(argv[1], "bench"));
     if (measure) {
-        W = 960;
-        H = 540;
+        W = fine ? 1920 : 960;
+        H = fine ? 1080 : 540;
     }
     capture = argc > 1 && !strcmp(argv[1], "record");
     if (capture) {
@@ -1005,7 +1066,7 @@ int main(int argc, char **argv) {
     printf("Render device %s\n", glGetString(7937));
     fflush(stdout);
     if (measure) {
-        benchmark();
+        benchmark(fine);
         return 0;
     }
     if (!capture) {

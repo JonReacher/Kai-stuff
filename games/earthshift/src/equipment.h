@@ -22,7 +22,7 @@ struct Surface {
         face(x, y, z + .0035, .005, .001, black, 0);
     }
 };
-const V phosphor = rgb(0x86ffc5), shellColor = rgb(0xb5b397);
+const V phosphor = rgb(0x86ffc5), shellColor = rgb(0xa1b1bd);
 void readings(int room, char *a, char *b) {
     if (room == 0) {
         snprintf(a, 40, "DUST   %d SITES", 3 - cleaned(DUST1));
@@ -61,9 +61,9 @@ void miniature(Surface s, Item item) {
     if (item == DRIVER || item == WRENCH) {
         bool d = item == DRIVER;
         rod(s.pt(-.103, 0, 0), s.pt(.071, 0, 0), d ? .007 : .011, steel);
-        rod(s.pt(-.112, 0, 0), s.pt(-.011, 0, 0), d ? .027 : .016, d ? red : ink);
+        rod(s.pt(-.112, 0, 0), s.pt(-.011, 0, 0), d ? .027 : .016, d ? cobalt : ink);
         for (int j = 0; j < 4; j++)
-            s.slab(-.088 + .019 * j, 0, d ? .025 : .015, .007, d ? .028 : .016, .006, brass);
+            s.slab(-.088 + .019 * j, 0, d ? .025 : .015, .007, d ? .028 : .016, .006, nickel);
         if (d)
             rod(s.pt(.07, 0, 0), s.pt(.096, 0, 0), .011, ink);
         else
@@ -74,7 +74,7 @@ void miniature(Surface s, Item item) {
         s.face(-.014, 0, .037, .082, .061, phosphor * .14, 12);
         for (int i = 0; i < 4; i++)
             s.face(-.018, .018 - i * .011, .038, .055 - i * .006, .003, mint * .65);
-        s.disc(.047, .012, .029, .012, .009, cream);
+        s.disc(.047, .012, .029, .012, .009, enamel);
         s.face(.047, -.017, .034, .016, .008, amber);
         s.slab(-.043, .053, 0, .01, .031, .013, ink);
     } else if (item == ARC) {
@@ -82,7 +82,7 @@ void miniature(Surface s, Item item) {
         s.slab(-.073, .016, 0, .05, .08, .06, iron);
         s.slab(-.052, -.041, 0, .042, .064, .035, ink);
         for (int k : signs) {
-            rod(s.pt(.04, .016 + .024 * k, 0), s.pt(.11, .016 + .024 * k, 0), .008, brass);
+            rod(s.pt(.04, .016 + .024 * k, 0), s.pt(.11, .016 + .024 * k, 0), .008, nickel);
             for (int i = 0; i < 3; i++)
                 s.slab(.047 + i * .013, .016 + k * .024, 0, .007, .032, .032, ink);
             s.disc(.108, .016 + k * .024, .002, .007, .005, ice, 3);
@@ -92,21 +92,21 @@ void miniature(Surface s, Item item) {
     } else if (item == VACUUM || item == BRUSH) {
         bool brush = item == BRUSH;
         rod(s.pt(-.11, 0, 0), s.pt(.066, 0, 0), .015, steel);
-        rod(s.pt(-.083, 0, 0), s.pt(.003, 0, 0), .033, brush ? red : shellColor, 0, 16);
+        rod(s.pt(-.083, 0, 0), s.pt(.003, 0, 0), .033, brush ? cobalt : shellColor, 0, 16);
         for (int k = 0; k < 4; k++) {
             float x = -.085 + .022 * k;
             rod(s.pt(x, 0, 0), s.pt(x + .007, 0, 0), .034, iron);
         }
         if (brush) {
             s.disc(.068, 0, -.012, .047, .026, ink);
-            s.disc(.068, 0, .016, .037, .025, brass);
+            s.disc(.068, 0, .016, .037, .025, nickel);
             s.disc(.068, 0, .041, .019, .004, steel);
             for (int k = 0; k < 15; k++)
                 s.disc(.068 + .038 * cosf(k * 2 * PI / 15), .038 * sinf(k * 2 * PI / 15), .014, .006, .026,
-                       cream);
+                       enamel);
         } else {
             s.slab(.071, 0, 0, .029, .091, .039, iron);
-            s.face(.071, 0, .021, .009, .078, ochre);
+            s.face(.071, 0, .021, .009, .078, stripe);
         }
     }
 }
@@ -124,7 +124,7 @@ void drawCase() {
         for (int t : signs) {
             s.slab(k * .441, t * .266, .026, .054, .052, .046, iron);
             s.bolt(k * .442, t * .266, .049);
-            s.slab(k * .29, t * .295, 0, .087, .034, .063, brass);
+            s.slab(k * .29, t * .295, 0, .087, .034, .063, nickel);
         }
         s.slab(k * .115, .309, -.018, .022, .067, .033, iron);
     }
@@ -194,12 +194,12 @@ void scanner(V pos) {
         s.disc(.122 + .018 * cosf(t), .055 + .018 * sinf(t), .024, .0016, .016, black);
     }
     V knob = s.pt(.122, .055, .044);
-    rod(knob, knob + a * .008 + u * .011, .0015, cream, 3, 6);
+    rod(knob, knob + a * .008 + u * .011, .0015, enamel, 3, 6);
     for (int i = 0; i < 5; i++)
         s.slab(.122, .017 - .009 * i, .016, .028, .004, .003, black);
     s.disc(.122, -.041, .015, .015, .006, iron);
-    s.disc(.122, -.041, .021, .010, .004, here() < 3 && !arc.fixed[here()] ? red : amber, 3);
-    s.disc(.122, -.041, .025, .005, .001, lemon, 3);
+    s.disc(.122, -.041, .021, .010, .004, here() < 3 && !arc.fixed[here()] ? cobalt : amber, 3);
+    s.disc(.122, -.041, .025, .005, .001, porcelain, 3);
     s.disc(.122, -.078, .015, .011, .019, black);
     V cord = s.pt(.122, -.078, .034);
     for (int k = 1; k <= 33; k++) {
@@ -236,7 +236,7 @@ void scanner(V pos) {
         detail = "ARC-9  /  FAULT";
     if (g.noticeT > 0 && g.notice)
         detail = g.notice;
-    s.print(-.018, -.025, .038, detail, .016, lemon);
+    s.print(-.018, -.025, .038, detail, .016, porcelain);
     for (int i = 0; i < 53; i++) {
         float t = clockS * 4 - i * .24f;
         float h =
@@ -252,7 +252,7 @@ void carryTool() {
     if (kit.lift > .01) {
         glClear(0x100);
         drawCase();
-        flush();
+        flushWorld(true);
         return;
     }
     if (kit.shown == EMPTY || g.tool < .012f)
@@ -266,18 +266,18 @@ void carryTool() {
              weight;
     if (kit.shown == DRIVER || kit.shown == WRENCH) {
         handTool(dip, drag);
-        flush();
+        flushWorld(true);
         return;
     }
     if (kit.shown == ARC) {
         drawArc(dip, drag);
-        flush();
+        flushWorld(true);
         return;
     }
     if (kit.shown == SCANNER) {
         float x = lo(.154f, .105f * aspect) - .120f * g.focus;
         scanner(eye + right * x - up * (.054f + dip - .042f * g.focus) + forward * .587f + drag);
-        flush();
+        flushWorld(true);
         return;
     }
     bool scrubbing = kit.shown == BRUSH;
@@ -313,19 +313,19 @@ void carryTool() {
     suit::grip(base + f * .248, f, -a * .87f - u * .49f, -a * .49f + u * .87f, .048, -1, 1.22);
     {
         bool brush = kit.shown == BRUSH;
-        rod(base, base + f * .196, .072, brush ? red : shellColor, 0, 20);
+        rod(base, base + f * .196, .072, brush ? cobalt : shellColor, 0, 20);
         for (int j = 0; j < 4; j++) {
             V p = base + f * (j * .042f + .012f);
-            rod(p, p + f * .014, .076, j == 2 ? brass : ink, 0, 18);
+            rod(p, p + f * .014, .076, j == 2 ? nickel : ink, 0, 18);
         }
         rod(base + f * .173, base + f * .339, .045, steel, 0, 18);
         rod(base + f * .313, tip, .029, iron, 0, 14);
         if ((tip - base).len() > .52f) {
             V joint = mix(base + f * .32, tip, .47);
             rod(base + f * .329, joint, .037, steel, 0, 14);
-            rod(joint, joint + f * .037, .041, brass, 0, 12);
+            rod(joint, joint + f * .037, .041, nickel, 0, 12);
         }
-        rod(tip - f * .085, tip - f * .041, .053, red, 0, 18);
+        rod(tip - f * .085, tip - f * .041, .053, cobalt, 0, 18);
         for (int j = 0; j < 6; j++) {
             V p = base + f * (.212f + j * .013f);
             rod(p, p + f * .006f, .049f, j == 4 ? steel : iron, 0, 16);
@@ -344,17 +344,17 @@ void carryTool() {
             for (int j = 0; j < 21; j++) {
                 float t = j * 2 * PI / 21 + (g.working ? clockS * 6 : 0);
                 V p = tip + (a * cosf(t) + u * sinf(t)) * .094;
-                rod(p, p + f * .092, .014, j % 4 ? cream : brass, 0, 6);
+                rod(p, p + f * .092, .014, j % 4 ? enamel : nickel, 0, 6);
             }
         } else {
             casting(tip, a * .19, u * .061, f * .081, .013, ink);
-            casting(tip + u * .029, a * .181, u * .023, f * .056, .008, ochre);
+            casting(tip + u * .029, a * .181, u * .023, f * .056, .008, stripe);
             for (int k : signs) {
                 V wheel = tip + a * (k * .085) - u * .013;
                 rod(wheel, wheel + a * (k * .016), .033, iron, 0, 14);
                 rod(wheel + a * (k * .016), wheel + a * (k * .019), .016, steel, 0, 10);
             }
-            solid(tip + u * .042, a * .151, u * .008, f * .018, g.working ? ice : lemon, 3);
+            solid(tip + u * .042, a * .151, u * .008, f * .018, g.working ? ice : porcelain, 3);
         }
         if (g.working && needed(g.aim) == kit.shown) {
             seed = 496;
@@ -362,7 +362,7 @@ void carryTool() {
                 float t = fmodf(clockS * 1.44f + rnd(), 1.f);
                 V dust = tip + right * ((rnd() - .5) * .55) + up * (rnd() * .238);
                 V p = mix(dust, tip, t) + up * (.17 * sinf(PI * t));
-                plane(p, right * .006, up * .008, lemon * (.38f + .52f * rnd()), 3);
+                plane(p, right * .006, up * .008, porcelain * (.38f + .52f * rnd()), 3);
             }
         }
     }
@@ -373,7 +373,7 @@ void carryTool() {
             rod(stud, stud + u * .0035, .004, steel, 0, 6);
         }
     V sleeve = base - a * .074 + f * .082;
-    plane(sleeve, f * .104, u * .037, cream);
+    plane(sleeve, f * .104, u * .037, enamel);
     letters(sleeve - u * .005 - a * .001, f, u, kit.shown == BRUSH ? "BR / 03" : "EX / 02", ink, 1, .017, 0,
             .5, 9);
     plane(base + u * .092 + f * .084, a * .072, f * .151, black);
@@ -384,5 +384,5 @@ void carryTool() {
               : g.working                            ? mint
                                                      : iron,
               3);
-    flush();
+    flushWorld(true);
 }

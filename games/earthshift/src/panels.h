@@ -50,15 +50,15 @@ void terminal(int r) {
     wall.face(0, .216, .147, .9, .006, phosphor, 3);
     for (int i = 0; i < 3; i++) {
         float sz = lo(.089f, .918f / hi(.1f, width(lines[i], 1, 1, 0)));
-        wall.sign(0, .083 - .139 * i, .149, lines[i], sz, i == 2 ? lemon : phosphor, 1, 4);
+        wall.sign(0, .083 - .139 * i, .149, lines[i], sz, i == 2 ? porcelain : phosphor, 1, 4);
     }
     if (int(clockS * 2) % 2)
         wall.face(-.421, -.268, .147, .053, .012, mint, 3);
     wall.slab(0, -.408, .115, 1, .172, .116, ink);
     for (int k = 0; k < 3; k++) {
         float z = g.keyTime[r] > .10f && g.key == k ? .166f : .183f;
-        wall.slab(keyX(k), -.405, z, .274, .111, .039, g.page[r] == k ? brass : iron);
-        wall.sign(keyX(k), -.429, z + .022, pages[k], .071, g.page[r] == k ? lemon : white, 1, 4);
+        wall.slab(keyX(k), -.405, z, .274, .111, .039, g.page[r] == k ? nickel : iron);
+        wall.sign(keyX(k), -.429, z + .022, pages[k], .071, g.page[r] == k ? porcelain : white, 1, 4);
     }
     Rack gate(jobs[GATE0 + r].p, X);
     gate.slab(0, 0, -.119, .381, .425, .176, iron);
@@ -81,7 +81,7 @@ void button(Rack p, float x, float y, float z, float radius, int job, bool on) {
     p.dial(x, y, z - .012, radius * 1.42, .041, black, 0, 24);
     p.dial(x, y, z + .027, radius * 1.27, .022, steel, 0, 24);
     p.dial(x, y, z + .048, radius * 1.124, .011, ink, 0, 24);
-    p.dial(x, y, z + .052, radius, .052 - .043f * press, on ? iron : ochre, 0, 24);
+    p.dial(x, y, z + .052, radius, .052 - .043f * press, on ? iron : stripe, 0, 24);
     V glow = on ? mint : busy ? ice : enabled(job) ? amber : iron * .38;
     p.dial(x, y, d + .023, radius * .87, .008, glow * (aim ? 1.22f : .74f), 3, 24);
     p.dial(x, y, d + .032, radius * .675, .004, glow * (aim ? .42f : .21f), 3, 24);
@@ -108,7 +108,7 @@ void device(int r) {
             rod(foot, foot + Y * .229, .027, black);
             rod(foot + Y * .215, foot + Y * .418, .014, steel);
             p.slab(k * .542, 0, -.023, .054, .558, .039, ink);
-            p.face(k * .542, .175, 0, .018, .137, ochre);
+            p.face(k * .542, .175, 0, .018, .137, stripe);
         }
         p.vents(0, -.199, -.027, .94, .125);
         p.slab(0, .077, -.022, .956, .333, .039, black);
@@ -121,7 +121,7 @@ void device(int r) {
                                : "LAN OPEN",
                .083, bad ? amber : mint, 1, 4);
         for (int k = 0; k < 15; k++)
-            p.face(-.42 + .06 * k, -.097, 0, .04, .023, bad ? (int(clockS * 8 + k) % 4 ? red : ink) : mint,
+            p.face(-.42 + .06 * k, -.097, 0, .04, .023, bad ? (int(clockS * 8 + k) % 4 ? cobalt : ink) : mint,
                    3);
     }
     if (r == 2) {
@@ -137,7 +137,7 @@ void device(int r) {
         for (int i = 0; i < 9; i++) {
             float t = i * 4.81f + floorf(clockS * 13) * 1.947f;
             p.face(w * .44f * cosf(t * .41), h * (.7f * sinf(t)), .003, w * (.42f + .41f * sinf(t)),
-                   .004 + (i % 3) * .003, i % 3 ? ice * .4 : amber * .8, 3);
+                   .004 + (i % 3) * .003, i % 3 ? ice * .4 : porcelain * .8, 3);
         }
     }
     if (tracking && bad)
@@ -152,11 +152,11 @@ void instruments(int r) {
         bus.slab(0, .698, .247, 1.83, .191, .085, black);
         char line[40];
         snprintf(line, 40, "LOAD   %02d / 24 A", amps());
-        bus.sign(0, .662, .295, line, .142, amps() == 24 ? mint : amber, 1, 4);
+        bus.sign(0, .662, .295, line, .142, amps() == 24 ? mint : ice, 1, 4);
         for (int j = 0; j < 3; j++) {
 
             if (amps() > 24)
-                bus.face(.56 * (j - 1), .974, .294, .29, .02, red, 3);
+                bus.face(.56 * (j - 1), .974, .294, .29, .02, cobalt, 3);
         }
     } else if (r == 1) {
         Rack wheel({2.65, 0, 11.1}, -Z);
@@ -164,17 +164,17 @@ void instruments(int r) {
         char pressure[30];
         snprintf(pressure, sizeof pressure, "O2  %02d kPa   /   %s", int(valveSetting() * 100),
                  done(VALVE) ? "HOLD" : "55-79");
-        wheel.sign(0, .635, .308, pressure, .085, done(VALVE) ? mint : cream, 1, 4);
+        wheel.sign(0, .635, .308, pressure, .085, done(VALVE) ? mint : enamel, 1, 4);
         for (int j = 0; j < 40; j++) {
             float f = (j + .5) / 40;
             wheel.face((f - .5) * 1.29, .813, .307, .028, .097, (f > .55 && f < .79) ? mint : iron, 3);
         }
-        wheel.face((valveSetting() - .5) * 1.29, .813, .315, .027, .163, lemon, 3);
+        wheel.face((valveSetting() - .5) * 1.29, .813, .315, .027, .163, porcelain, 3);
         wheel.face(0, 1.972, .304, .381, .029, g.aim == VALVE ? ice : ink, 3);
         for (int k : signs) {
             V p = wheel.pt(k * .698, 1.728, .316);
             float a = 3.86f - (valveSetting() * 4.6f) + k * .12f;
-            rod(p, p + (wheel.a * cosf(a) + Y * sinf(a)) * .114f, .006, red, 0, 8);
+            rod(p, p + (wheel.a * cosf(a) + Y * sinf(a)) * .114f, .006, cobalt, 0, 8);
         }
         // Repeat pressure on the centre spindle. The long gauge below the
         // wheel can fall outside the helmet view at arm's length.
@@ -189,7 +189,7 @@ void instruments(int r) {
         }
         float theta = (valveSetting() - .5f) * 4.15f;
         V stem = hub - X * .018;
-        rod(stem, stem + (Y * cosf(theta) - Z * sinf(theta)) * .088, .005, lemon, 3, 8);
+        rod(stem, stem + (Y * cosf(theta) - Z * sinf(theta)) * .088, .005, porcelain, 3, 8);
         rod(hub - X * .016, hub - X * .028, .017, steel);
         Rack intake({-2.56, 0, 12.64}, Z);
         for (int j = 0; j < 3; j++) {

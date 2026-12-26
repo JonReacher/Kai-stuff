@@ -36,10 +36,15 @@ Use the physical **STAT**, **NET** and **LOG** keys below a wall screen for live
 | Pause or resume | Esc outside the case | Menu |
 | Choose menu item | Mouse or arrows and Enter | D-pad or left stick, then A |
 | Change graphics or display | F2 or F11, or use menu | Use menu |
+| Toggle frame rate and render height | F3 during play | Keyboard only |
 
 For the standard G7 Pro, connect by USB or its 2.4 GHz receiver on Windows. The game reads standard Xbox controls through XInput, including analog triggers and two vibration channels. The controller can be connected after launch. Disconnecting the active controller pauses play. For extra buttons, assign standard Xbox actions in GameSir Nexus. The game has no separate gyro, paddle or trigger-motor bindings.
 
 ## Display and comfort
+
+New profiles start on **Fine** with **Auto** rendering. Existing profiles retain saved settings. Fine targets 30 FPS on integrated graphics. It starts with a 720p scene when the display allows, then adapts between 480p and 1080p. A 1920 × 1080 fullscreen display keeps its full output size. Internal resolution can change while lighting, surface detail, bloom and VHS effects stay enabled.
+
+Press **F3** during play to check the preset, current internal height and average frames presented per second. The readout updates once a second and is hidden by default. The actual rate depends on the GPU, driver and power budget.
 
 Open **Settings** at the title or while paused. Use left and right to adjust the selected row. F11 toggles fullscreen and F2 cycles graphics presets. Resize the window in windowed mode. **Render limit** sets the maximum internal 3D height from 360p to 1080p within the display size. Menus stay at display resolution.
 
@@ -49,7 +54,7 @@ Open **Settings** at the title or while paused. Use left and right to adjust the
 | Balanced | 720p | Surface lighting, glass reflections, bloom and analog persistence |
 | Fine | 1080p | Adjusts scene resolution in response to frame times |
 
-For slower graphics, try **Eco** and a **360p** limit. Adjust **Look speed**, vertical field of view (54–88 degrees), head bob, volume and vibration separately. VHS / CRT defaults to 100%. Set it to 0% to remove the tape noise or up to 150% to intensify it. For less motion, set head bob below 30% to suppress turning blur and reduce lighting dips.
+Adjust **Look speed**, vertical field of view (54–88 degrees), head bob, volume and vibration separately. VHS / CRT defaults to 100%. Set it to 0% to remove the tape noise or up to 150% to intensify it. For less motion, set head bob below 30% to suppress turning blur and reduce lighting dips.
 
 <details>
 <summary>Shift walkthrough and puzzle solutions</summary>
@@ -68,18 +73,19 @@ Run these commands from `games/earthshift` on Linux. The Windows build requires 
 
 ```sh
 sh check.sh
+SDL_VIDEODRIVER=offscreen ./build/check bench-fine
 SDL_VIDEODRIVER=offscreen ./build/check bench
 sh build.sh
 ```
 
-The checks write PPM captures to `build/`, exercise both endings and simulate an Xbox controller at three input rates. The benchmark measures rendering separately. The build writes `build/Earthshift-Remake-Windows.exe` and `build/Earthshift-Windows.zip`, then verifies the archived executable. With FFmpeg installed, `sh record.sh` after the checks records a scripted Glasshouse shift at 960 × 540 using the simulation clock.
+The checks write PPM captures to `build/`, exercise both endings and simulate an Xbox controller at three input rates. The Fine benchmark uses a 1080p output with fixed 720p and 480p scenes for repeatability. The second benchmark covers Eco and Balanced at 540p output. The build writes `build/Earthshift-Remake-Windows.exe` and `build/Earthshift-Windows.zip`, then verifies the archived executable. With FFmpeg installed, `sh record.sh` after the checks records a scripted Glasshouse shift at 960 × 540 using the simulation clock.
 
 See [the playtest report](PLAYTEST.md) in the repository for measurements, captures and hardware testing limits.
 
 ## Source guide
 
 - `game.h` handles first-person input, reach, physical controls, collision and system interlocks. `checkpoint.h` defines saved progress.
-- `station.h`, `outfit.h` and `maintenance.h` build the rooms, fixtures and machinery. `engine.h` and `light.h` handle geometry, lighting and the analog image.
+- `station.h`, `outfit.h` and `maintenance.h` build the rooms, fixtures and machinery. `engine.h`, `targets.h` and `light.h` handle geometry, offscreen rendering, lighting and the analog image.
 - `gloves.h`, `handtools.h`, `arc.h` and `equipment.h` pose the arms, grip tools and render the case and instruments.
 - `panels.h` draws equipment readouts and terminals. `interface.h` handles the title and pause screens.
 - `audio.h` mixes the station and the suit. `pad.h` handles XInput. `windows.cpp` hosts the Windows game and writes the profile. `test.cpp` hosts the Linux tests, benchmark and recorder. All are under `src/`.

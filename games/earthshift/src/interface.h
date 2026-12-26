@@ -1,7 +1,7 @@
 #pragma once
 #include "station.h"
 bool full = false, saveFailed = false;
-const V paper = rgb(0xf5f3e8), orange = rgb(0xff9f55), soft = rgb(0xb2c4c7), bg = rgb(0x060e14);
+const V paper = rgb(0xedf4f8), accent = rgb(0x8ac8e0), soft = rgb(0xb2c4c7), bg = rgb(0x060e14);
 float span() {
     return 720 * aspect;
 }
@@ -40,9 +40,11 @@ void setting(int n, int sign) {
     switch (n) {
     case 0:
         quality = (quality + sign + 3) % 3;
+        resolution = {};
         break;
     case 1:
         renderLimit = (renderLimit + sign + 7) % 7;
+        resolution = {};
         break;
     case 2:
         toggleFull();
@@ -69,7 +71,46 @@ void setting(int n, int sign) {
     }
     play(TICK);
 }
+// The optional readout uses real presentation intervals, independent of
+// the simulation timestep and its clamp for stalls or a window drag.
+struct FrameMeter {
+    bool visible = false;
+    int frames = 0;
+    float elapsed = 0, rate = 0;
+    void add(float ms) {
+        if (ms <= 0)
+            return;
+        elapsed += ms;
+        frames++;
+        if (elapsed >= 1000) {
+            rate = frames * 1000.f / elapsed;
+            elapsed = 0;
+            frames = 0;
+        }
+    }
+    void draw() {
+        if (!visible)
+            return;
+        char msg[96];
+        if (rate > 0)
+            snprintf(msg, sizeof msg, "%s  %dP  %.1f FPS", presets[quality], rh, rate);
+        else
+            snprintf(msg, sizeof msg, "%s  %dP  ...", presets[quality], rh);
+        glEnable(BLEND);
+        glBlendFunc(770, 771);
+        use(hudP);
+        bind(0, fontT);
+        uni("span", span());
+        float w = width(msg, 1, 15, 0) + 24;
+        rect(span() - w - 14, 14, w, 30, bg, .88f);
+        text(span() - 26, 34, msg, 15, paper, 1, 0, 1);
+        flush();
+        glDisable(BLEND);
+    }
+} meter;
 void controls() {
+    if (in.stats)
+        meter.visible = !meter.visible;
     aspect = float(W) / H;
     if (in.full)
         toggleFull();
@@ -173,7 +214,7 @@ void menu() {
     rect(menuX() - 18, 43, menuWidth() + 36, 627, bg, .43);
     text(x - 2, 111, brand, size, paper, 0, .65);
     insignia(x + width(brand, 0, size, .65) + 14, 91, 25);
-    text(x, 150, "LUNAR RELAY   /   09", 17, orange, 1, 1);
+    text(x, 150, "LUNAR RELAY   /   09", 17, accent, 1, 1);
     text(edge, 150,
          page == SETTINGS ? "SETTINGS"
          : page == GUIDE  ? "CONTROLS"
@@ -228,9 +269,11 @@ void menu() {
             text(x, 205 + i * 32, actions[i], 18, soft, 1);
             text(edge, 205 + i * 32, controller ? pad[i] : kb[i], 18, paper, 1, 0, 1);
         }
-        text(x, 561, "VALVE   HORIZONTAL     LEVER   DOWN", 15, orange, 1);
+        text(x, 555, "VALVE   HORIZONTAL     LEVER   DOWN", 15, accent, 1);
+        if (!controller)
+            text(x, 578, "F3   FRAME RATE AND RENDER HEIGHT", 15, soft, 1);
     } else if (page == RESET) {
-        text(x, 232, "REPLACE SAVED SHIFT?", 24, lemon, 1);
+        text(x, 232, "REPLACE SAVED SHIFT?", 24, porcelain, 1);
         opts[0] = "KEEP SAVE";
         opts[1] = "BEGIN NEW SHIFT";
     } else {
@@ -241,17 +284,17 @@ void menu() {
              20, paper, 1, .7);
         text(x, 595,
              controller ? "X   SCANNER       VIEW   FIELD CASE" : "Q   SCANNER       TAB   FIELD CASE", 16,
-             orange, 1);
+             accent, 1);
         text(x, 625, "READ THE BAY TERMINALS FOR SERVICE DATA", 15, soft, 1);
     }
     if (saveFailed)
-        text(x, 659, "CHECK DISK / SAVE FAILED", 15, orange, 1);
+        text(x, 659, "CHECK DISK / SAVE FAILED", 15, accent, 1);
     for (int i = 0; i < menuRows(); i++) {
         float y = menuTop() + rowHeight * i;
         bool selected = selection == i;
         if (selected) {
-            rect(menuX() + 4, y + 1, menuWidth() - 8, rowHeight - 2, rgb(0xe6e2cd), .96);
-            rect(menuX() + 4, y + 1, 5, rowHeight - 2, orange);
+            rect(menuX() + 4, y + 1, menuWidth() - 8, rowHeight - 2, rgb(0xd5e8ef), .96);
+            rect(menuX() + 4, y + 1, 5, rowHeight - 2, accent);
         }
         V c = selected ? ink : paper;
         text(x, y + 28, opts[i], 24, c, 3, .83f);
@@ -262,6 +305,7 @@ void render() {
     if (mode == PLAY) {
         renderWorld();
         post();
+        meter.draw();
         return;
     }
     validHistory = false;

@@ -20,7 +20,7 @@ uniform float closeUp,tape;
 uniform float time,rich,torch,branch,powerDip;
 uniform vec4 power;
 vec3 diffuse,gloss,n,v;
-float shine,nv;
+float shine,nv,dist;
 void lamp(vec3 d,vec3 color,float width){
  float r=dot(d,d);vec3 l=d*inversesqrt(r+.0001);
  float f=max(dot(n,l),0.);
@@ -34,15 +34,17 @@ void lamp(vec3 d,vec3 color,float width){
 // Integrate a small pool of haze along the visible segment to each work light.
 float haze(vec3 source){
  vec3 d=source-eye;
- vec3 gap=d+v*clamp(-dot(d,v),0.,length(eye-P));
- return .077*exp(-dot(gap,gap)*1.46);
+ vec3 gap=d+v*clamp(-dot(d,v),0.,dist);
+ float k=1.+dot(gap,gap)*.89;
+ return .077/(k*k);
 }
 void main(){
  vec2 uv=T.xy;
  float m=floor(T.z+.5);
- v=normalize(eye-P);
+ vec3 ray=eye-P;
+ float inv=inversesqrt(dot(ray,ray));
+ v=ray*inv;dist=1./inv;
  n=normalize(N);if(dot(n,v)<0.)n=-n;
- float dist=length(eye-P);
  vec3 albedo=C;
  if(m==12.||m==10.){
   vec2 q=2.*uv-1.;
@@ -60,7 +62,8 @@ void main(){
   vec3 env=texture2D(skyT,clamp(sky,.001,.999)).rgb;
   vec3 film=texture2D(noiseT,uv*vec2(2.,1.)).rgb;
   float scratches=(1.-smoothstep(.015,.12,film.b))*.21;
-  float frost=.14*pow(max(abs(uv.x-.5),abs(uv.y-.5))*2.,5.);
+  float rim=max(abs(uv.x-.5),abs(uv.y-.5))*2.;
+  float frost=.14*rim*rim*rim*rim*rim;
   gl_FragColor=vec4(env*vec3(.97,1.01,1.05)+vec3(.006,.013,.017)+
        vec3(.62,.73,.79)*(scratches+frost*film.r+.033*film.r),1);return;
  }
@@ -75,7 +78,7 @@ void main(){
   if(m==4.)albedo*=1.-tape*(.055+.07*sin(gl_FragCoord.y*3.14+time*8.));
   if(m==16.){
     float hot=P.z<8.?power.x:P.z<16.?power.y:P.z<24.?power.z:power.w;
-    albedo=mix(vec3(.62,.382,.16)*(.52+.3*step(.0,P.x)),C,hot)*powerDip;
+    albedo=mix(vec3(.31,.475,.59)*(.52+.3*step(.0,P.x)),C,hot)*powerDip;
   }
   gl_FragColor=vec4(albedo,1);return;
  }
@@ -121,7 +124,7 @@ void main(){
         float seam=1.-smoothstep(.0,.029,edge);
         oc-=seam*.36;
         float chip=(1.-smoothstep(.004,.018,edge))*(.58+grime+fine*.62);
-        albedo=mix(albedo,vec3(.65,.62,.56),chip*.58);
+        albedo=mix(albedo,vec3(.594,.623,.637),chip*.58);
     }
  }
  if(m==15.){
@@ -146,24 +149,30 @@ void main(){
  float room=floor(P.z/8.);
  float z=mod(P.z,8.);
  float fixedUp=room<1.?power.x:room<2.?power.y:room<3.?power.z:power.w;
- vec3 lampTint=vec3(.91,.93,.87);
- if(room==1.)lampTint=vec3(.67,.96,.83);
+ vec3 lampTint=vec3(.79,.91,1.);
+ if(room==1.)lampTint=vec3(.64,.935,.92);
  if(room==2.)lampTint=vec3(.72,.84,.98);
- if(room>2.)lampTint=branch<1.5?vec3(.94,1.,.66):vec3(.52,.78,1.);
- vec3 key=mix(mix(lampTint,vec3(1.,.58,.26),.36)*.78,lampTint*1.79,fixedUp)*powerDip;
+ if(room>2.)lampTint=branch<1.5?vec3(.74,1.,.95):vec3(.52,.78,1.);
+ vec3 key=mix(mix(lampTint,vec3(.5,.775,1.),.36)*.78,lampTint*1.79,fixedUp)*powerDip;
  diffuse=vec3(.080,.093,.107)+lampTint*.046*max(n.y,0.);
  gloss=vec3(0);
  shine=m==1.?.96:.39;
  vec3 p=vec3(P.xy,z);
  lamp(vec3(0.,3.08,2.)-p,key,.95);
  lamp(vec3(0.,3.08,6.)-p,key,1.);
- vec3 amber=vec3(1.09,.732,.417);
+ vec3 fillLight=vec3(.65,.82,.99);
  vec3 blue=vec3(.36,.628,.94);
- lamp(vec3(-2.35,2.19,4.75)-p,room==1.?blue:amber,.87);
- lamp(vec3(2.56,2.30,3.23)-p,room==1.?amber:blue,.83);
- lamp(vec3(0.,2.5,7.43)-p,mix(amber,vec3(.48,1.,.7),fixedUp)*.85,.54);
+ // The opposite strip contributes diffuse bounce at this distance.
+ // Only the near strip needs a resolved specular lobe.
+ float side=step(.0,p.x);
+ vec3 nearLamp=mix(vec3(-2.35,2.19,4.75),vec3(2.56,2.30,3.23),side);
+ vec3 sideTint=mix(fillLight,blue,room==1.?1.-side:side);
+ float edgeMix=smoothstep(.0,1.2,abs(p.x));
+ lamp(nearLamp-p,sideTint*(.45+.55*edgeMix),.85);
+ diffuse+=vec3(.03,.055,.077)*(1.-.5*edgeMix);
+ lamp(vec3(0.,2.5,7.43)-p,mix(fillLight,vec3(.48,1.,.7),fixedUp)*.85,.54);
  float prior=room<1.?0.:room<2.?power.x:room<3.?power.y:power.z;
- diffuse+=vec3(.53,.52,.392)*prior*(1.-smoothstep(0.,2.68,z))*(1.-smoothstep(.89,1.7,abs(P.x)));
+ diffuse+=vec3(.372,.53,.69)*prior*(1.-smoothstep(0.,2.68,z))*(1.-smoothstep(.89,1.7,abs(P.x)));
  if(room==0.||room==2.||room>2.){
     // Project the aperture and mullions along a single hard solar direction.
     bool endWall=room>2.;
@@ -177,12 +186,12 @@ void main(){
  }
  if(room>2.){
   lamp(vec3(0.,2.44,7.2)-p,vec3(.56,.84,1.5)*1.63,1.6);
-  lamp(vec3(sign(p.x)*2.52,2.35,clamp(p.z,2.,6.))-p,(branch<1.5?vec3(1.52,1.4,.67):vec3(.21,.73,1.35))*fixedUp,.54);
+  lamp(vec3(sign(p.x)*2.52,2.35,clamp(p.z,2.,6.))-p,(branch<1.5?vec3(.86,1.52,1.37):vec3(.21,.73,1.35))*fixedUp,.54);
  }
  if(room==0.||room==2.)lamp(vec3(3.,1.81,3.4)-p,vec3(.28,.45,.72),.35);
  if(torch>0.){
   float r=dot(-v,fo);
-  lamp(eye-P,vec3(2.35,2.19,1.92)*smoothstep(.835,.973,r)*(.93+.07*sin(r*330.)),.25);
+  lamp(eye-P,vec3(2.05,2.23,2.39)*smoothstep(.835,.973,r)*(.93+.07*sin(r*330.)),.25);
  }
  // Soft contact at the sill, deck perimeter, bulkhead posts and roof ribs.
  float wall=3.28-abs(P.x);
@@ -209,7 +218,7 @@ void main(){
   if(room==0.||room==2.){
    float proj=z+.45*p.x;
    float pool=smoothstep(2.72,3.02,proj)*(1.-smoothstep(5.96,6.24,proj));
-   float bar=1.-.82*exp(-pow(abs(proj-4.75)*11.,2.));
+   float bar=.18+.82*smoothstep(.0,.17,abs(proj-4.75));
    diffuse+=pool*bar*vec3(.12,.24,.39)*smoothstep(-2.5,2.6,p.x);
   }
  }
@@ -218,23 +227,24 @@ void main(){
  float spec=wet*clamp(metal*2.2+scuff,.25,1.72);
  if(closeUp>.5){
     // Local fill from the suit instrument light.
-    diffuse+=vec3(.31,.28,.25)*(.36+.64*nv);
+    diffuse+=vec3(.28,.299,.313)*(.36+.64*nv);
     gloss+=vec3(.47,.52,.53)*fresnel;
     oc=mix(oc,1.,.67);
  }
  if(m==2.)oc*=.84;
  if(m==15.){
     // Diffuse white multi-layer insulation picks up the local bay lights.
-    diffuse=diffuse*.58+vec3(.192,.175,.156)*(.25+.75*nv)
-        +vec3(.327,.28,.24)*max(0.,dot(n,normalize(vec3(-.42,.84,-.19))));
+    diffuse=diffuse*.58+vec3(.174,.183,.19)*(.25+.75*nv)
+        +vec3(.295,.3,.31)*max(0.,dot(n,normalize(vec3(-.42,.84,-.19))));
     diffuse=diffuse/(1.+diffuse*.601);
     float fold=cos(uv.y*74.+1.26*sin(uv.x*15.));
-    oc*=.985-.10*pow(max(0.,fold),4.);
+    fold=max(0.,fold);
+    oc*=.985-.10*fold*fold*fold*fold;
     spec=.035;
  }
  if(m==6.)spec=0.;
  vec3 lit=(albedo*diffuse+gloss*spec+lampTint*fresnel*(.014+.045*metal))*oc;
- lit=mix(lit,lampTint*.24,1.-exp(-.012*dist));
+ lit=mix(lit,lampTint*.24,dist/(83.+dist));
  if(rich>.5){
   float z0=8.*floor(eye.z/8.);
   lit+=lampTint*(haze(vec3(0.,3.08,z0+2.))+haze(vec3(0.,3.08,z0+6.)));
@@ -265,7 +275,7 @@ void main(){
 #endif
 
  if(m==3.||m==4.||m==10.||m==12.||m==16.){
-   if(m==16.)c=mix(vec3(.41,.23,.12),c,live)*powerDip;
+   if(m==16.)c=mix(vec3(.22,.33,.425),c,live)*powerDip;
    if(m==10.||m==12.)c*=1.+tape*.16*sin(uv.y*450.+time*7.);
    gl_FragColor=vec4(c,1.);return;
  }
@@ -293,12 +303,12 @@ void main(){
  float gain=.59+.25*n.y+.075*nz;
  gain*=.64+.36*clamp(P.y*2.5,0.,1.);
  float stripe=1.-smoothstep(0.,1.94,abs(mod(z,4.)-2.));
- vec3 light=mix(vec3(.77,.635,.51),vec3(1.06,1.18,1.18),live)*powerDip;
+ vec3 light=mix(vec3(.6,.71,.83),vec3(1.025,1.17,1.26),live)*powerDip;
  light*=gain+.23*stripe;
  if(room==1.)light*=vec3(.86,1.09,1.12);
  if(room!=1.)light+=vec3(.25,.32,.41)*max(.0,n.y)*stripe;
  if(torch>0.)light+=smoothstep(.85,.97,dot(-v,fo));
- if(closeUp>.5)light=light*.57+vec3(.336,.31,.285);
+ if(closeUp>.5)light=light*.57+vec3(.3,.32,.343);
  float edge=1.-max(0.,dot(n,v));
  gl_FragColor=vec4(c*light+.044*edge*edge,1.);
 }
@@ -365,10 +375,9 @@ void main(){
  // Independent, raster-locked line noise and vertical sync drift.
  vec2 line=texture2D(noiseT,vec2(jitter.x,(floor(row.y*.5)+.5)/512.)).ga-.5;
  float streak=1.-smoothstep(.0002,.006,abs(fract(uv.y-time*.071+line.y*.004)-.09));
- // Tracking loss sweeps down the frame. Horizontal tape scars and
- // two-pixel snow stay locked to the output raster at every scene scale.
- vec2 snow=texture2D(noiseT,(floor(row*.5)+.5)/512.-jitter).ga-.5;
- float scar=step(.452,line.x)*smoothstep(.03,.41,snow.y);
+ // Tracking loss sweeps through raster-locked tape scars.
+
+ float scar=step(.452,line.x)*smoothstep(.03,.41,grit.x);
  float head=smoothstep(.935,1.,1.-uv.y)*(.61+.39*sin(field*.31));
  float drift=line.x*(1.21+tracking*5.46+disturbance*3.15+head*7.8)
          +streak*(2.1+line.y*2.)+scar*2.2;
@@ -377,33 +386,24 @@ void main(){
  float tear=step(.925,fract(field*.137))*tracking;
  uv.x+=px.x*gain*(drift+tear*(4.+disturbance*7.));
  vec2 sweep=turn*(1.-.58*still);
- vec2 d=px*vec2(.57,.14)*gain+sweep*.25;
+ // Two side taps serve the chroma bleed, motion and soft focus.
+ vec2 fringe=px*gain*(q*(3.4+2.7*r)+vec2(.72+tracking*3.8,.07))*(1.-still*.5)+sweep*.64;
  vec3 center=texture2D(scene,uv).rgb;
- vec3 a=texture2D(scene,uv-d).rgb,b=texture2D(scene,uv+d).rgb;
- vec3 c=center*.48+.26*(a+b);
- if(rich>.5){
-   vec2 fringe=px*gain*(q*(4.12+3.9*r)+vec2(.96+tracking*4.11,0.))*(1.-still*.48);
-   c.r=mix(c.r,texture2D(scene,uv-fringe).r,.49);
-   c.b=mix(c.b,texture2D(scene,uv+fringe).b,.56);
-   if(dot(sweep,sweep)>.0000001){
-     c=c*.57+.215*(texture2D(scene,uv-sweep).rgb+texture2D(scene,uv+sweep).rgb);
-   }
-   c+=texture2D(blur,uv).rgb*.57;
-   // Magnetic chroma smear with one previous scene for phosphor decay.
-   vec3 old=texture2D(history,uv-px*vec2(2.,0.)).rgb;
-   c+=max(old-c,vec3(0.))*vec3(.093,.17,.107)*persist*gain;
-   c.rg=mix(c.rg,a.rg,.13*gain);
-
- }
+ vec3 a=texture2D(scene,uv-fringe).rgb;
+ vec3 b=texture2D(scene,uv+fringe).rgb;
+ vec3 c=center*vec3(.57,.72,.54)+a*vec3(.36,.16,.07)+b*vec3(.07,.12,.39);
+ c+=texture2D(blur,uv).rgb*.57;
+ vec3 old=texture2D(history,uv-px*vec2(2.,0.)).rgb;
+ c+=max(old-c,vec3(0.))*vec3(.093,.17,.107)*persist*gain;
  float y=dot(c,vec3(.26,.65,.09));
  c=mix(c,vec3(y),.138)*exposure;
- c=pow(max(c,vec3(0.)),vec3(.84))*vec3(1.01,1.012,1.026);
+ c=mix(c,sqrt(max(c,vec3(0.))),.235)*vec3(1.01,1.012,1.026);
  c=c*(1.086-r*.86)+vec3(-.032,-.024,-.015);
  float raster=step(.5,fract(row.y*.5))*2.-1.;
  vec3 mask=vec3(1.)-step(vec3(.33334),fract((row.x+vec3(0.,1.,2.))/3.));
  float drop=step(.454,line.y)*smoothstep(.21,.47,grit.y);
  c*=1.+gain*(.128*raster+.074*(mask-.333)+.186*tracking+.05*line.y);
- c+=gain*(grit.x*(.119+disturbance*.15)+grit.y*.066+line.x*.039+snow.x*(.053+.26*tracking+.32*head)
+ c+=gain*(grit.x*(.119+disturbance*.15)+grit.y*.026+line.x*.039+grit.y*(.053+.26*tracking+.32*head)
        +drop*(.31+tracking*.5)+scar*.126+streak*(.07+.25*grit.y));
  gl_FragColor=vec4(c,1.);
 }
@@ -427,6 +427,7 @@ void main(){
  if(T.z>11.){
    vec2 st=(T.xy-.5)*crop+.5;
    vec3 photo=texture2D(backdrop,st).rgb;
+   photo=mix(photo,vec3(dot(photo,vec3(.24,.64,.12))),.38)*vec3(.91,1.,1.05);
    gl_FragColor=vec4(photo*vec3(.84,.86,.94)*(.51+.49*smoothstep(.34,.61,T.x))+vec3(.014,.012,.023),1.);
    return;
  }
@@ -445,6 +446,7 @@ uniform sampler2D src;
 varying vec3 T;
 void main(){gl_FragColor=texture2D(src,T.xy);}
 )GLSL";
+#include "targets.h"
 U solidP, solidEcoP;
 U depthP, worldP, ecoP, bloomP, softP, gradeP, hudP, copyP, sceneT, bloomT, tempT, outputT;
 U historyT;
@@ -454,14 +456,15 @@ const int limits[] = {0, 360, 480, 540, 720, 900, 1080};
 int rw, rh;
 void allocate(U &t, int w, int h) {
     if (!t)
-        t = texture(w, h, RGB, 0);
+        t = texture(w, h, RGBA, 0);
     else {
         bind(0, t);
-        glTexImage2D(TEX, 0, RGB, w, h, 0, RGB, 5121, 0);
+        glTexImage2D(TEX, 0, RGBA, w, h, 0, RGBA, 5121, 0);
     }
 }
 void initRenderer() {
     glInit();
+    targets.init();
     verts = (Vertex *)malloc(MAXV * sizeof(Vertex));
     if (!verts)
         fail("Not enough memory");
@@ -478,44 +481,59 @@ void initRenderer() {
     copyP = program(screenVS, copyFS);
     glClearColor(.008, .012, .019, 1);
 }
-// Fine starts at native resolution up to 1080p. Use completed frame times,
-// including GPU back-pressure, with hysteresis to avoid reallocating every frame.
+// Fine keeps the same light, material and signal passes at every scale.
+// 720p gives a new shift a practical starting point on an integrated GPU.
+// Allow two refresh intervals at 60 Hz, with a little scheduling tolerance.
 struct Resolution {
-    int step = 0, slow = 0, fast = 0, settle = 8;
-    int height(int target) const {
-        static const int percent[] = {100, 85, 72, 60, 50, 44};
-        return int(lo(target, hi(480, roundf(target * percent[step] / 100.f))));
-    }
+    int cap = 720, samples = 0, fast = 0, settle = 6, blocked = 0;
+    float total = 0;
+    static constexpr int sizes[] = {480, 540, 612, 720, 810, 900, 1080};
+    int height(int target) const { return int(lo(target, cap)); }
     void sample(float ms) {
         if (quality != 2) {
-            step = slow = fast = 0;
-            settle = 8;
+            *this = {};
             return;
         }
-        if (mode != PLAY || ms < 1)
+        if (mode != PLAY || ms <= 0)
             return;
-        if (settle) {
+        if (settle > 0) {
             --settle;
             return;
         }
-        if (ms > 29) {
-            slow += ms > 48 ? 3 : 1;
+        int limit = int(lo(H, renderLimit ? limits[renderLimit] : 1080));
+        int now = height(limit);
+        total += lo(ms, 100.f);
+        if (++samples < 12)
+            return;
+        float mean = total / samples;
+        samples = 0;
+        total = 0;
+        if (blocked)
+            --blocked;
+        if (mean < 21.f)
+            ++fast;
+        else
             fast = 0;
-        } else if (ms < 19.5f) {
-            fast++;
-            if (slow > 0)
-                slow--;
-        } else {
-            if (slow > 0)
-                slow--;
-            fast = 0;
+        int next = now;
+        if (mean > 34.1f && now > 480) {
+            // React promptly to a sustained miss, including a busy corridor.
+            float goal = mean > 48.f ? now * .8f : float(now - 1);
+            next = 480;
+            for (int v : sizes)
+                if (v <= goal)
+                    next = v;
+            blocked = 60;
+        } else if (fast >= 10 && !blocked && now < limit) {
+            for (int v : sizes)
+                if (v > now) {
+                    next = v;
+                    break;
+                }
         }
-        if (slow >= 11 || fast >= 150) {
-            int next = step + (slow >= 11 ? 1 : -1);
-            if (next >= 0 && next <= 5 && (next < step || height(int(lo(H, 1080))) > 480))
-                step = next;
-            slow = fast = 0;
-            settle = 12;
+        if (now != next) {
+            cap = next;
+            settle = 6;
+            fast = 0;
         }
     }
 } resolution;
@@ -533,15 +551,18 @@ void beginWorld() {
         target = int(lo(H, limits[renderLimit]));
     int h = quality == 2 ? resolution.height(target) : target;
     int w = int(lo(W, h * aspect + .5f));
+    int bw = int(hi(1, w / 6)), bh = int(hi(1, h / 6));
     if (rw != w || rh != h) {
         rw = w;
         rh = h;
         allocate(sceneT, rw, rh);
         allocate(historyT, rw, rh);
         validHistory = false;
-        allocate(bloomT, rw / 6, rh / 6);
-        allocate(tempT, rw / 6, rh / 6);
+        allocate(bloomT, bw, bh);
+        allocate(tempT, bw, bh);
+        targets.resize(rw, rh, sceneT, bloomT);
     }
+    targets.target(targets.scene, sceneT);
     glViewport(0, 0, rw, rh);
     glEnable(DEPTH);
     glDisable(BLEND);
@@ -568,6 +589,18 @@ void worldUniforms(U pass, float *power, bool torch, int branch) {
     uni("time", clockS);
     uni("rich", quality > 0);
 }
+// Alpha-tested glyphs and dust are a small fraction of the suit and
+// equipment. Keep the expensive discard shader off their solid housings.
+void flushWorld(bool foreground) {
+    if (!count)
+        return;
+    upload(scratch, true, true);
+    use(quality ? solidP : solidEcoP);
+    uni("closeUp", foreground ? 1 : 0);
+    draw(scratch, true);
+    use(quality ? worldP : ecoP);
+    draw(scratch, false, scratch.solid);
+}
 void screen() {
     quad({-1, 1, 0}, {1, 1, 0}, {1, -1, 0}, {-1, -1, 0}, Z, X, 0, 0, 1, 1, 0);
     flush();
@@ -575,33 +608,34 @@ void screen() {
 void post() {
     flush();
     glDisable(DEPTH);
-    bind(0, sceneT);
-    glCopyTexSubImage2D(TEX, 0, 0, 0, 0, 0, rw, rh);
+    targets.source(0, sceneT, rw, rh);
     if (quality) {
-        glViewport(0, 0, rw / 6, rh / 6);
+        int bw = int(hi(1, rw / 6)), bh = int(hi(1, rh / 6));
+        glViewport(0, 0, bw, bh);
+        targets.target(targets.effects, bloomT);
         use(bloomP);
         glUniform2f(loc("stepUV"), 2.f / rw, 2.f / rh);
         screen();
-        bind(1, bloomT);
-        glCopyTexSubImage2D(TEX, 0, 0, 0, 0, 0, rw / 6, rh / 6);
+        targets.source(1, bloomT, bw, bh);
         use(softP);
         glUniform1i(loc("source"), 1);
         for (int pass = 0; pass < 2; pass++) {
+            U dest = pass ? bloomT : tempT;
+            targets.target(targets.effects, dest);
             glUniform2f(loc("strideUV"), pass ? 0.f : 6.f / rw, pass ? 6.f / rh : 0.f);
             screen();
-            bind(1, pass ? bloomT : tempT);
-            glCopyTexSubImage2D(TEX, 0, 0, 0, 0, 0, rw / 6, rh / 6);
+            targets.source(1, dest, bw, bh);
         }
     }
-    // On large laptop or external displays, scale the final composite instead
-    // of paying the VHS shader cost at 4K for a much smaller 3D image.
-    int outH = int(lo(H, quality ? hi(720, rh * 1.3f) : rh));
-    int outW = int(lo(W, aspect * outH + .5f));
+    // Keep the VHS pass on the same raster as the scene. Scaling the
+    // grade separately was expensive on high-DPI integrated graphics.
+    int outW = rw, outH = rh;
     if (outH < H && (outputW != outW || outputH != outH)) {
         outputW = outW;
         outputH = outH;
         allocate(outputT, outW, outH);
     }
+    targets.target(outH < H ? targets.effects : 0, outputT);
     glViewport(0, 0, outW, outH);
     use(gradeP);
     bind(0, sceneT);
@@ -629,8 +663,8 @@ void post() {
     sceneT = old;
     validHistory = true;
     if (outH < H) {
-        bind(0, outputT);
-        glCopyTexSubImage2D(TEX, 0, 0, 0, 0, 0, outW, outH);
+        targets.source(0, outputT, outW, outH);
+        targets.target(0, 0);
         glViewport(0, 0, W, H);
         use(copyP);
         glUniform1i(loc("src"), 0);

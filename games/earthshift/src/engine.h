@@ -65,38 +65,39 @@ using F = float;
 #define GL_REFS(M)                                                                                           \
     M(void, ColorMask, B, B, B, B)                                                                           \
     M(void, DepthFunc, U)                                                                                    \
-    M(void, PixelStorei, U, I) M(void, Viewport, I, I, I, I) M(void, ClearColor, F, F, F, F)                 \
-        M(void, Clear, U) M(void, Enable, U) M(void, Disable, U) M(void, BlendFunc, U, U)                    \
-            M(void, DepthMask, B) M(void, GenTextures, I, U *) M(void, BindTexture, U, U)                    \
-                M(void, TexParameteri, U, U, I) M(void, TexImage2D, U, I, I, I, I, I, U, U, const void *) M( \
-                    void, CopyTexSubImage2D, U, I, I, I, I, I, I,                                            \
-                    I) M(void, ActiveTexture, U) M(void, GenBuffers, I, U *) M(void, BindBuffer, U, U)       \
+    M(void, PixelStorei, U, I)                                                                               \
+    M(void, Viewport, I, I, I, I) M(void, ClearColor, F, F, F, F) M(void, Clear, U) M(void, Enable, U)       \
+        M(void, Disable, U) M(void, BlendFunc, U, U) M(void, DepthMask, B) M(void, GenTextures, I, U *)      \
+            M(void, BindTexture, U, U) M(void, TexParameteri, U, U, I) M(void, TexImage2D, U, I, I, I, I, I, \
+                                                                         U, U, const void *)                 \
+                M(void, CopyTexSubImage2D, U, I, I, I, I, I, I,                                              \
+                  I) M(void, ActiveTexture, U) M(void, GenBuffers, I, U *) M(void, BindBuffer, U, U)         \
                     M(void, BufferData, U, intptr_t, const void *, U) M(U, CreateShader, U)                  \
                         M(void, ShaderSource, U, I, const char **, const int *) M(void, CompileShader, U)    \
-                            M(void, GetShaderiv, U, U, I *) M(void, GetShaderInfoLog, U, I, I *, char *) M(  \
-                                U, CreateProgram) M(void, AttachShader, U,                                   \
-                                                    U) M(void, LinkProgram, U)                               \
-                                M(void, GetProgramiv, U, U, I *)                                             \
-                                    M(void, GetProgramInfoLog, U, I, I *, char *) M(void, UseProgram, U)     \
-                                        M(I, GetUniformLocation, U, const char *) M(void, Uniform1f, I, F)   \
-                                            M(void, Uniform1i, I, I) M(void, Uniform2f, I, F, F)             \
-                                                M(void, Uniform3f, I, F, F, F)                               \
-                                                    M(void, Uniform4f, I, F, F, F, F)                        \
-                                                        M(void, BindAttribLocation, U, U, const char *)      \
-                                                            M(void, EnableVertexAttribArray, U)              \
-                                                                M(void, VertexAttribPointer, U, I, U, B, I,  \
-                                                                  const void *) M(void, DrawArrays, U, I, I) \
-                                                                    M(void, ReadPixels, I, I, I, I, U, U,    \
-                                                                      void *) M(U, GetError)                 \
-                                                                        M(const B *, GetString, U)
+                            M(void, GetShaderiv, U, U, I *) M(void, GetShaderInfoLog, U, I, I *, char *)     \
+                                M(U, CreateProgram) M(void, AttachShader, U, U) M(void, LinkProgram, U) M(   \
+                                    void, GetProgramiv, U, U, I *) M(void, GetProgramInfoLog, U,             \
+                                                                     I, I *, char *) M(void, UseProgram, U)  \
+                                    M(I, GetUniformLocation, U, const char *) M(void, Uniform1f, I, F)       \
+                                        M(void, Uniform1i, I, I) M(void, Uniform2f, I, F, F)                 \
+                                            M(void, Uniform3f, I, F, F, F) M(void, Uniform4f, I, F, F, F, F) \
+                                                M(void, BindAttribLocation, U, U, const char *)              \
+                                                    M(void, EnableVertexAttribArray, U)                      \
+                                                        M(void, VertexAttribPointer, U, I, U, B, I,          \
+                                                          const void *) M(void, DrawArrays, U, I, I)         \
+                                                            M(void, ReadPixels, I, I, I, I, U, U, void *)    \
+                                                                M(U, GetError) M(const B *, GetString, U)
+#define MESH_REFS(M) M(void, DrawElements, U, I, U, const void *)
 #define DECLARE(ret, name, ...) ret(API *gl##name)(__VA_ARGS__);
 GL_REFS(DECLARE)
+MESH_REFS(DECLARE)
 #define LOAD(ret, name, ...)                                                                                 \
     gl##name = (decltype(gl##name))loadGL("gl" #name);                                                       \
     if (!gl##name)                                                                                           \
         fail("OpenGL 2.1 required. Missing gl" #name);
 void glInit() {
     GL_REFS(LOAD)
+    MESH_REFS(LOAD)
 }
 const U TEX = 3553, RGB = 6407, RGBA = 6408, DEPTH = 2929, BLEND = 3042, BUFFER = 34962;
 void bind(int slot, U tex) {
@@ -169,19 +170,21 @@ struct Vertex {
 struct Batch {
     U buf;
     int count, solid;
+    U elements;
+    int depthCount;
 };
 Vertex *verts;
 int count;
 const int MAXV = 600000;
-void upload(Batch &b, bool stream = false) {
+void upload(Batch &b, bool stream = false, bool partition = false) {
     if (!b.buf)
         glGenBuffers(1, &b.buf);
     glBindBuffer(BUFFER, b.buf);
     b.count = count;
     b.solid = count;
-    // Partition static batches once. Printed letters and dust have alpha
+    // Partition world batches by coverage. Printed letters and dust have alpha
     // cutouts, so only the solid range belongs in the depth prepass.
-    if (!stream)
+    if (!stream || partition)
         for (int i = 0; i < b.solid;) {
             int m = int(verts[i].uv.z);
             if (m != 4 && m != 6 && m != 9) {
@@ -195,10 +198,45 @@ void upload(Batch &b, bool stream = false) {
                 verts[b.solid + k] = t;
             }
         }
-    glBufferData(BUFFER, count * sizeof(Vertex), verts, stream ? 35040 : 35044);
+    int size = count;
+    // Immutable batches reuse the shared corners of each panel, flange
+    // and tube. Only broad faces earn a place in the early depth pass.
+    // Fine details remain in the color pass with LEQUAL depth testing.
+    if (!stream && count > 0) {
+        U *indices = (U *)malloc(2 * count * sizeof(U));
+        if (!indices)
+            fail("Could not allocate mesh indices");
+        size = 0;
+        for (int i = 0; i < count; i++) {
+            int j = size;
+            while (j > 0 && size - j < 24 && memcmp(verts + i, verts + j - 1, sizeof(Vertex)))
+                --j;
+            if (j > 0 && size - j < 24)
+                indices[i] = j - 1;
+            else {
+                indices[i] = size;
+                verts[size++] = verts[i];
+            }
+        }
+        b.depthCount = 0;
+        for (int j = 0; j < b.solid; j += 3) {
+            V p = verts[indices[j]].p;
+            V cross = (verts[indices[j + 1]].p - p).cross(verts[indices[j + 2]].p - p);
+            if (cross.dot(cross) < .0004f)
+                continue;
+            for (int k = 0; k < 3; k++)
+                indices[count + b.depthCount++] = indices[j + k];
+        }
+        if (!b.elements)
+            glGenBuffers(1, &b.elements);
+        glBindBuffer(34963, b.elements);
+        glBufferData(34963, (count + b.depthCount) * sizeof(U), indices, 35044);
+        free(indices);
+    }
+    glBufferData(BUFFER, size * sizeof(Vertex), verts, stream ? 35040 : 35044);
     count = 0;
 }
-void draw(Batch b, bool solidsOnly = false, int first = 0) {
+void draw(Batch b, bool solidsOnly = false, int first = 0, bool depthPass = false) {
     if (first >= b.count)
         return;
     glBindBuffer(BUFFER, b.buf);
@@ -206,7 +244,16 @@ void draw(Batch b, bool solidsOnly = false, int first = 0) {
         glEnableVertexAttribArray(j);
         glVertexAttribPointer(j, 3, 5126, 0, sizeof(Vertex), (void *)(j * sizeof(V)));
     }
-    glDrawArrays(4, first, (solidsOnly ? b.solid : b.count) - first);
+    int length = (solidsOnly ? b.solid : b.count) - first;
+    if (b.elements) {
+        glBindBuffer(34963, b.elements);
+        if (depthPass) {
+            first = b.count;
+            length = b.depthCount;
+        }
+        glDrawElements(4, length, 5125, (void *)(uintptr_t(first) * sizeof(U)));
+    } else
+        glDrawArrays(4, first, length);
 }
 Batch scratch;
 void flush() {
@@ -233,7 +280,23 @@ void plane(V p, V a, V b, V color, int mat = 0) {
     b = b * .5f;
     quad(p - a + b, p + a + b, p + a - b, p - a - b, n, color, mat);
 }
+// Only animated fixtures and hands know the viewer position at mesh
+// construction time. Station geometry remains valid from both directions.
+bool liveGeometry = false;
+extern V eye;
 void solid(V p, V a, V b, V c, V color, int mat = 0) {
+    if (liveGeometry) {
+        V v = eye - p;
+        auto face = [&](V axis, V x, V y) {
+            float distance = axis.dot(v);
+            if (fabsf(distance) > .5f * axis.dot(axis))
+                plane(p + axis * (distance > 0 ? .5f : -.5f), x, y, color, mat);
+        };
+        face(c, a, b);
+        face(a, c, b);
+        face(b, a, c);
+        return;
+    }
     for (float s = -.5f; s < 1; s += 1) {
         plane(p + c * s, a, b, color, mat);
         plane(p + a * s, c, b, color, mat);
@@ -250,6 +313,8 @@ void rod(V a, V b, float r, V col, int mat = 0, int steps = 12) {
         fail("Scene vertex limit");
     V axis = (b - a).unit(), u = axis.cross(fabsf(axis.y) > .9f ? X : Y).unit(), v = axis.cross(u);
     float m = mat == 0 ? 14 : mat;
+    V toEye = eye - a;
+    int cap = !liveGeometry ? 0 : axis.dot(toEye) < 0 ? -1 : axis.dot(eye - b) > 0 ? 1 : 2;
     float pitch = 2 * PI / steps, c = cosf(pitch), s = sinf(pitch), x = 1, y = 0;
     V p = u;
     for (int j = 0; j < steps; j++) {
@@ -259,13 +324,17 @@ void rod(V a, V b, float r, V col, int mat = 0, int steps = 12) {
         float t = float(j) / steps, h = float(j + 1) / steps;
         Vertex A = {a + p * r, L, col, {t, 0, m}}, B = {a + q * r, R, col, {h, 0, m}},
                C = {b + q * r, R, col, {h, 1, m}}, D = {b + p * r, L, col, {t, 1, m}};
-        verts[count++] = A;
-        verts[count++] = B;
-        verts[count++] = C;
-        verts[count++] = C;
-        verts[count++] = D;
-        verts[count++] = A;
+        if (!liveGeometry || (p + q).dot(toEye - p * r) > -.0001f) {
+            verts[count++] = A;
+            verts[count++] = B;
+            verts[count++] = C;
+            verts[count++] = C;
+            verts[count++] = D;
+            verts[count++] = A;
+        }
         for (int k : signs) {
+            if (cap && k != cap)
+                continue;
             V ctr = k < 0 ? a : b, n = axis * k;
             verts[count++] = {ctr, n, col, {.5, .5, m}};
             verts[count++] = {ctr + p * r, n, col, {.5f + .5f * x, .5f + .5f * y, m}};
@@ -333,7 +402,7 @@ void letters(V p, V right, V up, const char *s, V color, int font, float size, f
         p = p + right * (g.advance * unit / 16 + space);
     }
 }
-int W = 1280, H = 720, quality = 1;
+int W = 1280, H = 720, quality = 2;
 float aspect = 16 / 9.f, clockS = 0, dt = 0, focal = 1.66f;
 V eye = {0, 1.6f, 1}, forward = Z, right = X, up = Y;
 void camera(V pos, float yaw, float pitch) {

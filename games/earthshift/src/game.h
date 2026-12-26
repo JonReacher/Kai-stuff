@@ -39,7 +39,7 @@ float baseFocal() {
 }
 struct Input {
     float x, z, dx, dy, turn, tilt, mx, my;
-    bool use, accept, back, next, prev, minus, plus, flash, kit, preset, full, click, move;
+    bool use, accept, stats, back, next, prev, minus, plus, flash, kit, preset, full, click, move;
     bool scan, stow, swap, crouch, fast, runToggle, pause;
     int cycle, quick;
     float focus;

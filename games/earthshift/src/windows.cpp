@@ -215,6 +215,7 @@ void inputs() {
     in.flash = hit['F'];
     in.full = hit[VK_F11];
     in.preset = hit[VK_F2];
+    in.stats = hit[VK_F3];
     in.prev = hit[VK_UP] || hit['W'];
     in.next = hit[VK_DOWN] || hit['S'];
     in.minus = hit[VK_LEFT] || hit['A'];
@@ -409,7 +410,7 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE, LPSTR, int) {
     ShowWindow(hwnd, SW_SHOW);
     UpdateWindow(hwnd);
     timeBeginPeriod(1);
-    double last = seconds(), nextSave = last + 2;
+    double last = seconds(), nextSave = last + 2, presented = 0;
     while (running) {
         memset(hit, 0, sizeof hit);
         in = {};
@@ -437,12 +438,19 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE, LPSTR, int) {
         streamState = s;
         LeaveCriticalSection(&guard);
         if (!active || W < 8 || H < 8) {
+            presented = 0;
             Sleep(45);
             continue;
         }
         render();
         SwapBuffers(dc);
-        resolution.sample(float((seconds() - last) * 1000.));
+        double stamp = seconds();
+        if (mode == PLAY && presented > 0) {
+            float elapsed = float((stamp - presented) * 1000.);
+            meter.add(elapsed);
+            resolution.sample(elapsed);
+        }
+        presented = mode == PLAY ? stamp : 0;
         double remain = 1. / 60 - (seconds() - last);
         if (remain > .002)
             Sleep(DWORD(remain * 1000 - 1));

@@ -2,7 +2,7 @@
 // A loft follows the joint centres. The cross section is oval at the cuff,
 // flatter over the palm and round at the phalanges. Sizes are in metres.
 namespace suit {
-const V canvas = rgb(0xf4f3ee), lining = rgb(0xaab3b4), thread = rgb(0xeae9de), rubber = rgb(0x617077),
+const V canvas = rgb(0xf2f5f6), lining = rgb(0xaab3b4), thread = rgb(0xdee6ee), rubber = rgb(0x617077),
         seal = rgb(0x505d62), seam = rgb(0x717e80);
 struct Loop {
     V p;
@@ -304,7 +304,7 @@ void draw(const Pose &p, int side) {
     plane(patch, a * .061, along * .021, seal);
     for (int j = 0; j < 6; j++)
         plane(patch + n * .0007 + a * (.008 * j - .02), a * .004, along * (j % 2 ? .01 : .015),
-              j == 0 ? ochre : thread);
+              j == 0 ? stripe : thread);
     digit(p.fingers[4], n, .0202f * k, true);
 }
 void drawBody() {

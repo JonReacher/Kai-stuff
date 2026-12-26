@@ -13,6 +13,7 @@ Pick a game to open its folder and guide. The last column takes you straight to 
 | [Last Clearance](games/last-clearance/) | Check documents on the day or night shift | GBA demo | [LastClearance.gba](games/last-clearance/LastClearance.gba?raw=true) |
 | [LOCKDOWN](games/LOCKDOWN/) | Stop an armed suspect and protect civilians in a two-level mall | Browser, keyboard or controller | [Offline HTML](games/LOCKDOWN/Lockdown.html?raw=true) · [Controls](games/LOCKDOWN/README.md#controls) |
 | [Pulsebound](games/pulsebound/) | Chain hits and break the core in five sectors | Browser, GBA | [Offline HTML](games/pulsebound/Pulsebound.html?raw=true) · [Pulsebound.gba](games/pulsebound/Pulsebound.gba?raw=true) |
+| [Rivetfall](games/rivetfall/) | Cut through buildings, drive heavy equipment and complete demolition contracts | Windows x64 | [Download ZIP](games/rivetfall/Rivetfall-Windows-x64.zip?raw=true) · [Controls](games/rivetfall/README.md#controls) |
 | [Signal Forge](games/signal-forge/) | Grow an AI company in Port Ember | GBA | [SignalForge.gba](games/signal-forge/SignalForge.gba?raw=true) |
 | [Test Range](games/testrange/) | Try the weapons and extract the briefcase in Old Town | Roblox | [Studio setup](core/docs/setup.md) · [Controls](core/docs/controls.md) |
 | [Treadstone](games/treadstone/) | Escape the brig and return to the island by boat | Roblox | [Studio setup](core/docs/setup.md) · [Mission guide](games/treadstone/README.md#the-run) |

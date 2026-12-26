@@ -1,0 +1,8 @@
+/deps/
+/build/
+*.exe
+*.log
+/rivet
+*.png
+/rivetfall-tests/
+!/evidence/*.png

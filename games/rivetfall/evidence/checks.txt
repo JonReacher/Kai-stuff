@@ -1,0 +1,82 @@
+PASS  first-person ray traverses cells
+PASS  greedy surface mesh
+PASS  material resistance
+PASS  precision and arbitrary wall openings
+PASS  local remesh and connected structure stays up
+PASS  disconnected roof becomes compound rigid body
+PASS  gravity and ground collision
+PASS  player walks on voxel terrain
+PASS  jump
+100 excavations + remesh + collision rebuild 41.33 ms, 27251 quads, 7635 removed
+PASS  saw leaves a narrow vertical kerf
+PASS  drill bores one concrete cell
+PASS  cutter needs sustained contact
+PASS  cutter severs steel
+PASS  glass fragments
+PASS  fire spreads on wood
+PASS  extinguisher puts out nearby flames
+PASS  concrete cannot ignite
+PASS  built ramp survives support test
+PASS  grabber acquires wooden crate
+PASS  physical throw
+PASS  fallen section can split again
+PASS  freeze holds moving bodies
+PASS  limited ammo consumed
+PASS  excavator bucket removes soil
+PASS  sledgehammer strike removes voxels in play
+Vehicle z 147.84, 67 broken
+PASS  pickup drives through shutter and takes damage
+PASS  save and rotate backup
+PASS  round trip world, damage, props, fire, vehicles
+PASS  corrupt primary recovered from backup
+PASS  suppression
+PASS  all starting structures grounded
+PASS  sandbox reset
+PASS  spawn on terrain
+North Quay: 7 cars, 589 tiles
+PASS  all starting structures grounded
+PASS  spawn on terrain
+Juniper Row: 3 cars, 570 tiles
+PASS  all starting structures grounded
+PASS  spawn on terrain
+Market Street: 3 cars, 652 tiles
+PASS  all starting structures grounded
+PASS  spawn on terrain
+High Beam: 7 cars, 567 tiles
+PASS  all starting structures grounded
+PASS  spawn on terrain
+Saltworks: 5 cars, 487 tiles
+PASS  radio in accessible cell
+PASS  radio in accessible cell
+PASS  Clock out
+PASS  lookout collapses
+PASS  Four corners
+PASS  Blue freight
+PASS  lookout collapses
+PASS  Good neighbors
+PASS  radio in accessible cell
+PASS  radio in accessible cell
+PASS  radio in accessible cell
+PASS  Last orders
+PASS  Break quota
+PASS  lookout collapses
+PASS  Light touch
+PASS  radio in accessible cell
+PASS  radio in accessible cell
+PASS  radio in accessible cell
+PASS  Night shift
+PASS  Heavy lift
+PASS  lookout collapses
+PASS  Clean cut
+PASS  Freight lane
+PASS  drive, brake, lift and deliver cargo with forklift
+PASS  campaign progress persisted
+PASS  protected zone failure
+
+INFO:     > Renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+BENCH 1280 x 720 shadows=1 n=30 removed=0 detached=0 bodies=27 27.8 fps mean=36.00 ms p95=107.04 ms
+Burst of 15 overlapping explosions and support cuts including upload 10.42 ms
+BENCH 1280 x 720 shadows=1 n=30 removed=4706 detached=4584 bodies=29 20.8 fps mean=48.12 ms p95=118.19 ms
+BENCH 832 x 468 shadows=0 n=30 removed=4713 detached=4584 bodies=29 41.4 fps mean=24.16 ms p95=40.10 ms
+BENCH 1920 x 1080 shadows=1 n=30 removed=4713 detached=4584 bodies=29 14.5 fps mean=69.07 ms p95=139.92 ms
+INFO: Window closed successfully

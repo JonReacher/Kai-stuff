@@ -53,6 +53,18 @@ void miniature(Surface s, Item item) {
         s.disc(.047, .012, .029, .012, .009, cream);
         s.face(.047, -.017, .034, .016, .008, amber);
         s.slab(-.043, .053, 0, .01, .031, .013, ink);
+    } else if (item == ARC) {
+        s.slab(-.022, .016, 0, .148, .071, .049, shellColor);
+        s.slab(-.073, .016, 0, .05, .08, .06, iron);
+        s.slab(-.052, -.041, 0, .042, .064, .035, ink);
+        for (int k : signs) {
+            rod(s.pt(.04, .016 + .024 * k, 0), s.pt(.11, .016 + .024 * k, 0), .008, brass);
+            for (int i = 0; i < 3; i++)
+                s.slab(.047 + i * .013, .016 + k * .024, 0, .007, .032, .032, ink);
+            s.disc(.108, .016 + k * .024, .002, .007, .005, ice, 3);
+        }
+        s.face(-.021, .016, .028, .066, .042, ink, 0);
+        s.print(-.021, .01, .03, "ARC", .022, ice);
     } else if (item == VACUUM || item == BRUSH) {
         bool brush = item == BRUSH;
         rod(s.pt(-.11, 0, 0), s.pt(.066, 0, 0), .015, steel);
@@ -93,6 +105,12 @@ void drawCase() {
         s.slab(k * .115, .309, -.018, .022, .067, .033, iron);
     }
     s.slab(0, .339, -.02, .248, .029, .043, ink);
+    for (int k : signs) {
+        rod(s.pt(k * .502, -.24, 0), s.pt(k * .502, -.033, 0), .019, ink);
+        for (int t : signs)
+            rod(s.pt(k * .455, -.136 + t * .103, 0), s.pt(k * .507, -.136 + t * .103, 0), .017, steel);
+        suit::grip(s.pt(k * .502, -.148, 0), s.u, s.a * k, -s.b, .02, k, 1.10);
+    }
     s.print(-.401, .232, .023, "09   /   FIELD EQUIPMENT", .027, white, 0, 0);
     s.print(.399, .231, .024, kit.carry < 0 ? "TOOLS   /   03 x 02" : "RELOCATE TOOL", .021, amber, 1, 1);
     for (int i = 0; i < slots; i++) {
@@ -170,6 +188,9 @@ void scanner(V pos) {
     s.print(0, -.101, .017, "L R S   /   E C H O   4", .01, white);
     rod(s.pt(.11, .092, -.04), s.pt(.11, .167, -.04), .009, ink);
     rod(s.pt(.11, .166, -.04), s.pt(.11, .208, -.04), .004, steel);
+    suit::grip(s.pt(.206, 0, -.031), u, a, -s.b, .017, 1, 1.08);
+    rod(s.pt(-.142, -.098, -.014), s.pt(-.142, -.239, -.014), .022, iron);
+    suit::grip(s.pt(-.142, -.162, -.014), u, -a, -s.b, .024, -1, 1.12);
     char a1[40], a2[40], tag[40];
     readings(here(), a1, a2);
     snprintf(tag, 40, "BAY %02d  /  %s", here() + 1,
@@ -185,6 +206,8 @@ void scanner(V pos) {
                          : g.unease > 0 ? "2 LIFE SIGNS"
                          : done(START)  ? "CREW INBOUND"
                                         : "1 LIFE SIGN";
+    if (here() < 3 && !arc.fixed[here()] && g.aim < 0 && g.unease <= 0)
+        detail = "ARC-9  /  FAULT";
     if (g.noticeT > 0 && g.notice)
         detail = g.notice;
     s.print(-.018, -.025, .038, detail, .016, lemon);
@@ -194,6 +217,7 @@ void scanner(V pos) {
         s.face(-.111f + i * .00356f, -.057, .038, .002, h, phosphor * .79f);
     }
 }
+#include "arc.h"
 void carryTool() {
     if (mode != PLAY)
         return;
@@ -207,25 +231,39 @@ void carryTool() {
         return;
     glClear(0x100);
     float weight = (reduced ? .13f : 1.f) * (1 - .63f * g.focus);
-    float dip = (1 - smooth(g.tool)) * .62f;
+    float dip = (1 - smooth(g.tool)) * .70f + hand.weight() * .91f;
+    if (dip > .58f)
+        return;
     V drag = (right * (-.007f * g.turnSpeed + .014f * g.move * sinf(g.step * 3.78f)) +
               up * (-.008f * g.tiltSpeed + .009f * g.move * sinf(g.step * 7.56f))) *
              weight;
-    if (kit.shown == SCANNER) {
-        float x = lo(.257f, .215f * aspect) - .122f * g.focus;
-        scanner(eye + right * x - up * (.144f + dip - .09f * g.focus) + forward * .539f + drag);
+    if (kit.shown == ARC) {
+        drawArc(dip, drag);
         flush();
         return;
     }
-    V base = eye + right * .203 - up * (.181 + dip) + forward * .32 + drag;
-    V f = (forward - right * .435 + up * (g.working && needed(g.aim) == kit.shown ? .32 : .16)).unit();
+    if (kit.shown == SCANNER) {
+        float x = lo(.154f, .105f * aspect) - .120f * g.focus;
+        scanner(eye + right * x - up * (.054f + dip - .042f * g.focus) + forward * .587f + drag);
+        flush();
+        return;
+    }
+    float working = g.working && needed(g.aim) == kit.shown ? 1.f : 0.f;
+    V base = eye + right * (.156f - .057f * g.focus) - up * (.081f + dip - .019f * g.focus) +
+             forward * .499f + drag;
+    V f = (forward - right * (.39f - .16f * g.focus) + up * (.018f + .145f * working)).unit();
     V u = f.cross(right).unit(), a = u.cross(f);
     V tip = base + f * .393;
-    rod(base - f * .26, base + f * .058, .076, iron, 0, 24);
-    for (int j = 0; j < 10; j++) {
-        V p = base - f * (.024 * j);
-        rod(p, p + f * .008, .079, black, 0, 18);
-    }
+    // Pistol grip and forward collar share their frames with the two gloves.
+    V handle = base + f * .01 - u * .132;
+    rod(handle - u * .087, handle + u * .111, .03, ink, 0, 16);
+    rod(handle - u * .087, handle - u * .070, .041, steel, 0, 16);
+    casting(base - f * .022, a * .133, u * .122, f * .126, .024, iron);
+    casting(base - f * .082, a * .109, u * .094, f * .038, .012, steel);
+    for (int k = 0; k < 5; k++)
+        plane(base - f * .102 + u * (.026 - .013 * k), a * .072, u * .005, black);
+    suit::grip(handle, u, a, f, .031, 1, 1.16);
+    suit::grip(base + f * .248, f, -a * .87f - u * .49f, -a * .49f + u * .87f, .048, -1, 1.22);
     {
         bool brush = kit.shown == BRUSH;
         rod(base, base + f * .196, .072, brush ? red : shellColor, 0, 20);

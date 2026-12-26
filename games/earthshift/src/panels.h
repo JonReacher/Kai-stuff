@@ -15,8 +15,11 @@ void terminal(int r) {
     wall.face(0, .211, .145, .90, .007, phosphor, 3);
     wall.sign(0, .081, .146, first, .085, white, 1, 4);
     wall.sign(0, -.034, .146, second, .085, white, 1, 4);
-    wall.sign(0, -.166, .146, restored(r) ? "INTERLOCK OPEN" : "INTERLOCK SEALED", .076,
-              restored(r) ? mint : amber, 1, 4);
+    wall.sign(0, -.166, .146,
+              !arc.fixed[r] ? "ARC-9  /  FAULT"
+              : restored(r) ? "INTERLOCK OPEN"
+                            : "INTERLOCK SEALED",
+              .076, restored(r) ? mint : amber, 1, 4);
     wall.sign(0, -.275, .146, g.unease > 0 ? "BADGE COUNT   02" : "BADGE COUNT   01", .063, phosphor, 1, 4);
     wall.keys(-.13, -.405, .107, 8);
     // An optical head follows the occupant. There is no hostile actor.
@@ -41,7 +44,7 @@ void button(Rack p, float x, float y, float z, float radius, int job, bool on) {
     float progress = g.pct[job];
     bool busy = progress > 0 && progress < 1;
     bool aim = g.aim == job;
-    float press = busy ? clamp(progress * 28) * clamp((1 - progress) * 11) : 0;
+    float press = pressDepth(job);
     float d = z + .082f - .052f * press;
     p.dial(x, y, z - .012, radius * 1.42, .041, black, 0, 24);
     p.dial(x, y, z + .027, radius * 1.27, .022, steel, 0, 24);
@@ -56,7 +59,54 @@ void button(Rack p, float x, float y, float z, float radius, int job, bool on) {
         p.face(x + t * radius * 1.64, y, z + .085, .017, radius * .97, aim ? ice : ink, 3);
     }
 }
+// Optical pickup lines run on the hardware itself. A healthy link
+// loses its interference and the instrument drops the search signal.
+void device(int r) {
+    if (r >= 3)
+        return;
+    auto &d = devices[r];
+    Rack p(d.center, X);
+    bool bad = !arc.fixed[r], tracking = here() == r && kit.shown == ARC && !kit.open && !hand.active(),
+         lock = arc.target == r;
+    float w = d.halfW, h = d.halfH;
+    if (r == 1) {
+        p.panel(0, 0, -.103, 1.21, .74, steel);
+        for (int k : signs) {
+            V foot = p.pt(k * .458, .28, -.065);
+            rod(foot, foot + Y * .229, .027, black);
+            rod(foot + Y * .215, foot + Y * .418, .014, steel);
+            p.slab(k * .542, 0, -.023, .054, .558, .039, ink);
+            p.face(k * .542, .175, 0, .018, .137, ochre);
+        }
+        p.vents(0, -.199, -.027, .94, .125);
+        p.slab(0, .077, -.022, .956, .333, .039, black);
+        p.face(0, .08, 0, .919, .281, phosphor * .06, 12);
+        p.sign(0, .115, .001, "02  /  ROUTER", .105, phosphor, 1, 4);
+        p.sign(0, .003, .001, bad ? "CRC ERROR" : "LINK OK", .083, bad ? amber : mint, 1, 4);
+        for (int k = 0; k < 15; k++)
+            p.face(-.42 + .06 * k, -.097, 0, .04, .023, bad ? (int(clockS * 8 + k) % 4 ? red : ink) : mint,
+                   3);
+    }
+    if (bad) {
+        for (int i = 0; i < 9; i++) {
+            float t = i * 4.81f + floorf(clockS * 13) * 1.947f;
+            p.face(w * .44f * cosf(t * .41), h * (.7f * sinf(t)), .003, w * (.42f + .41f * sinf(t)),
+                   .004 + (i % 3) * .003, i % 3 ? ice * .4 : amber * .8, 3);
+        }
+    }
+    if (tracking && (bad || (arc.ack > 0 && arc.hit == r))) {
+        V glow = bad ? (lock ? ice : amber) : mint;
+        for (int k : signs)
+            for (int j : signs) {
+                p.face(k * (w - .085f), j * h, .008, .201, .032, glow, 3);
+                p.face(k * w, j * (h - .069f), .008, .032, .169, glow, 3);
+            }
+        if (bad)
+            p.face(0, .88f * h * sinf(clockS * 3.41f), .007, w * 1.83, .009, glow * .72, 3);
+    }
+}
 void instruments(int r) {
+    device(r);
     terminal(r);
     if (r == 0) {
         Rack bus({-2.718, 0, 4.78}, Z);
@@ -77,11 +127,11 @@ void instruments(int r) {
             float f = (j + .5) / 40;
             wheel.face((f - .5) * 1.29, .813, .307, .028, .097, (f > .55 && f < .79) ? mint : iron, 3);
         }
-        wheel.face(((done(VALVE) ? .67f : g.pct[VALVE]) - .5) * 1.29, .813, .315, .027, .163, lemon, 3);
+        wheel.face((valveSetting() - .5) * 1.29, .813, .315, .027, .163, lemon, 3);
         wheel.face(0, 1.972, .304, .381, .029, g.aim == VALVE ? ice : ink, 3);
         for (int k : signs) {
             V p = wheel.pt(k * .698, 1.728, .316);
-            float a = 3.86f - (done(VALVE) ? 2.93f : g.pct[VALVE] * 4.6f) + k * .12f;
+            float a = 3.86f - (valveSetting() * 4.6f) + k * .12f;
             rod(p, p + (wheel.a * cosf(a) + Y * sinf(a)) * .114f, .006, red, 0, 8);
         }
         Rack intake({-2.56, 0, 12.64}, Z);

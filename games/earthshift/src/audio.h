@@ -93,6 +93,21 @@ struct Mixer {
                          .104f * air * expf(-80 * fabsf(u - .077f));
                 if (i == TICK)
                     e += .067f * tone(1216, u) * expf(-95 * u);
+                if (i == SLIP)
+                    e += (.107f * hiss + .026f * air) * expf(-14 * fabsf(u - .189f)) +
+                         .073f * air * expf(-65 * fabsf(u - .371f));
+                if (i == PULSE) {
+                    float spark = .31f + .69f * sq(tone(51 + u * 36, u));
+                    e += (.33f * air * spark + .16f * tone(571 - 1010 * u, u) +
+                          .26f * tone(106 - 108 * u, u)) *
+                         expf(-12 * u);
+                    e += .14f * hiss * expf(-53 * fabsf(u - .177f));
+                }
+                if (i == RESTORE && u > .156f) {
+                    float v = u - .156f;
+                    e += (.12f * tone(747 + 235 * clamp(v * 12), v) + .044f * tone(1947, v)) * expf(-7 * v) *
+                         clamp(v * 115);
+                }
                 if (i == SWITCH)
                     e += (.34f * air + .228f * tone(281, u)) * expf(-100 * u) +
                          (.41f * hiss + .13f * tone(157, u)) * expf(-58 * fabsf(u - .061f));

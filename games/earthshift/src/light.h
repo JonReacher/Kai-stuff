@@ -101,6 +101,11 @@ void main(){
         albedo=mix(albedo,vec3(.65,.62,.56),chip*.58);
     }
  }
+ if(m==15.){
+    vec2 weave=sin(uv*vec2(130.,78.));
+    albedo*=.91+weave.x*weave.y*.084+grime*.23;
+    n=normalize(n+vec3(fine,grime,scuff)*.09);
+ }
  if(m==1.){
     n=normalize(n+vec3(.12*scuff+.065*grime,.0,.085*fine+.07*grime));
  }else if(m==0.||m==13.||m==14.){
@@ -175,6 +180,10 @@ void main(){
     oc=mix(oc,1.,.67);
  }
  if(m==2.)oc*=.84;
+ if(m==15.){
+    diffuse+=vec3(.36,.34,.31)*max(0.,dot(n,normalize(vec3(-.5,.86,.2))));
+    spec=.035;
+ }
  if(m==6.)spec=0.;
  vec3 lit=(albedo*diffuse+gloss*spec+lampTint*fresnel*(.014+.045*metal))*oc;
  lit=mix(lit,lampTint*.24,1.-exp(-.012*dist));
@@ -237,7 +246,10 @@ void main(){
  float gain=1.-.63*still;
  // Independent, raster-locked line noise and vertical sync drift.
  vec2 line=texture2D(noiseT,vec2(jitter.x,(floor(row.y*.5)+.5)/512.)).ga-.5;
- float drift=line.x*(.42+tracking*2.6+disturbance*1.42);
+ float streak=1.-smoothstep(.0002,.006,abs(fract(uv.y-time*.071+line.y*.004)-.09));
+ float drift=line.x*(.72+tracking*3.34+disturbance*2.12)+streak*(1.36+line.y);
+ drift+=.24*sin(uv.y*115.+field*.51);
+
  uv.x+=px.x*gain*drift;
  vec2 sweep=turn*(1.-.58*still);
  vec2 d=px*vec2(.72,.14)+sweep*.44;
@@ -245,7 +257,7 @@ void main(){
  vec3 a=texture2D(scene,uv-d).rgb,b=texture2D(scene,uv+d).rgb;
  vec3 c=center*.48+.26*(a+b);
  if(rich>.5){
-   vec2 fringe=px*(q*(2.3+2.6*r)+vec2(.56+tracking*1.75,0.))*(1.-still*.48);
+   vec2 fringe=px*(q*(3.17+3.1*r)+vec2(.73+tracking*2.95,0.))*(1.-still*.48);
    c.r=mix(c.r,texture2D(scene,uv-fringe).r,.49);
    c.b=mix(c.b,texture2D(scene,uv+fringe).b,.56);
    if(dot(sweep,sweep)>.0000001){
@@ -260,8 +272,8 @@ void main(){
  float raster=step(.5,fract(row.y*.5))*2.-1.;
  vec3 mask=vec3(1.)-step(vec3(.33334),fract((row.x+vec3(0.,1.,2.))/3.));
  float drop=step(.481,line.y)*smoothstep(.275,.47,grit.y);
- c*=1.+gain*(.094*raster+.044*(mask-.333)+.075*tracking+.051*line.y);
- c+=gain*(grit.x*.129+grit.y*.063+line.x*.024+drop*(.23+tracking*.4));
+ c*=1.+gain*(.126*raster+.071*(mask-.333)+.118*tracking+.077*line.y);
+ c+=gain*(grit.x*.173+grit.y*.082+line.x*.03+drop*(.32+tracking*.46)+streak*(.03+.16*grit.y));
  gl_FragColor=vec4(c,1.);
 }
 )GLSL";

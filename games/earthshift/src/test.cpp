@@ -114,7 +114,7 @@ void aim(int task) {
 }
 void work(int task, float hold = -1) {
     aim(task);
-    int n = hold > 0 ? int(hold * fps) : int(jobs[task].seconds * fps) + 2;
+    int n = hold > 0 ? int(hold * fps) : breaker(task) ? int(.98f * fps) : int(jobs[task].seconds * fps) + 2;
     for (int j = 0; j < n; j++) {
         Input b = {};
         b.use = true;
@@ -131,6 +131,9 @@ void work(int task, float hold = -1) {
         }
     }
     tick();
+    if (hand.active())
+        wait(task == VALVE ? .72f : .54f);
+    assert(!hand.active());
 }
 void pressTool(Item t) {
     Input b = {};
@@ -141,6 +144,23 @@ void pressTool(Item t) {
     tick(b);
     wait(.5);
     assert(kit.chosen == t && kit.shown == t);
+}
+void repair(int r) {
+    assert(!arc.fixed[r] && !restored(r));
+    pressTool(ARC);
+    look(devices[r].center, .94);
+    assert(arc.target == r);
+    wait(.42);
+    save(r == 0 ? "build/arc-lock.ppm" : r == 1 ? "build/router.ppm" : "build/antenna.ppm");
+    Input b = {};
+    b.use = true;
+    tick(b);
+    tick();
+    assert(arc.fixed[r] && arc.hit == r && arc.flash > 0 && arc.ack > 0);
+    save("build/shot.ppm");
+    wait(.92);
+    save("build/repaired.ppm");
+    pressTool(EMPTY);
 }
 PadState sim;
 void padTick(unsigned buttons = 0, int rt = 0, int lt = 0, int lx = 0, int ly = 0, int rx = 0, int ry = 0) {
@@ -193,12 +213,27 @@ void padRoute() {
         padTick(0, 220);
         padTick();
         if (job == VALVE) {
-            idle(1.21f);
+            idle(1.58f);
             padTick(0, 221);
             padTick();
+            idle(.46f);
         } else
-            idle(jobs[job].seconds + .12f);
+            idle(jobs[job].seconds + (needed(job) == EMPTY ? 1.18f : .13f));
         assert(done(job));
+    };
+    auto zap = [&](int r) {
+        assert(kit.shown == EMPTY && !arc.fixed[r] && !restored(r));
+        button(0x100);
+        idle(.5);
+        assert(kit.shown == ARC);
+        padLook(devices[r].center);
+        assert(arc.target == r);
+        padTick(0, 220);
+        padTick();
+        idle(.42);
+        assert(arc.fixed[r] && arc.hit == r);
+        button(0x2000);
+        idle(.35);
     };
     padTick();
     button(0x1000);
@@ -216,6 +251,7 @@ void padRoute() {
     button(0x2000);
     useRT(TEN);
     useRT(FOURTEEN);
+    zap(0);
     idle(1.74);
     walkTo(12.37);
     assert(kit.chosen == EMPTY);
@@ -224,6 +260,7 @@ void padRoute() {
     padTick();
     idle(1.4);
     assert(!done(FILTER1) && kit.shown == EMPTY);
+    button(0x100);
     button(0x100);
     idle(.53);
     assert(kit.shown == BRUSH);
@@ -234,10 +271,12 @@ void padRoute() {
     idle(.29);
     assert(kit.shown == EMPTY);
     useRT(VALVE);
+    zap(1);
     idle(1.74);
     walkTo(20.11);
     assert(kit.chosen == EMPTY);
     useRT(RELAY);
+    zap(2);
     assert(kit.chosen == EMPTY);
     useRT(RADIO);
     idle(1.74);
@@ -265,14 +304,14 @@ void inventoryTests() {
     padTick();
     padTick(0x1000);
     padTick();
-    assert(kit.cell[3] == SCANNER && kit.cell[0] == EMPTY && kit.carry < 0);
+    assert(kit.cell[3] == SCANNER && kit.cell[0] == ARC && kit.carry < 0);
     padTick(0x4000);
     padTick();
     padTick(1);
     padTick();
     padTick(0x4000);
     padTick();
-    assert(kit.cell[0] == SCANNER && kit.cell[3] == EMPTY);
+    assert(kit.cell[0] == SCANNER && kit.cell[3] == ARC);
     padTick(0, 235);
     padTick();
     wait(.55);
@@ -333,7 +372,9 @@ void inventoryTests() {
     padTick(0, 33);
     padTick(0, 209);
     padTick();
-    assert(amps() == 6);
+    assert(amps() == 0 && hand.active());
+    wait(1.12);
+    assert(amps() == 6 && !hand.active() && kit.shown == VACUUM);
     padTick(0x20);
     padTick();
     wait(.46);
@@ -384,6 +425,19 @@ void run(int choice) {
         inventoryTests();
         newShift();
         wait(.4);
+        pressTool(ARC);
+        aim(DUST1);
+        assert(arc.target == -1);
+        Input miss = {};
+        miss.use = true;
+        tick(miss);
+        assert(arc.flash > 0 && arc.hit < 0);
+        wait(1);
+        assert(!arc.fixed[0] && !arc.fixed[1] && !arc.fixed[2] && !done(DUST1));
+        repair(0);
+        assert(!restored(0) && !done(DUST1) && amps() == 0);
+        newShift();
+        wait(.4);
     }
     b = {};
     b.scan = true;
@@ -417,6 +471,8 @@ void run(int choice) {
         assert(amps() == 30 && !restored(0));
         work(SIX);
     }
+    assert(amps() == 24 && !restored(0));
+    repair(0);
     assert(amps() == 24 && restored(0));
     look({0, 1.4, 8}, .65);
     wait(1.24);
@@ -437,7 +493,9 @@ void run(int choice) {
         work(VALVE, .25);
         assert(!restored(1) && g.pct[VALVE] == 0);
     }
-    work(VALVE, 1.32);
+    work(VALVE, 1.69);
+    assert(done(VALVE) && valveSetting() >= .55f && valveSetting() <= .79f);
+    repair(1);
     assert(restored(1));
     look({0, 1.4, 16}, .61);
     wait(1.2);
@@ -453,9 +511,12 @@ void run(int choice) {
     b.click = b.use = true;
     tick(b);
     tick();
-    wait(.64);
+    wait(.60);
+    save("build/pulling.ppm");
+    wait(.85);
     assert(done(RELAY) && kit.chosen == EMPTY);
     save("build/lever-down.ppm");
+    repair(2);
     assert(enabled(RADIO) && enabled(GARDEN));
     look({0, 1.48, 24}, .43);
     int module = choice == 1 ? GARDEN : RADIO;
@@ -466,6 +527,9 @@ void run(int choice) {
     tick(b);
     tick();
     assert(!enabled(GARDEN) && !enabled(RADIO));
+    wait(.49);
+    save("build/push.ppm");
+    wait(.65);
     look(jobs[module].p + Y * .68, .54);
     wait(1);
     assert(g.choice == choice);
@@ -480,6 +544,9 @@ void run(int choice) {
     b.click = b.use = true;
     tick(b);
     tick();
+    wait(.49);
+    save("build/power.ppm");
+    wait(.65);
     look(jobs[START].p + Y * .39, .54);
     wait(1.38);
     assert(stage() == 4 && mode == PLAY);

@@ -437,7 +437,7 @@ void animated(int r) {
     if (r == 0) {
         Rack p({-2.718, 0, 4.78}, Z);
         for (int j = 0; j < 3; j++) {
-            float k = g.pct[j + SIX], x = (j - 1) * .56f;
+            float k = breakerTravel(j + SIX), x = (j - 1) * .56f;
             casting(p.pt(x, 1.337 + k * .197, .343), p.a * .305, Y * .149, p.b * .138, .025, k ? mint : red);
             for (int t : signs) {
                 p.dial(x + t * .142, 1.337 + k * .197, .289, .029, .098, black);
@@ -466,18 +466,24 @@ void animated(int r) {
         }
         V q = jobs[VALVE].p - X * .11;
         ring(q, Z, Y, .39, .046, red, 0, 32);
+        V knob = spinner();
+        rod(knob + X * .143, knob - X * .084, .021, steel, 0, 14);
+        rod(knob + X * .067, knob - X * .069, .041, ochre, 0, 16);
+        for (int j = -3; j <= 3; j++)
+            rod(knob + X * (.017 * j), knob + X * (.017 * j + .006), .042, iron, 0, 14);
+        rod(knob - X * .075, knob - X * .088, .046, red, 0, 16);
         rod(q - X * .046, q + X * .053, .117, ink, 0, 24);
         rod(q - X * .058, q - X * .046, .077, steel, 0, 24);
         rod(q - X * .081, q - X * .058, .044, ochre, 0, 6);
         for (int i = 0; i < 4; i++) {
-            float a = i * PI / 2 + g.pct[VALVE] * 4.21f;
+            float a = i * PI / 2 + -valveAngle();
             rod(q, q + (Y * cosf(a) + Z * sinf(a)) * .396, .033, i ? red : lemon);
         }
     } else if (r == 2) {
         Rack t({1.87, 0, 21.79}, X);
         float angle = .71f - 1.42f * smooth(g.pct[RELAY]);
         V hub = t.pt(0, 1.15, .332), axis = Y * sinf(angle) + t.b * cosf(angle);
-        V grip = hub + axis * .343, normal = axis.cross(X);
+        V grip = leverHandle(), normal = axis.cross(X);
         rod(hub - X * .266, hub + X * .266, .079, steel, 0, 20);
         for (int k : signs) {
             V o = X * (k * .148);
@@ -510,9 +516,13 @@ void animated(int r) {
             }
     }
 }
+#include "gloves.h"
 #include "equipment.h"
 #include "panels.h"
 void renderWorld() {
+    V prior[] = {eye, forward, right, up};
+    float priorFocal = focal;
+    contactView();
     beginWorld(g.power, torch, g.choice);
     int room = bay(eye.z);
     int last = stage();
@@ -565,5 +575,12 @@ void renderWorld() {
     flush();
     glDepthFunc(513);
     uni("closeUp", 1);
+    reachGlove();
+    flush();
     carryTool();
+    eye = prior[0];
+    forward = prior[1];
+    right = prior[2];
+    up = prior[3];
+    focal = priorFocal;
 }

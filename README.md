@@ -4,7 +4,6 @@ Pick a game to open its folder and guide. The last column takes you straight to 
 
 | Game | What you do | Platform | Get started |
 | --- | --- | --- | --- |
-| [Bayline](games/bayline/) | Design a railway and keep rush hour moving | Browser, Windows | [Build and run](games/bayline/README.md#build) |
 | [BREACH](games/breach/) | Lead a four-officer team through 20 cases | GBA | [Breach.gba](games/breach/Breach.gba?raw=true) |
 | [Ghostlink](games/ghostlink/) | Solve circuit puzzles to rescue lost saves | GBA | [Ghostlink.gba](games/ghostlink/release/Ghostlink.gba?raw=true) |
 | [Holdout](games/holdout/) | Defend a house through five waves or try the sandbox | Desktop browser | [Build and run](games/holdout/README.md#build-and-test) |

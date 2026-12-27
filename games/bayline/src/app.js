@@ -322,6 +322,7 @@ let lastTap;
 document.addEventListener(
   'pointerdown',
   (e) => {
+    document.documentElement.classList.remove('keyboard');
     sound.unlock();
     if (e.pointerType === 'mouse') {
       lastTap = null;
@@ -374,12 +375,19 @@ panels.addEventListener('change', (e) => {
   if (e.target.name === 'sound') sound.event('select');
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') document.documentElement.classList.add('keyboard');
   if (e.key === 'Escape') {
     e.preventDefault();
     back();
     return;
   }
   if (e.target.matches('input')) return;
+  if (
+    e.code === 'Space' &&
+    e.target.matches('button') &&
+    document.documentElement.classList.contains('keyboard')
+  )
+    return;
   if (e.code === 'KeyM') {
     command('mute');
     return;

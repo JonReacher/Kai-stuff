@@ -126,7 +126,16 @@ async function log(name) {
 try {
   await view(1366, 820);
   await capture('title');
+  await page.keyboard.press('Tab');
+  assert.ok(
+    await page.evaluate(
+      () =>
+        document.activeElement.matches('button') &&
+        getComputedStyle(document.activeElement).outlineStyle !== 'none'
+    )
+  );
   await act('settings');
+  assert.ok(await page.evaluate(() => !document.documentElement.classList.contains('keyboard')));
   await act('theme');
   await act('motion');
   await page.locator('[name=music]').fill('24');
@@ -145,6 +154,13 @@ try {
   await log('themes, settings persistence, city selection and new game');
   await act('speed:0');
   await draw(0, 1);
+  const handle = await page.evaluate(() =>
+    testBay.scene.chart.badges.find((b) => b.slot === 0 && b.terminal === 1)
+  );
+  assert.ok(handle);
+  await draw(handle, 2);
+  assert.deepEqual((await state()).routes[0].stops, [0, 1, 2]);
+  await act('undo');
   await draw(1, 2);
   assert.deepEqual((await state()).routes[0].stops, [0, 1, 2]);
   await draw(2, 0);
@@ -244,6 +260,7 @@ try {
   await tap('line:0');
   await settled();
   assert.equal((await state()).trains.length, 3);
+  assert.equal(await button('line:0').evaluate((el) => getComputedStyle(el).outlineStyle), 'none');
   await capture('phone-crowd');
   await tap('next-step');
   await swipe(3, 4);

@@ -182,17 +182,17 @@ export class Chart {
     const r = this.radius;
     let best,
       score = Infinity;
-    const attempt = (kind, value, distance, max, weight = 1) => {
-      const scoreHere = distance * weight;
-      if (distance <= max && scoreHere < score) {
-        best = { kind, value };
-        score = scoreHere;
+    const attempt = (kind, value, distance, max, terminal) => {
+      if (distance <= max && distance < score) {
+        best = { kind, value, terminal };
+        score = distance;
       }
     };
     for (const edge of this.offscreen) if (dist(p, edge.p) < 24) return { kind: 'offscreen', value: edge.id };
     for (const [id, pos] of this.points) attempt('station', id, dist(p, pos), r + (touch ? 15 : 8));
     if (score <= r + 2) return best;
-    for (const badge of this.badges) attempt('badge', badge.slot, dist(p, badge), badge.r + (touch ? 8 : 4));
+    for (const badge of this.badges)
+      attempt('badge', badge.slot, dist(p, badge), badge.r + (touch ? 8 : 4), badge.terminal);
     if (allowTrain)
       for (const train of this.trainHits) {
         const dx = p.x - train.p.x,
@@ -370,7 +370,7 @@ export class Chart {
           ctx.textBaseline = 'middle';
           ctx.fillText(label(l.slot), p.x, p.y + 0.5, size * 1.52);
           ctx.restore();
-          this.badges.push({ ...p, r: size, slot: l.slot });
+          this.badges.push({ ...p, r: size, slot: l.slot, terminal: l.loop ? null : l.stops[end] });
           break;
         }
       }

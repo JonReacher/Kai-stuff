@@ -82,19 +82,20 @@ button {
     transform 0.16s,
     opacity 0.16s;
 }
+/* Older Android WebViews do not support :focus-visible. Track keyboard
+   navigation explicitly there so a tap does not leave a clipped rectangle. */
 button:focus {
-  outline: 2px solid var(--teal);
-}
-@media (pointer: coarse) {
-  button:focus {
-    outline: none;
-  }
-}
-button:focus:not(:focus-visible) {
   outline: none;
+}
+.keyboard button:focus {
+  outline: 2px solid var(--teal);
 }
 button:focus-visible {
   outline: 3px solid var(--teal);
+}
+.routes button,
+.tool-row button {
+  outline-offset: -3px;
 }
 button:active:not(:disabled) {
   transform: scale(0.955);

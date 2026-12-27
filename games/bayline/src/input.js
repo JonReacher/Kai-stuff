@@ -149,6 +149,9 @@ export class Gestures {
           }
         }, 490);
       }
+    } else if (hit?.kind === 'badge' && hit.terminal != null) {
+      // At a shared terminus the letter always picks the intended line.
+      gp.build = this.begin(hit.terminal, hit.value);
     } else if (hit?.kind === 'track') gp.insert = hit.value;
     else if (hit?.kind === 'train') gp.vehicle = hit.value;
     else if (this.arm && !hit) gp.build = { ...this.arm, stops: this.arm.stops.slice() };

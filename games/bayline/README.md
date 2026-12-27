@@ -19,7 +19,7 @@ Bayline keeps each city and mode in its own local save slot. **Continue** loads 
 | Action | Touch or mouse |
 | --- | --- |
 | Start a route | Drag through two or more stations, or tap two stations in turn. A new line gets a locomotive. |
-| Extend a route | Start at an endpoint. To pick a particular line at a junction, select its letter and choose the end in the stop diagram. |
+| Extend a route | Start at an endpoint or drag the small letter beside it. At a shared endpoint, the letter picks which line to extend. |
 | Make a transfer | Use a stop on both lines. Tap a dotted letter to force a new line from an existing endpoint. |
 | Make a circle | Connect the two ends of a line with at least three stops, or open its letter and choose **Loop**. A second train can serve the opposite direction. |
 | Insert or reroute | Drag a track onto a station to insert a stop. Select a line letter, then a stop in its diagram to **Replace** or **Remove** it. |

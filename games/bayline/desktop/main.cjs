@@ -9,7 +9,7 @@ function launch() {
     minWidth: 740,
     minHeight: 520,
     title: 'Bayline',
-    backgroundColor: '#f7f3e6',
+    backgroundColor: '#faf9f4',
     show: false,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });

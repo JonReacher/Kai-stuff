@@ -1,52 +1,68 @@
-// Shared transit pictograms on platforms, destination tickets and the guide.
-export const symbols = {
-  circle: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
-  square: 'M3 3H21V21H3Z',
-  triangle: 'M12 2 23 21H1Z',
-  diamond: 'M12 1 23 12 12 23 1 12Z',
-  hexagon: 'M1 12 6.5 2.5H17.5L23 12 17.5 21.5H6.5Z',
-  star: 'M12 1 15.5 8 23 9 17.5 14.5 19 22 12 18.5 5 22 6.5 14.5 1 9 8.5 8Z',
-};
-const artwork = {
-  people:
-    '<circle cx="9" cy="7" r="4" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M1 20v-2c0-7 16-7 16 0v2zM15 3.5a4 4 0 0 1 0 7 6 6 0 0 0 0-7M17 13c4 0 6 2 6 5v2h-4v-2a6 6 0 0 0-2-5"/>',
-  pin: '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>',
-  train:
-    '<rect x="4" y="2" width="16" height="17" rx="5"/><path d="M4 11h16M12 5v6M7 19l-2 3m12-3 2 3M8 15h.1m7.9 0h.1M7 5h10"/>',
-  bridge: '<path d="M1 16h22M6 21V3m12 18V3M2 12q4-3 4-7 6 10 12 0 0 4 4 7M10 12v4m4-4v4"/>',
-  car: '<rect x="1" y="5" width="22" height="13" rx="4"/><path d="M5 10h1m5 0h2m5 0h1M5 20v-2m14 0v2"/>',
-  volume: '<path d="M11 4 5 9H2v6h3l6 5ZM15 8q4 4 0 8m3-11q7 7 0 14"/>',
-  mute: '<path d="M11 4 5 9H2v6h3l6 5ZM16 9l6 6m0-6-6 6"/>',
+import { symbolPath } from './ink.js';
+
+const paths = {
+  play: '<path fill="currentColor" stroke="none" d="M6 4.6a1.5 1.5 0 0 1 2.24-1.3l12.1 7.4a1.5 1.5 0 0 1 0 2.6l-12.1 7.4A1.5 1.5 0 0 1 6 19.4Z"/>',
+  pause:
+    '<rect x="5.5" y="4" width="4.5" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4.5" height="16" rx="1" fill="currentColor" stroke="none"/>',
+  fast: '<path d="M2 5.7q0-2 1.6-.85l8.1 6.1q1.3 1.05 0 2.1l-8.1 6.1Q2 20.3 2 18.3Zm10 0q0-2 1.6-.85l8.1 6.1q1.3 1.05 0 2.1l-8.1 6.1q-1.6 1.15-1.6-.85Z" fill="currentColor" stroke="none"/>',
+  settings:
+    '<circle cx="12" cy="12" r="3.4"/><path d="M9.9 2.1h4.2l.7 2.55 2 .99 2.59-.71 2.08 3.63-1.84 1.93v2.92l1.84 2.03-2.08 3.63-2.59-.71-2 .99-.7 2.55H9.9l-.7-2.55-2-.99-2.59.71-2.08-3.63 1.84-2.03v-2.92L2.53 8.56l2.08-3.63 2.59.71 2-.99Z"/>',
+  calendar:
+    '<rect x="3.4" y="5" width="17.2" height="16" rx="3"/><path d="M3.4 10h17.2M8 3v4m8-4v4m-8 8h.15m3.85 0h.15m3.85 0h.15"/>',
+  learn: '<path d="M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1ZM12 6v14"/>',
+  help: '<circle cx="12" cy="12" r="9.4"/><path d="M9.2 9a2.88 2.88 0 1 1 4.55 2.4C12.42 12.2 12 12.52 12 14m0 3h.01"/>',
+  audio: '<path d="M3 9h4l5-4v14l-5-4H3Zm13-1a6.5 6.5 0 0 1 0 8m3-11a10.2 10.2 0 0 1 0 14"/>',
+  muted: '<path d="M3 9h4l5-4v14l-5-4H3Zm13 .4 5 5m-5 0 5-5"/>',
+  moon: '<path d="M20.6 14.2A9 9 0 0 1 9.8 3.4a8.9 8.9 0 1 0 10.8 10.8Z"/>',
+  sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 1.7V4m0 16v2.3M1.7 12H4m16 0h2.3M4.7 4.7l1.6 1.6m11.4 11.4 1.6 1.6m0-14.6-1.6 1.6M6.3 17.7l-1.6 1.6"/>',
+  arrow: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
+  back: '<path d="M20 12H4m7 7-7-7 7-7"/>',
+  next: '<path d="m9 5 7 7-7 7"/>',
+  prev: '<path d="m15 5-7 7 7 7"/>',
+  close: '<path d="M5 5l14 14M19 5 5 19"/>',
+  check: '<path d="M4 12l5 5L20 6"/>',
   menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
-  help: '<circle cx="12" cy="12" r="9.5"/><path d="M9 9a3.1 3.1 0 0 1 6.2 0c0 2.4-3.2 2.1-3.2 5m0 3h.01"/>',
-  chevron: '<path d="m6 9 6 6 6-6"/>',
-  undo: '<path d="M3 9h11a6 6 0 0 1 0 12H9M8 4 3 9l5 5"/>',
-  fit: '<path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="2"/>',
+  person:
+    '<circle cx="12" cy="6.5" r="3.7"/><path d="M4.5 21v-2.6c0-3.2 2.6-5.3 7.5-5.3s7.5 2.1 7.5 5.3V21Z"/>',
+  passengers:
+    '<circle cx="9" cy="7.3" r="3.5"/><path d="M2.4 20v-1.4c0-3.2 2.6-5 6.6-5s6.6 1.8 6.6 5V20m.4-16c4.1.4 4.3 6.1.1 6.7m2.4 3.5c2.5.9 3.1 2.9 3.1 5.6"/>',
+  engines:
+    '<rect x="4.5" y="2.5" width="15" height="15.5" rx="4"/><path d="M5 10h14M9 18l-3 3.5M15 18l3 3.5M8.5 14h.1m6.8 0h.1"/>',
+  cars: '<rect x="2" y="5" width="20" height="12" rx="3"/><path d="M6 9v3m4-3v3m4-3v3m4-3v3M6 20h2m8 0h2"/>',
+  crossings: '<path d="M1.5 15h21M6 20V4m12 16V4M2 11q3-1 4-6 6 14 12 0 1 5 4 6"/>',
+  hubs: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4.8"/>',
+  lines:
+    '<circle cx="4.5" cy="18" r="2.5"/><circle cx="19.5" cy="6" r="2.5"/><path d="M7 18h2.2q2.8 0 2.8-2.8V8.8Q12 6 14.8 6H17"/>',
   plus: '<path d="M5 12h14M12 5v14"/>',
   minus: '<path d="M5 12h14"/>',
-  close: '<path d="m5 5 14 14M19 5 5 19"/>',
-  pause: '<path stroke-width="0" fill="currentColor" d="M5 4h5v16H5zM14 4h5v16h-5z"/>',
-  play: '<path fill="currentColor" d="M6 4 19 12 6 20Z"/>',
-  fast: '<path fill="currentColor" stroke-width="1" d="M2 5 12 12 2 19ZM12 5 22 12 12 19Z"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
-  line: '<circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M5 15v-3a6 6 0 0 1 6-6h5"/>',
-  check: '<path d="m4 12 5 5L20 6"/>',
-  restart: '<path d="M3 10a9 9 0 1 1 2 8m-2-8h7M3 3v7"/>',
-  fullscreen: '<path d="M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5"/>',
-  trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7"/>',
-  loop: '<path d="M5 6h11a5 5 0 0 1 5 5v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5v-1M9 2 5 6l4 4"/>',
+  undo: '<path d="M10 4 4 10l6 6M4 10h10a6.5 6.5 0 0 1 6.5 6.5V19"/>',
+  fit: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3.5"/>',
+  zoom: '<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7 10.5h7M10.5 7v7"/>',
+  loop: '<path d="M20.5 12a8.5 8.5 0 1 1-2.1-5.6M19 2v5h-5"/>',
+  delete: '<path d="M3.5 6h17M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/>',
+  change: '<path d="M4 7h16l-4-4M20 17H4l4 4"/>',
+  edit: '<path d="m4 16 12-12q1-1 2 0l2 2q1 1 0 2L8 20l-5 1Zm10-10 4 4"/>',
+  move: '<path d="M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3m10 4-3 3-3-3m10-10 3 3-3 3"/>',
+  home: '<path d="M2 11 12 3l10 8m-17-1v11h5v-7h4v7h5V10"/>',
+  clock: '<circle cx="12" cy="12" r="9.3"/><path d="M12 6v6l3 2"/>',
+  map: '<path d="M2 5.5 9 3l6 2.5L22 3v15.5L15 21l-6-2.5L2 21ZM9 3v15.5M15 5.5V21"/>',
+  pin: '<path d="M19 10q0 4-7 11-7-7-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/>',
+  medal: '<circle cx="12" cy="9" r="6"/><path d="M8 14 6 22l6-3 6 3-2-8"/>',
+  warning: '<path d="M12 3 2 21h20Zm0 6v5m0 3h.01"/>',
+  lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V8a5 5 0 0 1 10 0v2m-5 4v3"/>',
 };
 export function icon(name, size = 22) {
-  const path = symbols[name]
-    ? '<path fill="currentColor" fill-rule="evenodd" stroke="none" d="' + symbols[name] + '"/>'
-    : artwork[name];
+  const art = typeof name === 'number' ? '<path d="' + symbolPath(name) + '"/>' : paths[name];
+  if (!art) throw new Error('Unknown icon ' + name);
   return (
-    '<svg width="' +
+    '<svg aria-hidden="true" width="' +
     size +
     '" height="' +
     size +
-    '" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">' +
-    path +
+    '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">' +
+    art +
     '</svg>'
   );
 }
+export const mark =
+  '<svg class="mark" viewBox="0 0 100 46" aria-hidden="true" fill="none" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 39h4q5 0 9-4l24-24q4-4 9-4h4" stroke="var(--red)"/><path d="M25 39h4q5 0 9-4l24-24q4-4 9-4h4" stroke="var(--gold)"/><path d="M44 39h4q5 0 9-4l24-24q4-4 9-4h4" stroke="var(--teal)"/></svg>';

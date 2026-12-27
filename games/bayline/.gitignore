@@ -1,2 +1,8 @@
 node_modules/
 dist/
+*.jks
+*.p12
+*.keystore
+*.idsig
+__pycache__/
+.env

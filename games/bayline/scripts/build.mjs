@@ -1,25 +1,36 @@
 import { build } from 'esbuild';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-process.chdir(fileURLToPath(new URL('..', import.meta.url)));
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+
+const text = (path) => readFile(path, 'utf8');
+const fontDir = 'node_modules/@fontsource-variable/outfit/';
+const font = await readFile(fontDir + 'files/outfit-latin-wght-normal.woff2');
+const license = await text(fontDir + 'LICENSE');
+const css = (await text('src/style.css')).replace(
+  'outfit.woff2',
+  'data:font/woff2;base64,' + font.toString('base64')
+);
+const page = (await text('src/index.html'))
+  .replace('/* CSS */', () => css)
+  .replace('<!-- FONT -->', () => '<!--\n' + license + '\n-->');
 await mkdir('dist', { recursive: true });
-const read = (path) => readFile(path, 'utf8');
-const bundle = await build({
-  entryPoints: ['src/app.js'],
-  bundle: true,
-  format: 'iife',
-  minify: true,
-  target: ['safari16', 'chrome105', 'firefox110'],
-  write: false,
-  legalComments: 'inline',
-});
-const dm = 'node_modules/@fontsource-variable/dm-sans/';
-const font = await readFile(dm + 'files/dm-sans-latin-wght-normal.woff2');
-const licenses = (await read('node_modules/three/LICENSE')) + '\n' + (await read(dm + 'LICENSE'));
-const css = (await read('src/style.css')).replace('/*font*/', font.toString('base64'));
-const page = (await read('src/index.html'))
-  .replace('/*styles*/', () => css)
-  .replace('/*bundle*/', () => bundle.outputFiles[0].text.replaceAll('</script', '<\\/script'))
-  .replace('</body>', () => '<!--\n' + licenses + '\n-->\n</body>');
-await writeFile('dist/index.html', page);
-console.log('Built offline HTML (' + Math.ceil(Buffer.byteLength(page) / 1024) + ' KiB)');
+async function bundle(test = false) {
+  const result = await build({
+    entryPoints: ['src/app.js'],
+    bundle: true,
+    format: 'iife',
+    target: 'es2019',
+    write: false,
+    charset: 'utf8',
+    define: { __TEST__: test ? 'true' : 'false' },
+    minify: !test,
+  });
+  const script = result.outputFiles[0].text.replaceAll('</script', '<\\/script');
+  const html = page.replace('/* JS */', () => script);
+  await writeFile(test ? 'dist/test.html' : 'dist/index.html', html);
+  if (!test) {
+    await writeFile('Bayline.html', html);
+    console.log('Offline game built (' + Math.ceil(Buffer.byteLength(html) / 1024) + ' KiB)');
+  }
+}
+await bundle();
+if (process.argv.includes('--test')) await bundle(true);

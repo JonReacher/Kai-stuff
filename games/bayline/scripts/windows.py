@@ -28,12 +28,12 @@ instructions = """Bayline for Windows x64
 Extract the entire Bayline folder, then open Bayline.exe.
 Keep the folders and libraries next to it. An internet connection is not required.
 
-Drag between stations or select a line and tap stops. Pull a track to a
-station to insert that stop. Select the train icon to manage your fleet.
-The question mark opens the full guide.
+Drag between stations or tap one and then another. Drag track onto a
+station to insert it. Tap a train to manage its carriages or change lines.
+Choose How to play on the title screen for a short lesson.
 
-Space pauses or resumes. F toggles double speed. M toggles sound.
-Ctrl+Z undoes the last network edit. F11 toggles fullscreen.
+Space pauses or resumes. F toggles triple speed. M toggles sound.
+Z undoes the last network edit. F11 toggles fullscreen.
 Scroll to zoom. Drag the map to pan. 0 resets the camera.
 
 The game saves locally on this PC. A saved game opens paused.

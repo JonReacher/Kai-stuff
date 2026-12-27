@@ -5,7 +5,6 @@ Pick a game to open its folder and guide. The last column takes you straight to 
 | Game | What you do | Platform | Get started |
 | --- | --- | --- | --- |
 | [10-33](games/10-33/) | Secure two armed suspects and protect bystanders at a gas station | Desktop browser | [Run locally](games/10-33/README.md#run-locally) |
-| [Bayline](games/bayline/) | Connect 12 growing cities and keep passengers moving | Android, Browser, Windows | [Android APK](games/bayline/Bayline.apk?raw=true) · [Offline HTML](games/bayline/Bayline.html?raw=true) · [Windows build](games/bayline/README.md#windows) |
 | [BREACH](games/breach/) | Lead a four-officer team through 20 cases | GBA | [Breach.gba](games/breach/Breach.gba?raw=true) |
 | [Ghostlink](games/ghostlink/) | Solve circuit puzzles to rescue lost saves | GBA | [Ghostlink.gba](games/ghostlink/release/Ghostlink.gba?raw=true) |
 | [Holdout](games/holdout/) | Defend a house through five waves or try the sandbox | Desktop browser | [Build and run](games/holdout/README.md#build-and-test) |
@@ -18,7 +17,7 @@ Pick a game to open its folder and guide. The last column takes you straight to 
 | [Test Range](games/testrange/) | Try the weapons and extract the briefcase in Old Town | Roblox | [Studio setup](core/docs/setup.md) · [Controls](core/docs/controls.md) |
 | [Treadstone](games/treadstone/) | Escape the brig and return to the island by boat | Roblox | [Studio setup](core/docs/setup.md) · [Mission guide](games/treadstone/README.md#the-run) |
 
-Open Game Boy Advance (`.gba`) files in [mGBA](https://mgba.io/). For Bayline or Pulsebound in a browser, save the HTML file and open it locally. If GitHub shows a file preview, choose **Download raw file**.
+Open Game Boy Advance (`.gba`) files in [mGBA](https://mgba.io/). For Pulsebound in a browser, save the HTML file and open it locally. If GitHub shows a file preview, choose **Download raw file**.
 
 ## Working on a game
 

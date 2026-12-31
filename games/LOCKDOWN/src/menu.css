@@ -126,7 +126,7 @@
 #menu.with-pad #details a:focus{outline:2px solid white}
 #menu.with-pad .fields{scroll-padding:6px}
 #menu.with-pad .mrow{padding-inline:.35em}
-#panel.pad-ui article button.pad-choice{outline:3px solid #ff874b;outline-offset:3px}
+#panel.pad-ui article button.pad-choice{outline:3px solid var(--accent);outline-offset:3px}
 
 #details .sheet:has(.mapping){width:min(94vw,840px);padding:clamp(12px,3vh,36px) clamp(16px,3vw,50px)}
 #details .mapping{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.65em;row-gap:.16em;padding:.25em .4em}

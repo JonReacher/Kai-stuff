@@ -4,7 +4,7 @@ import {test} from 'node:test'
 import {createHash} from 'node:crypto'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
 test('The offline release matches the verified laptop build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'99d13ebcb93de1a55ccc0e4a87cd23317e7c9ddfc97274badee50c0b4469e815')
+ assert.equal(createHash('sha256').update(html).digest('hex'),'6a7bb12c7f68f90a4e027bc1fe8a1e62a30e3964274307e315420c197c8ad7fb')
 })
 test('The offline menu embeds one copy of the shared cover artwork',()=>{
  const cover=fs.readFileSync(new URL('../public/cover.webp',import.meta.url),'base64')

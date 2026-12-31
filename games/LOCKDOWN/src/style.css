@@ -5,7 +5,7 @@
 @font-face{font-family:Cond;src:url(/fonts/barlow-condensed-600.woff2)}
 @font-face{font-family:Cond;src:url(/fonts/barlow-condensed-700.woff2);font-weight:700}
 @font-face{font-family:Mono;src:url(/fonts/ibm-plex-mono-500.woff2)}
-:root{--accent:#ff803b;--fg:#f6f4ec;--line:#ffffff35;--gutter:6.25vw;--unit:min(1vw,1.74vh);color:var(--fg);background:#090b0d;font:16px Barlow,sans-serif}
+:root{--accent:#54adff;--accent-light:#80c4ff;--fg:#f6f4ec;--line:#ffffff35;--gutter:6.25vw;--unit:min(1vw,1.74vh);color:var(--fg);background:#090b0d;font:16px Barlow,sans-serif}
 *{box-sizing:border-box}
 body,h1,h2,p{margin:0}body{overflow:hidden;user-select:none;touch-action:none}
 section,#art,#view,#shade,#hurt{position:fixed;inset:0}
@@ -23,7 +23,7 @@ button:hover{color:var(--accent)}button:focus-visible{outline:2px solid var(--ac
 p{color:#c4c8c9;font-size:clamp(16px,1.36vw,26px);line-height:1.5;margin-top:.76em;letter-spacing:.006em}
 .primary{width:100%;height:clamp(55px,4.75vw,88px);display:flex;justify-content:space-between;background:var(--accent);color:#111416;border-radius:2px;font:bold clamp(22px,1.87vw,37px) Cond;letter-spacing:.1em;text-transform:uppercase;padding:0 1.08em;position:relative;overflow:hidden}
 .primary:after{content:"";background:repeating-linear-gradient(115deg,#20201e29 0 1.5px,transparent 1.5px 7px);width:4em;position:absolute;right:2.56em;top:0;bottom:0;mask-image:linear-gradient(90deg,transparent,#000)}
-.primary:hover{color:black;background:#ff995e;transform:translateY(-1px)}
+.primary:hover{color:black;background:var(--accent-light);transform:translateY(-1px)}
 .primary svg{width:1.02em}
 .sub{font:normal clamp(15px,1.21vw,23px) Cond;padding:.6em .4em;gap:.57em;text-transform:uppercase;letter-spacing:.11em}
 #panel{display:grid;place-items:center;background:#05090db8;backdrop-filter:blur(9px);z-index:5}
@@ -44,7 +44,7 @@ article .primary{margin-top:24px;height:55px;font-size:21px}
 #hurt{background:radial-gradient(ellipse,transparent 28%,#a00a);opacity:0}
 #location,#topBtns,#compass,#vitals,#weapon,#prompt,#radio{position:absolute}
 #location{left:3vw;top:5vh}
-.fine{gap:8px;font-size:13px;color:#ffb578;letter-spacing:.1em}
+.fine{gap:8px;font-size:13px;color:#9bcfff;letter-spacing:.1em}
 #objective{font:22px Cond;margin-top:5px;text-transform:uppercase;letter-spacing:.055em}
 #topBtns{top:4vh;right:3vw;pointer-events:auto}
 #topBtns button{width:36px;font-size:14px}
@@ -52,7 +52,7 @@ article .primary{margin-top:24px;height:55px;font-size:21px}
 #compass:before{content:'';position:absolute;left:calc(50% - 5px);border:5px solid transparent;border-top-color:#fff}
 #tape{position:absolute;left:50%;top:10px;font-size:12px;white-space:nowrap}
 #tape span{position:absolute;text-align:center;transform:translateX(-50%);border-top:1px solid #fff8;padding-top:3px;width:16px}
-#soundMark{height:9px;width:9px;position:absolute;bottom:9px;background:#ff7035;transform:rotate(45deg);box-shadow:0 0 10px #f64}
+#soundMark{height:9px;width:9px;position:absolute;bottom:9px;background:var(--accent);transform:rotate(45deg);box-shadow:0 0 10px #38f}
 #vitals,#weapon{bottom:5vh;font:23px Cond}
 #vitals{left:3vw;gap:12px}#vitals b{font-size:1.55em}.plus{color:var(--accent)}
 #health{width:9vw;height:6px;background:#0006;box-shadow:0 1px 5px #0005}
@@ -78,7 +78,7 @@ article .primary{margin-top:24px;height:55px;font-size:21px}
 #touch button:nth-child(3){right:calc(3vw + 120px);bottom:19%}
 #touch button:nth-child(4){right:calc(3vw + 63px);bottom:14%}
 #touch button:nth-child(5){right:calc(3vw + 76px);bottom:32%}
-#touch button:nth-child(6){width:70px;bottom:23%;border-color:#ff995d}}
+#touch button:nth-child(6){width:70px;bottom:23%;border-color:var(--accent-light)}}
 @media(max-aspect-ratio:1/1){#compass{top:14%;width:68vw}#objective{font-size:17px}#vitals,#weapon{font-size:17px}#stance{display:none}#radio{bottom:9%;width:90vw}#prompt{top:56%}}
 @media(max-height:600px) and (orientation:landscape){p{font-size:14px;margin-top:.5em}.primary{height:42px;font-size:19px}.eyebrow{font-size:10px}#objective{font-size:16px}.fine{font-size:10px}#weapon,#vitals{font-size:16px}#radio{bottom:4%;max-width:46%;font-size:13px}article{padding:24px}#floorplan{max-height:46vh;object-fit:contain}}
 

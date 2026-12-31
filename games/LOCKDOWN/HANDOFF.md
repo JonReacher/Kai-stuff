@@ -2,7 +2,7 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) is the self-contained laptop build. It is **19,103,978 bytes**. Its SHA-256 is `99d13ebcb93de1a55ccc0e4a87cd23317e7c9ddfc97274badee50c0b4469e815`. The main and pause menus share [the new cover](public/cover.webp) and [menu styles](src/menu.css). Everything outside the embedded menu CSS, including the game module and model and texture pack, matches laptop release `6c494ce` byte for byte.
+[Lockdown.html](Lockdown.html?raw=true) is the self-contained laptop build. It is **19,104,043 bytes**. Its SHA-256 is `6a7bb12c7f68f90a4e027bc1fe8a1e62a30e3964274307e315420c197c8ad7fb`. The main and pause menus share [the new cover](public/cover.webp) and [menu styles](src/menu.css). The HUD, tactical map, panel controls and tab icon use blue accents. All other bytes in the HTML match release `9996d97`.
 
 On a **ThinkPad T450s**, use Fast, Auto and reflections off. Auto targets 30 FPS. The scale controller samples about once a second. It drops quality on sustained slow frames, reacts faster below 26 FPS and only steps up after four good samples in motion. At 16∶9 the starting buffer is 1152 × 648 on WebGL and 1024 × 576 on CPU. Auto ranges from 704 × 396 to 1280 × 720, capped at the viewport size. Other aspect ratios use the same pixel budgets. Selecting a fixed scale restores the original device-pixel-ratio behavior. A one-time migration switches previously saved Fast + Native to the laptop defaults. Other manual presets remain in place.
 
@@ -56,15 +56,15 @@ sha256sum Lockdown.html
 
 1. Vite and `tools/offline.mjs` package the current menu, assets and notices in `.release/source.html`. The package step checks that input before using the newer module. The source-only command `npm run build:source` stops here and also writes the older build to `dist/`.
 2. [tools/release/build.py](tools/release/build.py) inserts the compressed JavaScript module from `053c0f8.js.gz`. This pairs the uploaded game module and its embedded WebAssembly with the current menu in `.release/uploaded.html`.
-3. `band.py` and `first.mjs` rebuild the first optimization pass as `.release/before.html`. It added scanline workers, WebGL visibility checks, and lighting and HUD optimizations.
+3. `band.py` and `first.mjs` rebuild the first optimization pass as `.release/before.html`. This step adds scanline workers, WebGL visibility checks, lighting and HUD optimizations, and the tactical map colors from [support.js](tools/release/support.js).
 4. `smooth/raster.py` and `smooth/build.py` apply the stutter fixes. The Smooth module with the current menu is saved in `.release/smooth.html` for comparisons.
 5. [laptop/build.mjs](tools/release/laptop/build.mjs) applies the video settings, CPU worker, lighting and sky changes to the verified Smooth module. It leaves the shell, assets and license notices alone. The build checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
 
 | Recreated file | Bytes | SHA-256 |
 | --- | ---: | --- |
-| Uploaded module with current menu | 19,131,057 | `91861a0afd62030e621f74da2f7461198594010c04fc8198e731611c40b46e0b` |
-| First optimization | 19,081,434 | `4d496db4d4a495592c2329fd7c9aac83f35277671a401ba07c20a90db8c6a653` |
-| Smooth | 19,092,603 | `8e95e805f2c400687734ecfcded6b9113fdabcc0d1ebf4a3e4b8231db392b91c` |
+| Uploaded module with current menu | 19,131,116 | `6b00021688a82241278280ebb68e8baca4f7bb4fd5b3c07bd107f181c7fbb940` |
+| First optimization | 19,081,499 | `699960becbca1e98c0923e93bec070dcf4c86e304822cadffc3e84091689f301` |
+| Smooth | 19,092,668 | `4566ddbd5109f9debd67372d084470ef3c7a703ebb82eacc31c37d762fc78dde` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

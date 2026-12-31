@@ -5,8 +5,8 @@ root=Path.cwd()
 # The historical Smooth pass is pixel-identical. LAPTOP compares the two
 # releases' actual default rendering costs, which intentionally differ.
 laptop=bool(os.getenv('LAPTOP'))
-upload=root/('.release/smooth.html' if laptop else '.release/before.html')
-release=root/('Lockdown.html' if laptop else '.release/smooth.html')
+upload=root/os.getenv('BASELINE','.release/smooth.html' if laptop else '.release/before.html')
+release=root/os.getenv('PAGE','Lockdown.html' if laptop else '.release/smooth.html')
 width=int(os.getenv('WIDTH',1920))
 sample=int(os.getenv('SAMPLE',144))
 with sync_playwright() as p:
@@ -20,6 +20,11 @@ with sync_playwright() as p:
  window.testView=()=>({s:De,cam:uA,r:et,render:dr,world:De.world})
  </script>''')
   text=text.replace('ue=performance.now();if(de&&','ue=window.tm||1000;if(de&&')
+  if 'BASELINE' in os.environ:
+   # Modern releases allocate different numbers of Three.js objects during
+   # loading. Seed at deployment for matching sandbox actors and shot spread.
+   assert text.count('if(De.begin(n,plan)')==1
+   text=text.replace('if(De.begin(n,plan)','window.resetSceneSeed();if(De.begin(n,plan)')
   text=text.replace('get busy(){return !!flight}', 'get busy(){return !!flight},get info(){return {blocked:blacklisted,lanes:lanes.length,ready:lanes.every(x=>x.ready),mb:n.buffer.byteLength>>20}}')
   pg=br.new_page(offline=False,viewport={'width':width,'height':width*9//16})
   pg.set_default_timeout(60000)
@@ -30,6 +35,7 @@ with sync_playwright() as p:
   pg.add_init_script('localStorage.lockdownSettings=JSON.stringify('+json.dumps(settings)+');')
   pg.add_init_script('''(()=>{
     let seed=931;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    window.resetSceneSeed=()=>{seed=931}
 
     const raw=HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext=function(name,opt){return name==='webgl2'?null:raw.apply(this,arguments)}
@@ -101,7 +107,8 @@ with sync_playwright() as p:
    (root/'.release'/f"{label}-{scene}.json").write_text(json.dumps(out))
    if laptop:
     assert not out['info']['blocked']
-    assert out['info']['lanes']==(1 if stage else 2) and out['info']['ready']
+    lanes=1 if stage or 'BASELINE' in os.environ else 2
+    assert out['info']['lanes']==lanes and out['info']['ready']
     if stage: assert out['canvas'][0]<=1024
    elif stage:
     ref=json.loads((root/'.release'/f"before-{scene}.json").read_text())

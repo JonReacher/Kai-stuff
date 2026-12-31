@@ -2,37 +2,54 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **81,561,158 bytes**. Its SHA-256 is `17b7634937af8a175247da8ad79e5762921a70b5043c15438147f529031e5fce`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **86,718,940 bytes**. Its SHA-256 is `65aa7c2474ee77eb3afcb013f7bb0d5cd451a37f7bed6e14a2a83bc8af768ef7`.
 
-See [Armory and saves](README.md#armory-and-saves) for the available equipment and backup controls and [Handoff and score](README.md#handoff-and-score) for the timing rules. McDonald’s is a separate Sandbox area with clear panes, seven hinged door leaves and a floor plan. The mall campaign and the shooter’s original equipment stay separate from the player collection.
+[Aim and sensitivity](README.md#aim-and-sensitivity) covers the shared title and pause menu, separate input rates, stick filtering and optional free aim. The [aim code](tools/release/aim/) uses one projected point for the sights, targeting ray and HUD. The [graphics pass](tools/release/graphics/) adds the fitted lights, CPU row culling and mall finishes. Fast and CPU use alternative triangle indices generated with meshoptimizer at build time. Original retains all of the packaged geometry.
+
+Choose **Armory → Pistol 9mm Custom → Try at range** to try the displayed configuration without spending money. The pistol and its seven fittings share one archive. Only the fitted meshes and maps are decoded. See [Armory and saves](README.md#armory-and-saves) for the available equipment and backup controls and [Handoff and score](README.md#handoff-and-score) for the timing rules. McDonald’s is a separate Sandbox area with clear panes, seven hinged door leaves and a floor plan. The mall campaign and the shooter’s original equipment stay separate from the player collection.
 
 The production build uses [the armory](tools/release/armory/), [the restaurant](tools/release/restaurant/) and [the mission logic](tools/release/incident/mission.mjs). The standalone page embeds the new binary packs as text blocks outside the JavaScript module. The hosted build loads the corresponding content-hashed files in `dist/assets/` on demand. Copy the entire `dist/` directory when hosting. Both builds use the same player code. Careers use the `lockdownCareer.v1` local storage key. Export before changing the site's origin or the offline file's path.
 
 ### Checking this release
 
-All 98 Node tests passed, including grade boundaries, preservation of earlier earnings, save restoration, replay payouts, stock purchases, sight alignment, ammunition, restaurant collision, pack integrity and regression checks against the previous shooter model and firing code. After the normal build and tests below, run these checks with Python Playwright and Chromium. They use temporary browser profiles and loopback servers.
+The Node tests cover all 36 custom pistol builds in both detail levels, controller settings, free aim, light rendering, grade boundaries, preservation of earlier earnings, save restoration, replay payouts, stock purchases, sight alignment, ammunition, restaurant collision, pack integrity and regression checks against the previous shooter model and firing code. After the normal build and tests below, run these checks with Python Playwright and Chromium. They use temporary browser profiles and loopback servers.
 
 ```sh
+MODE="CPU Original" python3 tools/release/checks/aim.py
 python3 tools/release/checks/armory.py
 MODE=CPU python3 tools/release/checks/restaurant.py
 MODE=Original python3 tools/release/checks/restaurant.py
 python3 tools/release/checks/hosted.py
 ```
 
-The optional timing check waits for the software rendering worker before sampling. On a cloud CPU with Chromium reporting four hardware threads and 4 GB of memory, 24 moving frames at 960 × 540 averaged 112 ms in the restaurant and 63 ms at the south entrance. This short run measures the software fallback with the stock Glock. It excludes frame scheduling and dynamic resolution. Use accelerated WebGL where available. No physical laptop or GPU performance was measured.
+### CPU measurements
+
+The comparison used the issued Glock in Chromium at 960 × 540, Auto, four reported hardware threads and 4 GB of reported memory. Three repetitions used 84 moving frames per scene after warmup, reversing the run order once. Each scene produced identical frame hashes across the three runs of its own build. The median across 1,260 moving frames per build fell from 43.2 ms to 27.8 ms. Timings include simulation and rendering and exclude animation frame pacing. Actual hardware performance varies.
+
+| Scene | Armory median | Updated median |
+| --- | ---: | ---: |
+| Free exploration | 45.1 ms | 28.6 ms |
+| South entrance | 38.3 ms | 23.8 ms |
+| Firing range | 36.9 ms | 24.9 ms |
+| Restaurant | 54.4 ms | 43.0 ms |
+| Physics | 38.1 ms | 24.4 ms |
+
+The WebAssembly memory per renderer instance was 179 MiB throughout the run, previously 214 MiB at the start and 224 MiB after loading the restaurant. To compare with the earlier Armory release from this project directory, save the earlier HTML in the ignored build directory and run the timing check after a build.
 
 ```sh
-ORDER=after LAPTOP=1 WIDTH=960 SAMPLE=24 python3 tools/release/checks/stops.py restaurant entry
+git show 671fa7c:games/LOCKDOWN/Lockdown.html > .release/armory-baseline.html
+BASELINE=.release/armory-baseline.html LAPTOP=1 WIDTH=960 SAMPLE=84 python3 tools/release/checks/stops.py free entry range restaurant physics
 ```
 
 ### Reimporting artwork
 
-The checked-in model packs and inspection images are sufficient for ordinary builds. Only reimport when changing assets. The optional scripts use NumPy, SciPy, Pillow, meshoptimizer 0.2.30a0 and Playwright with Chromium. Supply the original files in place of the example paths.
+The checked-in model packs and inspection images are sufficient for ordinary builds. Only reimport when changing assets. The optional scripts use NumPy, SciPy, Pillow, meshoptimizer 0.2.30a0 and Playwright with Chromium. The restaurant lighting bake also uses embreex 4.4.0.post1. Supply the original files in place of the example paths. The optional custom pistol importer checks the hash of `pistol_9mm_custom.glb` before selecting parts.
 
 ```sh
 python3 tools/release/armory/models.py /path/to/weapon-files
 python3 tools/release/armory/pack.py /path/to/optics-and-revolver
 python3 tools/release/restaurant/pack.py /path/to/gm_mcdonalds.glb
+python3 tools/release/restaurant/lighting.py
 python3 tools/release/armory/thumbnails.py
 ```
 
@@ -105,7 +122,7 @@ sha256sum Lockdown.html
 3. `band.py` and `first.mjs` rebuild the first optimization pass as `.release/before.html`. This step adds scanline workers, WebGL visibility checks, lighting and HUD optimizations, and the tactical map colors from [support.js](tools/release/support.js).
 4. `smooth/raster.py` and `smooth/build.py` apply the stutter fixes. The Smooth module with the current menu is saved in `.release/smooth.html` for comparisons.
 5. [laptop/build.mjs](tools/release/laptop/build.mjs) applies the video settings, CPU worker, lighting and sky changes to the verified Smooth module. It leaves the shell, assets and license notices alone.
-6. [incident/build.mjs](tools/release/incident/build.mjs) applies the gameplay, audio, armory and restaurant changes to the verified `.release/laptop.html`. The build checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
+6. [incident/build.mjs](tools/release/incident/build.mjs) applies the gameplay, audio, armory, restaurant, aim and graphics changes to the verified `.release/laptop.html`. The build checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
 
 | Recreated file | Bytes | SHA-256 |
 | --- | ---: | --- |
@@ -114,6 +131,7 @@ sha256sum Lockdown.html
 | Smooth | 19,092,668 | `4566ddbd5109f9debd67372d084470ef3c7a703ebb82eacc31c37d762fc78dde` |
 | Laptop | 19,104,043 | `6a7bb12c7f68f90a4e027bc1fe8a1e62a30e3964274307e315420c197c8ad7fb` |
 | Armory update | 81,561,158 | `17b7634937af8a175247da8ad79e5762921a70b5043c15438147f529031e5fce` |
+| Aim and graphics | 86,718,940 | `65aa7c2474ee77eb3afcb013f7bb0d5cd451a37f7bed6e14a2a83bc8af768ef7` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

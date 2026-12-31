@@ -24,6 +24,7 @@
     "vite": "^7.1.12"
   },
   "devDependencies": {
+    "meshoptimizer": "1.0.1",
     "wabt": "1.0.39"
   }
 }

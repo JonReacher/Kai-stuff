@@ -32,7 +32,7 @@ export function armoryMenu(detail,tr,back) {
   const money=price=>'$'+price.toLocaleString('en-US')
   const items=[...guns,...attachments]
   const find=id=>items.find(item=>item.id===id)
-  let selected=career.state.equipped, showingSave=false
+  let selected=career.state.equipped, viewed=selected, showingSave=false
   const root=document.createElement('div')
   root.id='bench'
   root.setAttribute('role','region')
@@ -46,6 +46,7 @@ export function armoryMenu(detail,tr,back) {
   }
   const status=text=>get('benchStatus').textContent=text
   const glyph={
+    light:'<path d="M3 9h7l4-3v12l-4-3H3zM18 8l3-2m-3 6h4m-4 4 3 2"/>',
     sight:'<circle cx="12" cy="12" r="7"/><path d="M12 2v4m10 6h-4m-6 10v-4M2 12h4"/><circle cx="12" cy="12" r="1"/>',
     muzzle:'<path d="m4 9 12-4 4 2v9l-12 4-4-2zm4 11v-9m-4-2 4 2 12-4m-9 6v3m3-4v3m3-4v3"/>',
     magazine:'<path d="m11 3 7 1-4 15 1 2H5l1-3zm-5 15 8 1m-1-12h.5m-1.5 4h.5m-1.5 4h.5"/>'
@@ -55,31 +56,61 @@ export function armoryMenu(detail,tr,back) {
     const row=item=>{
       const part=!!item.slot
       const owned=(part?state.attachments:state.guns).includes(item.id)
-      const active=part?state.builds[state.equipped].includes(item.id):item.id===state.equipped
-      const available=find(state.equipped).compatible
-      const label=part&&available&&!available.includes(item.id)?'—':active?(part?tr('Fitted','Montado'):tr('Equipped','Equipada')):
+      const active=part?state.builds[viewed]?.includes(item.id):item.id===state.equipped
+      const label=active?(part?tr('Fitted','Montado'):tr('Equipped','Equipada')):
         owned?tr('Owned','En propiedad'):money(item.price)
       const image=part?`<svg viewBox="0 0 24 24" aria-hidden="true">${glyph[item.slot]}</svg>`:
         `<img alt="" src="${armoryArt[item.id]}">`
       return `<button data-pick="${item.id}" aria-pressed="${item.id===selected}">
          <i>${image}</i>${title(item)}<span class="${active?'fitted':''}">${label}</span></button>`
     }
-    return `<div class="rack" style="--guns:${guns.length};--parts:${attachments.length}">
+    return `<div class="rack" style="--guns:${guns.length}">
       <h3>${tr('Weapons','Armas')}</h3>${guns.map(row).join('')}
-      <h3>${tr('Attachments','Accesorios')}<span>${find(state.equipped).name}</span></h3>
-      ${attachments.map(row).join('')}</div><div id="inspect"></div>`
+      <h3>${tr('Attachments','Accesorios')}<span id="partsFor"></span></h3>
+      ${attachments.map(row).join('')}
+      <p id="fixedGear">${tr('No compatible attachments.','Sin accesorios compatibles.')}</p>
+      </div><div id="inspect"></div>`
+  }
+
+  // Browse a gun and all of its fitted or available preview layers before
+  // buying. Only an equipped gun can be modified or charged for an item.
+  function showParts(state){
+    const weapon=find(viewed), allowed=weapon.compatible
+    get('partsFor').textContent=weapon.name
+    for(const item of attachments){
+      const button=root.querySelector('[data-pick="'+item.id+'"]')
+      button.hidden=!!allowed&&!allowed.includes(item.id)
+      const fitted=state.builds[viewed]?.includes(item.id)
+      const label=button.querySelector('span')
+      label.classList.toggle('fitted',!!fitted)
+      label.textContent=fitted?tr('Fitted','Montado'):state.attachments.includes(item.id)?
+        tr('Owned','En propiedad'):money(item.price)
+    }
+    const count=allowed?.length??attachments.length
+    root.querySelector('.rack').style.setProperty('--parts',Math.max(1,count))
+    get('fixedGear').hidden=count>0
   }
 
   function inspect(state) {
     const item=find(selected),part=!!item.slot
-    const compatible=gun=>!gun.compatible||gun.compatible.includes(selected)
-    const needsSwitch=part&&!compatible(find(state.equipped))
-    const gun=needsSwitch?guns.find(compatible).id:part?state.equipped:item.id
+    const needsSwitch=part&&viewed!==state.equipped
+    const gun=viewed
     const owned=(part?state.attachments:state.guns).includes(item.id)
     let mods=[...(state.builds[gun]||[])]
     const fitted=part?mods.includes(selected):state.equipped===gun
     if(part&&!fitted)mods=mods.filter(id=>find(id).slot!==item.slot).concat(selected)
     const kit=loadout(armoryCatalog,state,gun,mods)
+    // Draw layers back-to-front regardless of the order of purchases.
+    const art=['',...mods]
+    if(gun==='custom9'){
+      const rail=mods.includes('shroud')?'lower-':mods.includes('bridge')?'bridge-':''
+      const order=['muzzle','sight','light']
+      art.length=1
+      for(const slot of order){
+        const id=mods.find(id=>find(id).slot===slot)
+        if(id)art.push(slot==='light'?rail+id:id)
+      }
+    }
     const cost=owned?0:item.price
     const shortage=cost-state.balance
     const label=cost?(part?tr('Buy & fit','Comprar y montar'):tr('Buy & equip','Comprar y equipar')):
@@ -89,7 +120,7 @@ export function armoryMenu(detail,tr,back) {
     get('inspect').innerHTML=`
       <div class="displayCase">
         <div class="caseLabel">${info}<span>${part?tr('Preview','Vista previa'):mods.length?tr('Custom','Modificada'):tr('Stock','De serie')}</span></div>
-        <div class="gunArt">${['',...mods].map(layer=>`<img alt="" draggable="false" src="${armoryArt[gun+layer]}">`).join('')}</div>
+        <div class="gunArt ${gun==='custom9'&&!kit.suppressed?'closeup':''}">${art.map(layer=>`<img alt="" draggable="false" src="${armoryArt[gun+layer]}">`).join('')}</div>
       </div>
       <div class="itemInfo">
         <div class="itemTitle"><h2>${title(item)}</h2>
@@ -97,14 +128,17 @@ export function armoryMenu(detail,tr,back) {
         <p>${tr(...item.note)}</p>
         <div class="specs">
           ${stat(tr('Rounds','Balas'),kit.mag+' / '+kit.reserve)}
-          ${stat(tr('Sights','Mira'),mods.includes('reflex')?tr('Reflex','Réflex'):mods.includes('optic')?tr('Red dot','Punto rojo'):tr('Iron','Abierta'))}
+          ${stat(tr('Sights','Mira'),mods.includes('reflex')?tr('Reflex','Réflex'):mods.some(id=>find(id).slot==='sight')?tr('Red dot','Punto rojo'):tr('Iron','Abierta'))}
           ${stat(tr('Aim speed','Apuntado'),Math.round(100*kit.ads)+'%')}
           ${stat(tr('Recoil','Retroceso'),Math.round(100*kit.kick)+'%')}
         </div>
-        <button id="buy" ${needsSwitch||shortage>0||(!part&&fitted)?'disabled':''}>
-          ${needsSwitch?tr('Equip a compatible gun','Equipa un arma compatible'):shortage>0?tr('Need '+money(shortage)+' more','Faltan '+money(shortage)):label+(cost?' · '+money(cost):'')}
-        </button>
+        <div class="gearActions"><button id="buy" ${needsSwitch||shortage>0||(!part&&fitted)?'disabled':''}>
+          ${needsSwitch?tr('Equip this gun first','Equipa esta arma primero'):shortage>0?tr('Need '+money(shortage)+' more','Faltan '+money(shortage)):label+(cost?' · '+money(cost):'')}
+        </button><button id="tryGear">${tr('Try at range','Probar arma')}</button></div>
       </div>`
+    // A range trial never writes to the career. A subsequent deployment
+    // always snapshots the player's actual equipped weapon again.
+    get('tryGear').onclick=()=>Qh('range',undefined,undefined,undefined,kit)
     get('buy').onclick=()=>{
       const updated=career.state
       if(updated.equipped!==state.equipped || updated.balance!==state.balance ||
@@ -156,7 +190,7 @@ export function armoryMenu(detail,tr,back) {
       if(text && !confirm(tr('Replace this browser’s career with the selected save?',
         '¿Reemplazar el historial del navegador con la copia seleccionada?')))return
       if(text&&career.restore(text)){
-        selected=career.state.equipped
+        viewed=selected=career.state.equipped
         render(tr('Save restored','Partida restaurada'))
       }else status(tr('Invalid save. Your career is unchanged.','Archivo no válido. El historial no cambió.'))
     }
@@ -168,7 +202,9 @@ export function armoryMenu(detail,tr,back) {
     control().setAttribute('aria-pressed','false')
     selected=id
     control().setAttribute('aria-pressed','true')
-    inspect(career.state)
+    const state=career.state
+    if(!find(id).slot){viewed=id;showParts(state)}
+    inspect(state)
     status('')
   }
   function close() {
@@ -196,6 +232,7 @@ export function armoryMenu(detail,tr,back) {
       for(const button of root.querySelectorAll('[data-pick]')){
         button.onfocus=button.onclick=()=>select(button.dataset.pick)
       }
+      showParts(state)
       inspect(state)
       focus(control())
     }
@@ -204,17 +241,19 @@ export function armoryMenu(detail,tr,back) {
   root.refresh=()=>render()
   root.navigate=dir=>{
     if(dir==='back'){close();return}
-    const active=document.activeElement,action=get('buy'),row=active.dataset.pick
+    const active=document.activeElement,action=get('buy'),trial=get('tryGear'),row=active.dataset.pick
     if(dir==='select'){
-      if(row){if(!action.disabled)focus(action)}
+      if(row)focus(action.disabled?trial:action)
       else if(root.contains(active))active.click()
       return
     }
     if(!showingSave){
-      if(row&&dir==='right'&&!action.disabled){focus(action);return}
+      if(row&&dir==='right'){focus(action.disabled?trial:action);return}
+      if(active===action&&dir==='right'){focus(trial);return}
+      if(active===trial){focus(dir==='left'&&!action.disabled?action:control());return}
       if(active===action||row&&dir==='left'){focus(control());return}
     }
-    const all=[...root.querySelectorAll('button:not(:disabled):not(#buy)')]
+    const all=[...root.querySelectorAll('button:not(:disabled,[hidden],#buy,#tryGear)')]
     const step=dir==='down'||dir==='right'?1:-1
     focus(all[(all.indexOf(active)+step+all.length)%all.length])
   }

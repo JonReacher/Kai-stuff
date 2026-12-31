@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
+import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified armory build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'17b7634937af8a175247da8ad79e5762921a70b5043c15438147f529031e5fce')
+test('The offline release matches the verified aim and graphics build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'65aa7c2474ee77eb3afcb013f7bb0d5cd451a37f7bed6e14a2a83bc8af768ef7')
 })
 test('Suspect gun profiles, model construction and firing patterns match the incident release',()=>{
  const section=(a,b)=>{
@@ -24,7 +25,35 @@ test('Each selectable pack is embedded offline and loads independently on a host
    const data=Buffer.from(base64,'base64')
    const folder=id==='restaurant'?'restaurant':id==='gear'?'armory':'armory/models'
    assert.equal(createHash('sha256').update(data).digest('hex').slice(0,12),hash)
-   assert.ok(data.equals(fs.readFileSync(new URL('./release/'+folder+'/'+id+'.bin',import.meta.url))))
+   const master=fs.readFileSync(new URL('./release/'+folder+'/'+id+'.bin',import.meta.url))
+   if(id==='gear')assert.ok(data.equals(master))
+   else{
+     const files=unzipSync(data),original=unzipSync(master)
+     if(id==='restaurant'){
+       const lighting=unzipSync(fs.readFileSync(new URL('./release/restaurant/lighting.bin',import.meta.url)))
+       assert.deepEqual(Object.keys(lighting).sort(),['ground.webp','light.rgb','tiles.webp'])
+       Object.assign(original,lighting)
+     }
+     // Original retains each source file verbatim, including all index
+     // buffers. Reject unknown additions, empty or out-of-bounds LODs.
+     for(const [path,content] of Object.entries(original)){
+       assert.ok(files[path]&&Buffer.from(files[path]).equals(content),id+'/'+path)
+       delete files[path]
+     }
+     if(id!=='restaurant'){
+       const {batches}=JSON.parse(new TextDecoder().decode(original.manifest))
+       assert.ok(Object.keys(files).length>0,id)
+       for(const [,,filename,count] of batches){
+         const fast='fast/'+filename,bytes=files[fast]
+         if(!bytes)continue
+         assert.ok(bytes.length>0&&bytes.length%6===0)
+         assert.ok(bytes.length<original[filename].length-16*count)
+         assert.ok(new Uint16Array(bytes.buffer,bytes.byteOffset,bytes.length/2).every(i=>i<count))
+         delete files[fast]
+       }
+     }
+     assert.deepEqual(Object.keys(files),[])
+   }
    if(fs.existsSync('dist/index.html'))assert.ok(data.equals(fs.readFileSync('dist/assets/'+name+'.bin')))
  }
 })

@@ -1,8 +1,9 @@
-"""Optional importer for the seven source GLBs and ZIPs supplied for LOCKDOWN.
+"""Optional importer for the source GLBs and ZIPs supplied for LOCKDOWN.
 
 Run python3 tools/release/armory/models.py /path/to/originals. The ordinary
 release build uses the per-weapon packages checked into models/ instead.
 """
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -18,6 +19,7 @@ SOURCES = {
     'g17': 'glock_17_gen_5.glb',
     'g19': 'glock-19-gen-6.zip',
     'fn509': 'fn-509_with_tactical_kit.glb',
+    'custom9': 'pistol_9mm_custom.glb',
     'deagle': 'desert-eagle.zip',
     'ar15': 'ar-15_slr.glb',
     'ak74': 'ak-74m.zip',
@@ -33,6 +35,9 @@ def read(folder, key):
             content = z.read(model)
     else:
         content = file.read_bytes()
+    # The custom assembly's mesh indices refer to this exact supplied GLB.
+    if key == 'custom9' and hashlib.sha256(content).hexdigest() != '271dff2fd7205b5cd83d0f6d89595c8c46cf92e929f301e10d3e10dae2a7f116':
+        raise ValueError('Check the custom pistol part indices and attachment transforms before reimporting')
     magic, version, size, length = struct.unpack_from('<4sIII', content)
     assert magic == b'glTF' and version == 2 and len(content) == size
     scene = json.loads(content[20:20+length])
@@ -95,7 +100,7 @@ def simplify(p, key):
     indices = np.ascontiguousarray(p['tri'].ravel(), np.uint32)
     # Preserve the iron sight silhouette. Elsewhere constrain both positional
     # deviation and shading/texture interpolation during edge collapse.
-    if len(indices) > 2400 and (not p.get('sight') or key=='ak74') and key not in ('fn509','benelli'):
+    if len(indices) > 2400 and (not p.get('sight') or key=='ak74') and key not in ('fn509','benelli','custom9'):
         attrs = np.ascontiguousarray(np.column_stack((p['nor'], p['uv'])), np.float32)
         weights = np.array([.016,.016,.016,.03,.03],np.float32)
         target = .45 if key == 'ar15' else .1
@@ -114,18 +119,20 @@ def build(folder,key):
     import importlib
     parts, scene, view = read(folder,key)
     config = 'glocks' if key in ('g17','g19') else 'sidearms' if key in ('deagle','fn509') else 'rifles'
+    if key == 'custom9':
+        config = 'custom9'
     parts, meta = importlib.import_module(config).configure(key,parts)
     batches, materials, combined, textures = [], {}, {}, {}
     output = Path(__file__).parent / 'models'
     output.mkdir(exist_ok=True)
     archive = output / (key+'.bin')
 
-    def texture(ref, size):
+    def texture(ref, size, occlusion=None):
         if not ref:
             return None
         source = scene['textures'][ref['index']]['source']
         name = str(source)+'.webp'
-        textures[name] = (source, max(size,textures.get(name,(0,0))[1]))
+        textures[name] = (source, max(size,textures.get(name,(0,0))[1]), occlusion)
         return name
 
     def material(index):
@@ -143,6 +150,10 @@ def build(folder,key):
             size = 2048 if base and base['index'] in [1,4] else 1024
         if key == 'ar15':
             size = 1024 if index in [0,3,4,5,6,11,12,13,14,15] else 512
+        if key == 'custom9':
+            size = {0:2048, 1:1024, 5:512, 8:128}.get(index, 768)
+            return dict(rgb=rgb, tex=texture(base,size,mat.get('occlusionTexture')),
+                        normal=texture(normal,min(1024,size//2)), factor=.85, rough=.46)
         return dict(rgb=rgb, tex=texture(base,size), normal=texture(normal,min(1024,size)),
                     factor=normal.get('scale',1),rough=pbr.get('roughnessFactor',.56))
 
@@ -186,11 +197,21 @@ def build(folder,key):
             split(group,mat,a,tri)
         print(key,original,'triangles to',sum(len(t) for parts in combined.values() for v,t in parts),
               'triangles in',len(batches),'batches,',sum(b[3] for b in batches),'vertices',meta,flush=True)
-        for name,(source,size) in textures.items():
+        def bitmap(source, size):
             image = Image.open(io.BytesIO(view(scene['images'][source]['bufferView'])))
             image.thumbnail((size,size),Image.Resampling.LANCZOS)
+            return image.convert('RGB')
+
+        for name,(source,size,occlusion) in textures.items():
+            image = bitmap(source, size)
+            # The packed red channel holds ambient occlusion. Bake contact
+            # shadows once so the software path also sees the recessed detail.
+            if occlusion:
+                ao = bitmap(scene['textures'][occlusion['index']]['source'], size).getchannel('R')
+                shade = .55 + .45 * np.asarray(ao, np.float32) / 255
+                image = Image.fromarray(np.rint(np.asarray(image) * shade[:,:,None]).astype(np.uint8))
             out = io.BytesIO()
-            image.convert('RGB').save(out,'WEBP',quality=94,method=4)
+            image.save(out,'WEBP',quality=94,method=4)
             write(name,out.getvalue(),False)
         payload = dict(meta=meta, materials=list(materials.values()), batches=batches, credit=scene['asset'].get('extras'))
         write('manifest',json.dumps(payload,separators=(',',':'),default=lambda v: v.tolist()))

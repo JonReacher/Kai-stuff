@@ -9,9 +9,9 @@ async function sourceArchive(){
   return unzipSync(new Uint8Array(await res.arrayBuffer()))
 }
 
-export async function prepareGear(kit,T,cpu=false,archive=sourceArchive){
+export async function prepareGear(kit,T,cpu=false,archive=sourceArchive,fast=cpu){
   const id=kit.gun.id==='revolver'?'revolver':kit.mods.find(id=>id==='optic'||id==='reflex')
-  const gun=kit.gun.id==='revolver'?null:await suppliedGun(kit,T,cpu)
+  const gun=kit.gun.id==='revolver'?null:await suppliedGun(kit,T,cpu,fast)
   if(!id)return {gun}
   const data=await archive()
   const read=name=>data[id+'/'+name]
@@ -171,6 +171,57 @@ export function playerModel(kit,T,model,merge,gear){
     meta.optic=true
   }
   return gun
+}
+
+// The software rasterizer requires small batches. On WebGL the rigid parts
+// of each moving group can share a draw. Never bake an animation transform,
+// the clear lenses, or named parts (e.g. the revolver's cylinder).
+export function mergeWeaponBatches(gun,merge){
+  for(const group of gun.children){
+    if(!group.isGroup)continue
+    const batches=new Map()
+    for(const mesh of group.children){
+      if(!mesh.isMesh||mesh.name||mesh.children.length||mesh.material.transparent)continue
+      if(mesh.position.lengthSq()||mesh.quaternion.w!==1||
+         mesh.scale.x!==1||mesh.scale.y!==1||mesh.scale.z!==1)continue
+      if(!batches.has(mesh.material))batches.set(mesh.material,[])
+      batches.get(mesh.material).push(mesh)
+    }
+    for(const parts of batches.values()){
+      if(parts.length<2)continue
+      const joined=merge(parts.map(part=>part.geometry))
+      if(!joined)continue
+      for(const mesh of parts)mesh.geometry.dispose()
+      parts[0].geometry=joined
+      group.remove(...parts.slice(1))
+    }
+  }
+}
+
+function finishWeapon(gun,cpu){
+  if(!cpu)mergeWeaponBatches(gun,xh)
+  const painted=new Set()
+  gun.traverse(part=>{
+    const mat=part.material
+    if(!mat?.isMeshPhongMaterial||painted.has(mat))return
+    painted.add(mat)
+    if(cpu){
+      mat.color.multiplyScalar(1.32)
+      return
+    }
+    // Broad, cool overhead reflection and a thin edge highlight. Use the
+    // already perturbed normal so engravings and machined bevels catch light.
+    mat.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+        vec3 viewDirGun = normalize(vViewPosition);
+        float edgeGun = 1. - clamp(dot(normal,viewDirGun),0.,1.);
+        float skyGun = smoothstep(.16,.91,reflect(-viewDirGun,normal).y);
+        outgoingLight += vec3(.032,.047,.068) *
+          (.27*skyGun + edgeGun*edgeGun*(.36+skyGun));
+        #include <opaque_fragment>
+      `)
+    }
+  })
 }
 
 export function disposePlayerModel(gun){
@@ -354,8 +405,10 @@ function q0(){
     MeshPhongMaterial:Ks, MeshBasicMaterial:Mt
   }
   const scene=new Ma(),camera=new Ht(48,1,.008,5),rig=new In()
-  scene.add(new Ia(0xdcecff,0xa19692,1.8),rig)
-  for(const [pos,color,power] of [[[-2,2,-3],0xffdaaa,3.72],[[2,.7,1],0xb1d8ff,2.42]]){
+  const pivot=new In(),forward=Te(0,0,-1),aimLine=Te()
+  pivot.add(rig)
+  scene.add(new Ia(0xe1edff,0xb4a39d,2.08),pivot)
+  for(const [pos,color,power] of [[[-2,2,-3],0xffdaaa,4.18],[[2,1.1,1],0xb1d8ff,2.86]]){
     const light=new Js(color,power)
     light.position.set(...pos)
     scene.add(light)
@@ -387,10 +440,12 @@ function q0(){
     shell=shellTime?spent:brass
     spent.visible=brass.visible=round.visible=false
     brass.scale.set(size,size*(kit.gun.long?2:1),size)
-    const key=kit.gun.id+':'+kit.mods.join(',')
+    const fast=et.cpu||vh==='Fast'
+    const key=kit.gun.id+':'+kit.mods.join(',')+':'+vh
     if(key===current)return
-    const next=playerModel(kit,T,mh,xh,await prepareGear(kit,T,et.cpu))
+    const next=playerModel(kit,T,mh,xh,await prepareGear(kit,T,et.cpu,sourceArchive,fast))
     if(generation!==revision)return disposePlayerModel(next)
+    finishWeapon(next,et.cpu)
     if(gun){
       rig.remove(gun)
       disposePlayerModel(gun)
@@ -408,9 +463,9 @@ function q0(){
     grip=playerGrip(kit.gun.id,support)
     flare.position.set(0,bore,tip-.026)
     flash.position.set(0,bore+.063,tip-.044)
-    flare.scale.setScalar(gun.userData.comp?.72:1)
+    flare.scale.setScalar(kit.suppressed?.29:gun.userData.comp?.72:1)
   }
-  function update(p,time,aspect){
+  function update(p,time,aspect,offset){
     // Smooth hand alignment independently of the world FOV. At full aim
     // eliminate residual bob, roll and lateral sway for a true sight picture.
     const a=p.ads*p.ads*(3-2*p.ads), loose=1-a
@@ -421,6 +476,10 @@ function q0(){
       camera.fov=fov
       camera.updateProjectionMatrix()
     }
+    // Project the world aim point through the separate viewmodel lens.
+    // Rotate the whole pose, including sights, hands and muzzle effects.
+    const scale=1/camera.projectionMatrix.elements[5]
+    pivot.quaternion.setFromUnitVectors(forward,aimLine.set(offset.x*scale,offset.y*scale,-1).normalize())
     // Keep the support hand down between rounds. Each shell comes into
     // view beside the palm, moves to the loading port, and slides forward.
     // On interruption the hand blends back to the fore-end.
@@ -479,7 +538,7 @@ function q0(){
     if(trigger)trigger.position.z=.0035*p.kick
     pose(grip,k,reach)
     flare.visible=p.kick>.55
-    flash.intensity=flare.visible?.43:0
+    flash.intensity=flare.visible?(playerKit.suppressed?.07:.43):0
     if(lastShot!==p.shot){
       age=lastShot<0?-1:time
       lastShot=p.shot
@@ -508,7 +567,7 @@ export function patchView(source){
     async function sourceArchive(){
       return sourceArchive.files??=await loadGamePack('gear')
     }`
-  block('function X0(A){','function incidentPan(',[embedded,prepareGear,suppliedModel,playerModel,disposePlayerModel,X0,playerGrip,q0,''].join('\n'))
+  block('function X0(A){','function incidentPan(',[embedded,prepareGear,suppliedModel,playerModel,mergeWeaponBatches,finishWeapon,disposePlayerModel,X0,playerGrip,q0,''].join('\n'))
   replace('RA.reset(playerKit)','await RA.reset(playerKit);if(kt!==t)return;')
   // The existing HUD dot is now the illuminated reticle of a fitted optic.
   // The front post and rear notch alone supply the stock sight picture.

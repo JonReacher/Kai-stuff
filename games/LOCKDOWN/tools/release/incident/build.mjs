@@ -11,6 +11,8 @@ import {patchSupplied} from '../armory/supplied.mjs'
 import {patchRestaurant} from '../restaurant/build.mjs'
 import {patchRestaurantSpace} from '../restaurant/space.mjs'
 import {patchRestaurantScene} from '../restaurant/scene.mjs'
+import {patchAim} from '../aim/build.mjs'
+import {patchGraphics} from '../graphics/build.mjs'
 
 const html=fs.readFileSync('.release/laptop.html','utf8')
 const opening='<script type="module">'
@@ -18,7 +20,7 @@ const start=html.indexOf(opening)+opening.length
 const end=html.indexOf('</script>',start)
 if(start<opening.length || end<=start)throw Error('Missing laptop module')
 let program=html.slice(start,end)
-for(const patch of [patchAudio,patchSurrender,patchMission,patchTutorial,patchReplay,patchRetry,patchRestaurant,patchRestaurantSpace,patchArmory,patchView,patchSupplied,patchRestaurantScene])program=patch(program)
+for(const patch of [patchAudio,patchSurrender,patchMission,patchTutorial,patchReplay,patchRetry,patchRestaurant,patchRestaurantSpace,patchArmory,patchView,patchSupplied,patchRestaurantScene,patchAim,patchGraphics])program=patch(program)
 program=program.replaceAll('\r\n','\n')
 if(/<\/script/i.test(program))throw Error('Unexpected script terminator')
 const packs=gamePacks()

@@ -10,9 +10,9 @@ Download [Lockdown.html](Lockdown.html?raw=true) and open it in a current deskto
 
 Start with **Settings → Video → Fast**, **Auto** and **Floor reflections off**. These are the new defaults. Auto aims for 30 FPS by adjusting the 3D resolution as you play. The menus, crosshair, map and HUD stay at display resolution. The FPS counter shows the active renderer and the 3D buffer size. You can hide it without disabling Auto.
 
-- **Fast** tries hardware WebGL 2 without multisampling and switches to the WebAssembly CPU renderer if accelerated graphics are unavailable.
-- **CPU** forces the software path. Try this with Auto if WEBGL still stutters after a few seconds of movement. Switch back to Fast if CPU is slower.
-- **Original** requests WebGL 2 with multisample anti-aliasing. Native, 85% and 70% are fixed scales based on the display pixel ratio and can cost more than Auto.
+- **Fast** tries hardware WebGL 2 without multisampling and switches to the WebAssembly CPU renderer if accelerated graphics are unavailable. Fast and CPU use lighter player models that preserve sight geometry.
+- **CPU** forces the software path and uses smaller textures to reduce memory use. Try this with Auto if WebGL still stutters after a few seconds of movement.
+- **Original** requests WebGL 2 with multisample anti-aliasing and the full player models. Native, 85% and 70% are fixed scales based on the display pixel ratio and can cost more than Auto.
 
 Change renderer before deployment or restart the mission to apply it. Render scale and reflections can change during a mission. On first opening this version, previous Fast + Native settings switch to Auto with reflections off. You can reselect Native and it will stay selected. If you saved a different preset previously, select Fast and Auto manually.
 
@@ -47,6 +47,20 @@ For a standard browser gamepad, press a button to let the browser detect it. Use
 
 If the browser restricts mouse capture, drag to look and click to fire. On touchscreens use landscape orientation, the left stick to move, and swipes to turn. Tap OPEN at the entrance. Inside, tap CALL to direct civilians or hold it to demand surrender.
 
+### Aim and sensitivity
+
+Open **Settings → Gameplay** from the title screen or pause menu. During play, press **Backtick** (&#96;), the controller **Menu** button, or the pause icon. Changes save in this browser and apply when you resume.
+
+| Deadzone aim | How it feels |
+| --- | --- |
+| Off (default) | The view turns immediately and the sights stay centered. |
+| Hip fire only | Aim within the circle before the view turns. Raising the sights brings your target to the center. |
+| Hip fire + sights | The weapon can also move off center while aiming down sights. Shots follow the sights. |
+
+**Aim radius** controls how far the weapon can move, from 1° to 12°. Start at 6°. Drag in the test grid or move the right stick to try it. The grid is separate from your paused game.
+
+Adjust **Mouse**, **Right stick** and **Touch** independently. **Aim down sights** scales turn speed while zoomed (53% by default). **Vertical scale** adjusts up and down movement. **Right stick deadzone** filters controller drift independently of weapon movement. Raise it if the view moves with the stick at rest. **Reset aiming** restores these controls and keeps your difficulty, video settings and career.
+
 ## Armory and saves
 
 The free **Glock 17 Gen 5** is your starting sidearm. Open **Armory** to inspect equipment, spend mission pay and change your loadout. Prices are estimates in game USD. Every new gun starts with iron sights. A purchase equips the gun or fits the part shown in the preview. Switch between guns to recall their individual setups. Buying an attachment once unlocks it for all compatible weapons.
@@ -57,12 +71,21 @@ The free **Glock 17 Gen 5** is your starting sidearm. Open **Armory** to inspect
 | .38 Special | $459 | 6 / 24 | Fixed sights |
 | Glock 19 Gen 6 | $539 | 15 / 60 | Both sights, compensator, extended magazine |
 | FN 509 | $629 | 17 / 68 | Both sights |
+| Pistol 9mm Custom | $749 | 17 / 68 | Two rail sights, three suppressors and two lights |
 | Desert Eagle | $1,899 | 7 / 28 | Fixed sights |
 | AR-15 SLR | $1,599 | 30 / 120 | Both sights |
 | AK-74M | $1,799 | 30 / 120 | Both sights |
 | Benelli M4 | $2,049 | 7 / 28 | Both sights |
 
 The open dot sight costs $299 and the SCAR reflex sight costs $189. Fitting one replaces the other. With iron sights, line up the front post in the rear notch or aperture. An equipped optic adds an illuminated point while aiming. The $109 compensator reduces muzzle rise by 20%. The $49 magazine extension adds five rounds to capacity. The Benelli loads one slug at a time. Fire to interrupt its reload once a round is loaded.
+
+Select **Pistol 9mm Custom** to preview its accessories. Choose **Try at range** to test the displayed weapon for free without changing your career. Equip the pistol to buy or fit a part. Pick one option per slot. Fit a different part to swap it, or choose **Remove** to return to stock.
+
+| Slot | Options | In-game effect |
+| --- | --- | --- |
+| Sight | Micro dot ($219), Dot + laser ($349) | Both add a dot when aiming. The laser also marks hip fire. |
+| Muzzle | Short ($269), Long ($379), Rail ($449) | Suppressors reduce flash, sound and recoil at the cost of aim speed. Suspects can still hear the shot. |
+| Light | Spot light ($99), Flood light ($139) | A narrow or wide beam follows the sights. It fades while sprinting and switches off during a reload. |
 
 **Armory → Career & saves** shows your record, the payout table and save controls. Your balance, purchases, loadouts, completed mission count and best grade save automatically in this browser profile at this address. Closing the tab ends the current mission. Anyone sharing that browser profile and address shares the same career. Use **Export save** to make a backup before moving the file, switching devices or clearing browser data. Use **Import save** to restore it. Private browsing can erase saves on exit. Export before leaving if the game indicates storage is temporary.
 
@@ -178,10 +201,11 @@ The English officer, suspect, witness and PA recordings were generated for this 
 The view uses the gloved hands from **psx-first-person-arms-free-game-assets.zip**. The player rig has new sleeves, wrist and finger poses, recoil, sight alignment and reload animations. The supplied models were adapted for the game with stock configurations, moving parts, optimized geometry and textures. The restaurant gained clear glazing, swing doors, collision and a floor plan.
 
 - [Glock 17 Gen 5](https://sketchfab.com/3d-models/glock-17-gen-5-51edcfacee184a92a9a89674cdb33e18) by AisuruArmy, [Sketchfab Standard](https://sketchfab.com/licenses).
+- [Pistol 9mm Custom](https://sketchfab.com/3d-models/pistol-9mm-custom-7bb44ec1d8e14925aeebbfa8374b87cf) by \~D-Try\~, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source assemblies were separated into a stock pistol and seven optional fittings, with new animation pivots, sight glass, lighting, optimized meshes and baked textures.
 - [.38 Special Revolver](https://sketchfab.com/3d-models/38-special-revolver-3246c31648204534a2c6d671fe38452e) by David Boese and [AR-15 SLR](https://sketchfab.com/3d-models/ar-15-slr-6f06a4c596094f5ea2e7edb7735005c8) by JaumWF, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 - [FN-509 with tactical kit](https://sketchfab.com/3d-models/fn-509-with-tactical-kit-cc72e04581874a2e930fbec019c82d61) by rwroclav and [Shotgun Benelli M4](https://sketchfab.com/3d-models/shotgun-benelli-m4-e0d23db5a8b64ff2980875834b425c4b) by drollShark, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - [Dot Sight](https://sketchfab.com/3d-models/dot-sight-8d530751bcfb41ce994cb42673ddfff7) by KwintenH and [FIXED JTH Scar Reflex Sight Attachment](https://sketchfab.com/3d-models/fixed-jth-scar-reflex-sight-attachment-8100b54fcd7e4314b21e6e6e45cd1a31) by Barcelo, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- [Gm_mcdonalds](https://sketchfab.com/3d-models/gm-mcdonalds-fd96c0f20e994e7da4b5a44d62a9ef92) by CHANO, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Gm_mcdonalds](https://sketchfab.com/3d-models/gm-mcdonalds-fd96c0f20e994e7da4b5a44d62a9ef92) by CHANO, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Static lighting and ground shadows are baked from the adapted map.
 - The Glock 19 Gen 6, AK-74M and Desert Eagle came from the supplied ZIP archives. Their embedded model metadata did not identify an author or license.
 
 The **PSX gun pack** is by [Radint](https://radint.itch.io/). It provided the suspect's AKM, M1897, M4A1, MAC-10, AUG, SCAR, USP, USP V2 and XM8 models, plus casing meshes. Please retain Radint's profile credit.

@@ -11,13 +11,48 @@ async function restaurantAssets() {
     if(ext==='webp'||ext==='png'){
       const texture=new Dt()
       texture.flipY=false
-      texture.colorSpace=Ut
-      texture.wrapS=texture.wrapT=hi
+      if(id!=='ground')texture.colorSpace=Ut
+      if(Number.isFinite(Number(id)))texture.wrapS=texture.wrapT=hi
       texture.anisotropy=4
-      textures.set(Number(id),{texture,blob:new Blob([raw],{type:'image/'+ext})})
+      textures.set(Number.isFinite(Number(id))?Number(id):id,{texture,blob:new Blob([raw],{type:'image/'+ext})})
     }
   }
-  return {metadata,textures,data:files['mesh.bin']}
+  return {metadata,textures,data:files['mesh.bin'],colors:files['light.rgb']}
+}
+
+// On WebGL the ground keeps its close-up tile detail. Sample a shared
+// light map for the interior, sidewalks and car parks in world metres.
+function restaurantGround(mat,texture){
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.diningLight={value:texture}
+    shader.vertexShader='varying vec3 siteUV;\n'+shader.vertexShader.replace(
+      '#include <project_vertex>', `
+        siteUV=vec3((position.xz+vec2(29.,28.))*20./vec2(768.,1280.),normal.y);
+        #include <project_vertex>
+      `)
+    shader.fragmentShader='varying vec3 siteUV;\nuniform sampler2D diningLight;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>', `
+        vec2 border=min(siteUV.xy,1.-siteUV.xy);
+        float cover=smoothstep(.0,.025,min(border.x,border.y))*max(0.,siteUV.z);
+        vec3 wash=texture2D(diningLight,siteUV.xy).rgb*(255./160.);
+        outgoingLight*=mix(vec3(.62,.62,.67),wash,cover);
+        #include <opaque_fragment>
+      `)
+  }
+}
+
+function canopyShade(shader){
+  shader.vertexShader='varying vec2 awning;\n'+shader.vertexShader.replace(
+    '#include <project_vertex>', 'awning=position.xy;\n#include <project_vertex>')
+  shader.fragmentShader='varying vec2 awning;\n'+shader.fragmentShader.replace(
+    '#include <opaque_fragment>', `
+      if(awning.x< -15.50){
+        float sun=1.-smoothstep(1.56,2.18,awning.y);
+        vec3 shade=mix(vec3(.40,.55,.79),vec3(1.38,1.21,1.04),sun);
+        outgoingLight*=shade*(.68+.32*smoothstep(.0,.34,awning.y));
+      }
+      #include <opaque_fragment>
+    `)
 }
 
 function restaurantGlass() {
@@ -39,7 +74,7 @@ function restaurantGlass() {
 }
 
 async function restaurantScene(cpu) {
-  const {metadata,textures,data}=await restaurantAssets()
+  const {metadata,textures,data,colors}=await restaurantAssets()
   const scene=new Ma()
   const sun=new Js(0xffe2ba,2.55)
   sun.position.set(-28,21,9)
@@ -58,12 +93,18 @@ async function restaurantScene(cpu) {
     scene.add(hinge)
     return hinge
   })
+  const ground=[3,4,5,16,22],emissive=[7,52,66,73,76]
   const materials=metadata.materials.map((id,materialId)=>{
     if(materialId===26)return restaurantGlass()
     const options={map:textures.get(id).texture,side:Ft}
-    // Luminous light fittings and lettering should stay legible indoors.
-    return [7,52,66,73,76].includes(materialId) ? new Mt(options) : new Jn(options)
+    const mat=new Mt(options)
+    if(ground.includes(materialId))restaurantGround(mat,textures.get('ground').texture)
+    else if(!emissive.includes(materialId))mat.vertexColors=true
+    if(materialId===15)mat.onBeforeCompile=canopyShade
+    return mat
   })
+  const swing=new Map(),floors=[]
+  let colorOffset=0
   for(const [materialId,door,offset,count,indices] of metadata.meshes){
     let start=data.byteOffset+offset
     const geometry=new qt()
@@ -73,7 +114,20 @@ async function restaurantScene(cpu) {
       start+=values.byteLength
     }
     geometry.setIndex(new Yt(new Uint16Array(data.buffer,start,indices),1))
-    const mesh=new pt(geometry,materials[materialId])
+    let mat=materials[materialId]
+    if(mat.vertexColors){
+      if(door<0){
+        const rgb=new Float32Array(count*3)
+        for(let i=0;i<rgb.length;i++)rgb[i]=colors[colorOffset++]/160
+        geometry.setAttribute('color',new Yt(rgb,3))
+      }else{
+        // A hinged leaf changes orientation, so keep its live lighting.
+        if(!swing.has(mat))swing.set(mat,new Jn({map:mat.map,side:Ft}))
+        mat=swing.get(mat)
+      }
+    }
+    const mesh=new pt(geometry,mat)
+    if(materialId===22)floors.push([geometry,geometry.attributes.uv])
     mesh.userData.materialId=materialId
     mesh.userData.glass=materialId===26
     if(door<0){
@@ -86,17 +140,43 @@ async function restaurantScene(cpu) {
     mesh.matrixAutoUpdate=false
     geometry.computeBoundingSphere()
   }
+  if(colorOffset!==colors.length)throw Error('Restaurant light bake does not match geometry')
   scene.updateMatrixWorld(true)
 
   // Keep compressed source images for context recovery. Upload in pairs
   // and free each decoded bitmap before moving to the next texture.
   let disposed=false
   async function reupload(renderer) {
-    const queue=[...textures.values()]
+    // The CPU path needs only one of the two floor textures. Preserve
+    // both UV frames in case a graphics context is lost or restored.
+    for(const [geometry,original] of floors){
+      let attr=original
+      if(renderer.cpu){
+        const pos=geometry.attributes.position
+        attr=new Yt(new Float32Array(pos.count*2),2)
+        for(let i=0;i<pos.count;i++)attr.setXY(i,(pos.getX(i)+16)/18,(pos.getZ(i)+12)/34)
+      }
+      geometry.setAttribute('uv',attr)
+    }
+    materials[22].map=textures.get(renderer.cpu?'tiles':metadata.materials[22]).texture
+    for(const id of ground){
+      if(renderer.cpu&&id!==22)materials[id].color.setRGB(.74,.72,.73)
+      else materials[id].color.setRGB(1,1,1)
+    }
+    const queue=[]
+    for(const [id,item] of textures){
+      if(renderer.cpu?id==='ground'||id===metadata.materials[22]:id==='tiles')continue
+      queue.push(item)
+    }
     async function upload() {
       while(queue.length&&!disposed){
         const {texture,blob}=queue.pop()
-        const image=await createImageBitmap(blob,{premultiplyAlpha:'none'})
+        let image=await createImageBitmap(blob,{premultiplyAlpha:'none'})
+        if(renderer.cpu&&image.width===1024&&image.height===1024){
+          const large=image
+          image=await createImageBitmap(large,{resizeWidth:512,resizeHeight:512,resizeQuality:'high'})
+          large.close()
+        }
         try{
           if(disposed)return
           texture.image=image
@@ -116,6 +196,7 @@ async function restaurantScene(cpu) {
     disposed=true
     scene.traverse(o=>o.geometry?.dispose())
     for(const m of materials)m.dispose()
+    for(const m of swing.values())m.dispose()
     sky.material.map?.dispose()
     sky.material.dispose()
     sun.dispose()
@@ -136,6 +217,6 @@ export function patchRestaurantScene(source) {
   const {replace,finish}=edit(source)
   const entry='function rE(cpu){'
   replace(entry,[restaurantAssets,
-    restaurantGlass,restaurantScene,entry].join('\n'))
+    restaurantGround,canopyShade,restaurantGlass,restaurantScene,entry].join('\n'))
   return finish()
 }

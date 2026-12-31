@@ -64,17 +64,29 @@ with sync_playwright() as p:
       cam.position.copy(center).addScaledVector(dir,1.1)
       cam.lookAt(center)
       window.render=async(id,part)=>{
-        const kit={gun:catalog.guns.find(g=>g.id===id),mods:part?[part]:[]}
+        const layers=part.split('-')
+        part=layers.pop()
+        const rail=layers[0]==='lower'?'shroud':layers[0]
+        const kit={gun:catalog.guns.find(g=>g.id===id),mods:[rail,part].filter(Boolean)}
         const gear=await prepareGear(kit,T)
         const gun=playerModel(kit,T,model,mergeGeometries,gear)
         scene.add(gun)
-        if(kit.gun.long&&!part){
+        if(id==='custom9'){
+          // The longest suppressor also has to fit this fixed camera. Every
+          // transparent layer shares the same projection as the stock gun.
+          const target=new T.Vector3(0,-.001,-.121)
+          cam.position.copy(target).addScaledVector(dir,1.27)
+          cam.lookAt(target)
+        }else if(kit.gun.long&&!part){
           cam.far=12
           cam.updateProjectionMatrix()
           const bounds=new T.Box3().setFromObject(gun)
           const target=bounds.getCenter(new T.Vector3())
           cam.position.copy(target).addScaledVector(dir,bounds.getSize(new T.Vector3()).z*2.92)
           cam.lookAt(target)
+        }else if(!kit.gun.long){
+          cam.position.copy(center).addScaledVector(dir,1.1)
+          cam.lookAt(center)
         }
         // For accessories, the gun participates only in the depth pass.
         if(part)gun.traverse(m=>{
@@ -92,7 +104,8 @@ with sync_playwright() as p:
         disposePlayerModel(gun)
         return renderer.domElement.toDataURL('image/webp',.96)
       }
-      return catalog.guns.flatMap(g=>['',...(g.compatible||catalog.attachments.map(p=>p.id))].map(part=>[g.id,part]))
+      return catalog.guns.flatMap(g=>['',...(g.compatible||catalog.attachments.map(p=>p.id)),
+        ...(g.compatible?.includes('shroud')?['lower-compact','lower-flood','bridge-compact','bridge-flood']:[])].map(part=>[g.id,part]))
     }""")
     for gun, part in layers:
         if os.getenv('ONLY') and gun not in os.environ['ONLY'].split():

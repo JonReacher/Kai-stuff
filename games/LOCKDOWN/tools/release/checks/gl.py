@@ -8,7 +8,7 @@ root=Path('.release')
 # Normally compare the current WebGL render with/without multi-draw.
 # Set HISTORIC=1 for the original two pixel-identical optimizations.
 historic=bool(os.getenv('HISTORIC'))
-src=root/'before.html' if historic else Path('Lockdown.html')
+src=root/'before.html' if historic else Path(os.getenv('PAGE','Lockdown.html'))
 def module(text,new):
  if new and historic:text=(root/'smooth.html').read_text()  # Pixel-identical historical optimization
  return text.replace('requestAnimationFrame(Fh);const A=We===','requestAnimationFrame(Fh);if(window.frozen)return;const A=We===').replace('requestAnimationFrame(Fh);\n</script>', '''requestAnimationFrame(Fh);

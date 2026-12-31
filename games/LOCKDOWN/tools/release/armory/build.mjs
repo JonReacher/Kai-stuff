@@ -11,7 +11,8 @@ export function patchArmory(source) {
   const read=file=>readFileSync(new URL(file,import.meta.url))
   const previews={}
   for(const {id,compatible} of catalog.guns){
-    for(const layer of ['',...(compatible||catalog.attachments.map(m=>m.id))]){
+    const lights=compatible?.includes('shroud')?['lower-compact','lower-flood','bridge-compact','bridge-flood']:[]
+    for(const layer of ['',...(compatible||catalog.attachments.map(m=>m.id)),...lights]){
       const name=id+layer
       previews[name]='data:image/webp;base64,'+read('art/'+name+'.webp').toString('base64')
     }
@@ -48,7 +49,8 @@ export function patchArmory(source) {
 
   // Hook only the player session. Suspect profiles, equipment, drops and
   // random selection remain on their own original paths.
-  replace('We="loading",Xt.hidden=!0,an.show()', 'playerKit=loadout(armoryCatalog,career.state);We="loading",Xt.hidden=!0,an.show()')
+  replace('async function Qh(A,e,lesson,plan){','async function Qh(A,e,lesson,plan,trial){')
+  replace('We="loading",Xt.hidden=!0,an.show()', 'playerKit=A==="range"&&trial?trial:loadout(armoryCatalog,career.state);We="loading",Xt.hidden=!0,an.show()')
   replace('if(De.begin(n,plan),et.renderLists',`RA.reset(playerKit)
     fn("weaponName",playerKit.gun.name+(playerKit.gun.id==="revolver"?"   /   DA":"   /   SEMI"))
     if(De.begin(n,plan),et.renderLists`)
@@ -59,6 +61,15 @@ export function patchArmory(source) {
     'reload(){startPlayerReload(this,playerKit)}')
   replace('if(e.delay>0||e.loading>0||e.run>.55)return;', 'if(!readyToFire(e,playerKit))return;')
   replace('e.shot++,e.delay=.16,e.kick=1','e.shot++,e.delay=playerKit.gun.delay||.16,e.kick=1')
+  replace('this.sound.shot(),this.lot','this.sound.shot(0,0,playerKit.suppressed),this.lot')
+  replace('shot(e=0,t=0){const n=',`shot(e=0,t=0,suppressed=false){
+    if(suppressed){
+      this.sound("noise",.38,3900,420,.19,t,0,.18)
+      this.sound("sine",.52,170,64,.15,t,0,.17)
+      this.sound("noise",.14,1700,160,.32,t,.028,.23)
+      return
+    }
+    const n=`)
   replace('n.pitch+n.kick*.034','n.pitch+n.kick*.034*playerKit.kick')
   replace('n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,i)', 'n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,playerKit.ads===1?i:1-Math.exp(-e*13*playerKit.ads))')
   return finish()

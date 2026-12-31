@@ -35,8 +35,9 @@ For a standard browser gamepad, press a button to let the browser detect it. Use
 | Crouch | C toggles, Ctrl holds | B toggles |
 | Lean | Hold Q / E | Toggle L5 / R5 (see GameSir setup) |
 | Reload | R | X when no interaction is available |
-| Open doors, direct civilians or refill reserve | F | X |
+| Open doors, direct civilians or complete a handoff task | F | X |
 | Request surrender within 15 m | Hold F | Hold X |
+| Hand over after containing the scene | Hold F for 1.2 s | Hold X for 1.2 s |
 | Tactical map | M | View |
 | Pause / resume | Backtick (&#96;) | Menu |
 
@@ -46,6 +47,12 @@ For a standard browser gamepad, press a button to let the browser detect it. Use
 
 If the browser restricts mouse capture, drag to look and click to fire. On touchscreens use landscape orientation, the left stick to move, and swipes to turn. Tap OPEN at the entrance. Inside, tap CALL to direct civilians or hold it to demand surrender.
 
+## Training and sound
+
+Open **Sandbox mode → Interactive tutorial** for six practical lessons. Enter the mall, use cover, reach the upper gallery and check the map, hit a target through glass and reload, direct a group to an exit, then complete a peaceful surrender. Use **Lessons** to retry or move on. The individual Sandbox scenes are still available.
+
+**Settings → Sound** has separate controls for voices and radio, effects and ambience. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn.
+
 ## Mission
 
 The mall is 120 m long. You and the NPCs can use the central escalators to travel between the ground floor and upper gallery. The steps are stationary. The blue compass marker points toward recent gunfire for a few seconds. The map keeps a marker on the floor where the last shot was heard.
@@ -54,15 +61,31 @@ The suspect starts at a reachable random position on either floor. Redeploying i
 
 Shots can pass through glass storefronts and balcony panes in either direction. Glass still blocks movement. Solid walls and metal handrails still stop shots.
 
-Your Glock starts with 17 rounds and 68 in reserve. A confirmed head or neck hit stops the suspect in one shot. Two other hits stop the suspect. The player uses a health meter. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
+Your Glock starts with 17 rounds and 68 in reserve. Reloads draw only from that reserve. There are no refills. A confirmed head or neck hit stops the suspect in one shot. Two other hits stop the suspect. The player uses a health meter. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
+
+An evacuee who recently saw the suspect may call out a location in passing. Keep moving. There are at most three short reports per incident and the suspect may have moved since the sighting.
+
+Hold **F**, **X** or **CALL** while facing the suspect within 15 m. Watch the weapon and wait for confirmation from Control. In missions and Free Play the suspect may lower the weapon to the floor, then raise it and fire. This can happen once per incident, with a 20% chance on Tactical or 10% on Assisted. Release the button before trying another order. The Surrender exercise and tutorial always use a genuine surrender.
 
 A civilian hit by the player, three civilian casualties, or losing all your health ends the mission in failure. The debrief counts everyone who reached an exit before the handoff to the evacuation team.
+
+### Handoff and score
+
+After the situation is contained, release the interaction button. Approach the suspect and tap **F**, **X** or **CALL** when prompted to confirm custody or secure the weapon. Tap again to report all clear or request medical assistance. You can also request medical assistance before approaching. Hold the same button for 1.2 seconds to hand over at any time. The evacuation team takes responsibility for civilians still inside.
+
+The score awards 40 points for resolving the incident, up to 40 for civilian safety (15 deducted per casualty), 10 for surrender and 5 for each of the two handoff tasks. A perfect score earns S. Any failed mission gets F. Taking longer or handing over before everyone has reached an exit carries no time or evacuation penalty.
+
+### Debrief and replay
+
+Select **Replay · 5×** after success or failure to watch the last mission on a map of the parking lot and both floors. Select an event or drag the timeline to seek. Space pauses or resumes, left and right skip two seconds, and Esc returns to the debrief. The replay stays in memory until the next deployment or page reload.
+
+**Retry incident** repeats the starting setup and lets your decisions change the outcome. **Redeploy** rolls a new incident.
 
 ## Edit and build
 
 The project includes ready-to-use game data in **public/mall.bin**. You can build it without Blender, the original ZIP files or a Google Drive connection.
 
-The [release build](HANDOFF.md#source-history-and-rebuild) combines this repository's asset pack with the newer uploaded game module and the optimization and lighting changes under **tools/release/**. From the project directory, use Node.js 22.12 or later, npm and Python 3.
+The [release build](HANDOFF.md#source-history-and-rebuild) combines this repository's asset pack with the newer uploaded game module and the rendering and gameplay updates under **tools/release/**. From the project directory, use Node.js 22.12 or later, npm and Python 3.
 
 ```sh
 npm ci
@@ -114,7 +137,9 @@ A temporary WebGL context loss pauses the game. If the browser restores the cont
 
 ## Assets and credits
 
-The supplied **AI_Game Assets.zip** provided the 31 non-police character models from Characters_psx_1.2, GGBot's cars 01, 02, 03, 04, 07 and 08, fixtures and surfaces from Gas_station, a 9 mm box texture from Bullets and Boxes, and 20 recordings from the Stone, Stairs, Metal and Wood footstep sets.
+The supplied **AI_Game Assets.zip** provided the 31 non-police character models from Characters_psx_1.2, GGBot's cars 01, 02, 03, 04, 07 and 08, fixtures and surfaces from Gas_station, a 9 mm box texture from Bullets and Boxes, and 19 recordings from the Stone, Stairs, Metal and Wood footstep sets.
+
+The English officer, suspect, witness and PA recordings were generated for this update with OpenAI Sound.
 
 The first-person view uses the supplied **glock-17.zip** and the gloved rig from **psx-first-person-arms-free-game-assets.zip**. The two copies of the arms archive were identical.
 

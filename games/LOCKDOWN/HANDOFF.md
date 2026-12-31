@@ -2,7 +2,15 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) is the self-contained laptop build. It is **19,104,043 bytes**. Its SHA-256 is `6a7bb12c7f68f90a4e027bc1fe8a1e62a30e3964274307e315420c197c8ad7fb`. The main and pause menus share [the new cover](public/cover.webp) and [menu styles](src/menu.css). The HUD, tactical map, panel controls and tab icon use blue accents. All other bytes in the HTML match release `9996d97`.
+[Lockdown.html](Lockdown.html?raw=true) includes the incident update and runs offline. It is **19,454,690 bytes**. Its SHA-256 is `d9628a4fc2f6df7435391fe3698ba4ed5f691e031703035e44f266ce1bbdf470`.
+
+See the [player guide](README.md#mission) for witness reports, staged surrender, limited ammunition, the handoff, scoring and 5× replay. The [tutorial](README.md#training-and-sound) links six Sandbox exercises. The new [release scripts](tools/release/incident/) use the verified laptop module as their input. The English voices are stored together in `dialogue.mp3`, with clip offsets and lengths in seconds in `dialogue.json`. Both are embedded during the build.
+
+All 74 Node tests passed. The new checks cover witness conditions, genuine and false surrender, handoff inputs, scoring, replay, lesson progression, footstep direction and timing, the finite reserve and the embedded audio.
+
+## Previous laptop release
+
+The main and pause menus share [the new cover](public/cover.webp) and [menu styles](src/menu.css). The HUD, tactical map, panel controls and tab icon use blue accents. All other bytes in the HTML match release `9996d97`.
 
 On a **ThinkPad T450s**, use Fast, Auto and reflections off. Auto targets 30 FPS. The scale controller samples about once a second. It drops quality on sustained slow frames, reacts faster below 26 FPS and only steps up after four good samples in motion. At 16∶9 the starting buffer is 1152 × 648 on WebGL and 1024 × 576 on CPU. Auto ranges from 704 × 396 to 1280 × 720, capped at the viewport size. Other aspect ratios use the same pixel budgets. Selecting a fixed scale restores the original device-pixel-ratio behavior. A one-time migration switches previously saved Fast + Native to the laptop defaults. Other manual presets remain in place.
 
@@ -58,13 +66,16 @@ sha256sum Lockdown.html
 2. [tools/release/build.py](tools/release/build.py) inserts the compressed JavaScript module from `053c0f8.js.gz`. This pairs the uploaded game module and its embedded WebAssembly with the current menu in `.release/uploaded.html`.
 3. `band.py` and `first.mjs` rebuild the first optimization pass as `.release/before.html`. This step adds scanline workers, WebGL visibility checks, lighting and HUD optimizations, and the tactical map colors from [support.js](tools/release/support.js).
 4. `smooth/raster.py` and `smooth/build.py` apply the stutter fixes. The Smooth module with the current menu is saved in `.release/smooth.html` for comparisons.
-5. [laptop/build.mjs](tools/release/laptop/build.mjs) applies the video settings, CPU worker, lighting and sky changes to the verified Smooth module. It leaves the shell, assets and license notices alone. The build checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
+5. [laptop/build.mjs](tools/release/laptop/build.mjs) applies the video settings, CPU worker, lighting and sky changes to the verified Smooth module. It leaves the shell, assets and license notices alone.
+6. [incident/build.mjs](tools/release/incident/build.mjs) applies the gameplay and audio changes to the verified `.release/laptop.html`. The build checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
 
 | Recreated file | Bytes | SHA-256 |
 | --- | ---: | --- |
 | Uploaded module with current menu | 19,131,116 | `6b00021688a82241278280ebb68e8baca4f7bb4fd5b3c07bd107f181c7fbb940` |
 | First optimization | 19,081,499 | `699960becbca1e98c0923e93bec070dcf4c86e304822cadffc3e84091689f301` |
 | Smooth | 19,092,668 | `4566ddbd5109f9debd67372d084470ef3c7a703ebb82eacc31c37d762fc78dde` |
+| Laptop | 19,104,043 | `6a7bb12c7f68f90a4e027bc1fe8a1e62a30e3964274307e315420c197c8ad7fb` |
+| Incident update | 19,454,690 | `d9628a4fc2f6df7435391fe3698ba4ed5f691e031703035e44f266ce1bbdf470` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

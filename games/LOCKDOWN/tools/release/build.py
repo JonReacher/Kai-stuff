@@ -47,6 +47,9 @@ def main():
     run('node', here / 'laptop/build.mjs')
     result = (work / 'laptop.html').read_bytes()
     checked(result, '6a7bb12c7f68f90a4e027bc1fe8a1e62a30e3964274307e315420c197c8ad7fb', 'Laptop release')
+    run('node', here / 'incident/build.mjs')
+    result = (work / 'incident.html').read_bytes()
+    checked(result, 'd9628a4fc2f6df7435391fe3698ba4ed5f691e031703035e44f266ce1bbdf470', 'Incident release')
     # The hosted entry uses the same program and a separate mall.bin.
     script = result.split(opening, 1)[1].split(closing, 1)[0]
     entry, = (dist / 'assets').glob('*.js')
@@ -58,7 +61,7 @@ def main():
     entry.write_bytes(script)
     entry.rename(entry.with_name(name))
     page.write_text(html.replace(entry.name, name), encoding='utf-8')
-    (work / 'laptop.html').replace('Lockdown.html')
+    (work / 'incident.html').replace('Lockdown.html')
     print('Verified Lockdown.html and updated the hosted module.')
 
 

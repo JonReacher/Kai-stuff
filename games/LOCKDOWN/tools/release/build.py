@@ -43,6 +43,10 @@ def main():
     run(sys.executable, here / 'smooth/build.py')
     result = (work / 'after.html').read_bytes()
     checked(result, '8e95e805f2c400687734ecfcded6b9113fdabcc0d1ebf4a3e4b8231db392b91c', 'Optimized release')
+    (work / 'after.html').replace(work / 'smooth.html')
+    run('node', here / 'laptop/build.mjs')
+    result = (work / 'laptop.html').read_bytes()
+    checked(result, '99d13ebcb93de1a55ccc0e4a87cd23317e7c9ddfc97274badee50c0b4469e815', 'Laptop release')
     # The hosted entry uses the same program and a separate mall.bin.
     script = result.split(opening, 1)[1].split(closing, 1)[0]
     entry, = (dist / 'assets').glob('*.js')
@@ -54,7 +58,7 @@ def main():
     entry.write_bytes(script)
     entry.rename(entry.with_name(name))
     page.write_text(html.replace(entry.name, name), encoding='utf-8')
-    (work / 'after.html').replace('Lockdown.html')
+    (work / 'laptop.html').replace('Lockdown.html')
     print('Verified Lockdown.html and updated the hosted module.')
 
 

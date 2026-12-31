@@ -2,20 +2,48 @@
 
 ## Current release
 
-The main and pause menus share [one cover](public/cover.webp) and [one stylesheet](src/menu.css). A blue outline marks the officer aiming a Glock and a red outline marks the suspect holding an AK. Both figures are faceless. The buttons sit between them in landscape and above them in portrait. A single black strip marks the selection.
+[Lockdown.html](Lockdown.html?raw=true) is the self-contained laptop build. It is **19,103,978 bytes**. Its SHA-256 is `99d13ebcb93de1a55ccc0e4a87cd23317e7c9ddfc97274badee50c0b4469e815`. The main and pause menus share [the new cover](public/cover.webp) and [menu styles](src/menu.css). Everything outside the embedded menu CSS, including the game module and model and texture pack, matches laptop release `6c494ce` byte for byte.
 
-The player uses the downloaded, self-contained HTML offline on a Lenovo Yoga C740 with 12 GB of RAM and a 1.60 GHz Core i5. They reported stutter with **Fast**, **Native** and **floor reflections off**. The performance pass kept graphics settings, resolution, gameplay and controls intact. Further performance on the laptop is unverified.
+On a **ThinkPad T450s**, use Fast, Auto and reflections off. Auto targets 30 FPS. The scale controller samples about once a second. It drops quality on sustained slow frames, reacts faster below 26 FPS and only steps up after four good samples in motion. At 16∶9 the starting buffer is 1152 × 648 on WebGL and 1024 × 576 on CPU. Auto ranges from 704 × 396 to 1280 × 720, capped at the viewport size. Other aspect ratios use the same pixel budgets. Selecting a fixed scale restores the original device-pixel-ratio behavior. A one-time migration switches previously saved Fast + Native to the laptop defaults. Other manual presets remain in place.
 
-- [Lockdown.html](Lockdown.html?raw=true) is the playable file in [JonReacher/Kai-stuff](https://github.com/JonReacher/Kai-stuff/tree/main/games/LOCKDOWN).
-- Size is **19,092,603 bytes**. SHA-256 is `8e95e805f2c400687734ecfcded6b9113fdabcc0d1ebf4a3e4b8231db392b91c`.
-- Only the menu CSS and embedded cover changed from the performance release (`22bc90d`). The game module, packed assets and notices are byte-identical to that build. The player needs only the HTML.
-- Fast prefers hardware WebGL 2 and falls back to WebAssembly SIMD. The counter shows **WEBGL** or **FAST** respectively. The player's actual renderer is unknown. **Original** requests WebGL 2. Native remains the default scale. Reflections are enabled by default and can be turned off. A different local filename may have separate browser settings.
+Fast skips multisampling and renders glass fronts once. A contact shadow and downlight texture uses the existing collision footprints. The CPU path bakes these lights into the ground floor tiles before mipmapping. WebGL shades both floors, filters skylight shadows and adds a view-dependent sheen. The parking sky is computed once per arrival and sampled on the original sphere. The CPU path can keep worker scenes across Auto scale changes and transfers reusable command buffers. Auto limits a four-thread machine to one helper instead of two. Each helper holds its own copy of the scene.
+
+### Checking the laptop release
+
+Run the build and Node tests below first. The Chromium scripts use Python Playwright, NumPy and Pillow. Set `CHROMIUM` if the executable differs from `/usr/bin/chromium`. Run timing checks separately from other browser jobs.
+
+```sh
+AUTO=1 EMULATE=4 MODE=Fast python3 tools/release/checks/play.py
+AUTO=1 EMULATE=4 QUICK=1 MODE=forcegpu python3 tools/release/checks/play.py
+WIDTH=768 python3 tools/release/checks/gl.py
+python3 tools/release/checks/sim.py
+LAPTOP=1 WIDTH=1600 SAMPLE=72 python3 tools/release/checks/stops.py
+python3 tools/release/checks/summary.py
+```
+
+All 55 Node tests passed with the new menu. Offline Chromium checks covered both menus at 14 viewport sizes, mission launch, video defaults, scale changes, resume and return to the main menu.
+
+For the original laptop release, offline Chromium ran all ten Sandbox scenarios on CPU, plus the shooting range and Free Play on forced software WebGL. In 21 fixed views at 768 × 432, rendering with and without WebGL multi-draw matched pixel for pixel. The WebGL checks used SwiftShader to verify correctness. Fast normally avoids this software backend. The browser blocked direct file navigation, so the offline checks supplied only the HTML response.
+
+A separate 1600 × 900 CPU-only mission test reached the south doors, entered the mall, switched render scales while paused and resumed. The counter showed 28 FPS outside and 16–18 FPS inside at sampled moments. The CPU fallback did not sustain the 30 FPS target in the busy entrance.
+
+The CPU timing comparison replays the same camera moves and simulation steps using each build’s starting defaults. It bypasses animation-frame scheduling, so automatic scale changes and display refresh are outside this measurement. Chromium reports four hardware threads and 4 GB of memory for this check. This is a software benchmark on a cloud CPU. The physical T450s, its graphics driver and controller have not been tested.
+
+The [recorded CPU run](tools/release/checks/laptop.csv) compared Smooth at 1600 × 900 with reflections on and the laptop release at its 1024 × 576 CPU starting scale with reflections off. Each ran 72 moving frames per scene. The new lighting changes the rendered pixels. The separate simulation comparison matched navigation, ray tests and sampled game state in five scenarios.
+
+| CPU measurement, in milliseconds | Smooth | Laptop |
+| --- | ---: | ---: |
+| Free Play, mean moving frame | 100.97 | 66.43 |
+| South Entrance, mean moving frame | 69.92 | 45.34 |
+| Hit Reactions, mean moving frame | 50.93 | 28.37 |
+| All 216 moving frames, mean | 73.94 | 46.72 |
+| All 312 moving and stationary frames, 95th percentile | 137.60 | 92.56 |
 
 ## Source history and rebuild
 
-The performance release was based on `45c5c24370e48e4f70d2b381b55fd945c1735f9f`. The prior handoff attributed four newer fixes to local commit `053c0f88f3f343058bae758809dca470680c406e`. The player supplied its verified HTML. The separate source checkout and its 49-test suite were unavailable. The release incorporates the fixes through the uploaded module.
+The base for the earlier Smooth handoff was `45c5c24370e48e4f70d2b381b55fd945c1735f9f`. The prior handoff attributed four newer fixes to local commit `053c0f88f3f343058bae758809dca470680c406e`. The player supplied its verified HTML. The separate source checkout and its 49-test suite were unavailable. The release incorporates the fixes through the uploaded module.
 
-**The JavaScript under `src/` predates those four fixes.** Running `npm run dev` opens that older development version. To play or compare the current game, use the checked-in HTML or `npm run preview` after a successful release build. For future work in the modular sources, reconcile them with the uploaded module and the two optimization passes before making a new release.
+**The files under `src/` predate those four fixes.** Running `npm run dev` opens that older development version. To play or compare the current game, use the checked-in HTML or `npm run preview` after a successful release build. For future work in the modular sources, reconcile them with the uploaded module and the release passes before making a new release.
 
 From `games/LOCKDOWN`, use Node.js 22.12 or later, npm and Python 3. The verified environment used Node 24 and Python 3.12. WABT 1.0.39 is pinned in the npm lockfile.
 
@@ -26,31 +54,37 @@ npm test
 sha256sum Lockdown.html
 ```
 
-1. Vite and `tools/offline.mjs` package the menu, assets and notices in `.release/source.html`. The package step checks that input before using the newer module. The source-only command `npm run build:source` stops here and also writes the older build to `dist/`.
-2. [tools/release/build.py](tools/release/build.py) inserts the compressed JavaScript module from `053c0f8.js.gz`. This pairs the updated menu with the uploaded module and its embedded WebAssembly in `.release/uploaded.html`.
+1. Vite and `tools/offline.mjs` package the current menu, assets and notices in `.release/source.html`. The package step checks that input before using the newer module. The source-only command `npm run build:source` stops here and also writes the older build to `dist/`.
+2. [tools/release/build.py](tools/release/build.py) inserts the compressed JavaScript module from `053c0f8.js.gz`. This pairs the uploaded game module and its embedded WebAssembly with the current menu in `.release/uploaded.html`.
 3. `band.py` and `first.mjs` rebuild the first optimization pass as `.release/before.html`. It added scanline workers, WebGL visibility checks, and lighting and HUD optimizations.
-4. `smooth/raster.py` and `smooth/build.py` apply the stutter fixes. The build checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
+4. `smooth/raster.py` and `smooth/build.py` apply the stutter fixes. The Smooth module with the current menu is saved in `.release/smooth.html` for comparisons.
+5. [laptop/build.mjs](tools/release/laptop/build.mjs) applies the video settings, CPU worker, lighting and sky changes to the verified Smooth module. It leaves the shell, assets and license notices alone. The build checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
 
-| Build stage | Bytes | SHA-256 |
+| Recreated file | Bytes | SHA-256 |
 | --- | ---: | --- |
-| Uploaded module with new menu | 19,131,057 | `91861a0afd62030e621f74da2f7461198594010c04fc8198e731611c40b46e0b` |
+| Uploaded module with current menu | 19,131,057 | `91861a0afd62030e621f74da2f7461198594010c04fc8198e731611c40b46e0b` |
 | First optimization | 19,081,434 | `4d496db4d4a495592c2329fd7c9aac83f35277671a401ba07c20a90db8c6a653` |
+| Smooth | 19,092,603 | `8e95e805f2c400687734ecfcded6b9113fdabcc0d1ebf4a3e4b8231db392b91c` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 
-## Performance improvements carried forward
+## Previous Smooth release
+
+The Smooth version used Fast, Native and reflections on by default. The previous laptop report described stutter on a Yoga C740 even with reflections off.
+
+### What changed in Smooth
 
 - **WebGL** keeps the crowd index buffer resident, submits consecutive ranges of visible characters and skips obscured characters using conservative bounds. It uses ordinary indexed draws when multi-draw is unavailable. It also skips groups of scenery outside the view and compiles materials during loading.
 - **CPU renderer** distributes full-resolution rows among the main thread and up to three workers, balances row ranges by measured work and keeps each worker's stationary color and depth cache. Packed commands reduce per-frame allocations. Bounds tests reject static geometry outside a worker's rows. If workers fail, rendering continues on the main thread. Each extra worker reserved about 165 MiB of WebAssembly memory in the 1080p mall test.
 - **Simulation** groups collision boxes for ray tests and stores navigation links contiguously. The original intersection rules and path traversal order are preserved.
 
-## Verification
+### Historical verification
 
-All 49 repository tests passed, including five release checks for the file digest, embedded menu art, asset pack, WebAssembly exports and scanline rendering. Offline Chromium checks covered the main and pause menus at 14 viewport sizes, mission launch, pause, settings, resume, return to the main menu, Spanish labels and switching between an emulated gamepad and keyboard.
+The 48 tests at that revision included 44 tests of the existing source tree and four release checks covering the file digest, embedded assets, WebAssembly exports and scanline rendering. The previous handoff's 49-test result applies to the earlier local source revision.
 
-The performance release comparison used Fast, Native, reflections off and 1920 × 1080 in cloud Chromium. Both versions followed the same input sequence in Free Play, South Entrance and Hit Reactions. Times are milliseconds per frame. Lower is faster.
+The final comparison used Fast, Native, reflections off and 1920 × 1080 in cloud Chromium. Both versions followed the same input sequence in Free Play, South Entrance and Hit Reactions. Times are milliseconds per frame. Lower is faster.
 
-| CPU fallback measurement | First optimization | Current release |
+| CPU fallback measurement | First optimization | Smooth release |
 | --- | ---: | ---: |
 | Mean across 432 moving frames | 29.08 | 25.15 |
 | Mean first frame after 48 stops | 50.35 | 28.12 |
@@ -65,7 +99,7 @@ Optional browser checks use Python Playwright, NumPy, Pillow and Chromium. Set `
 
 ```sh
 python3 tools/release/checks/play.py
-python3 tools/release/checks/gl.py
+HISTORIC=1 python3 tools/release/checks/gl.py
 python3 tools/release/checks/sim.py
 python3 tools/release/checks/stops.py
 python3 tools/release/checks/summary.py
@@ -74,7 +108,7 @@ python3 tools/release/checks/summary.py
 ## Behavior carried forward
 
 - The AUG pivots at the stock in front of the suspect's shoulder. Hand placement and muzzle flash follow the pose. One confirmed head or neck hit stops the suspect. Shoulder and torso hits retain the two-hit rule.
-- Menus filter duplicate pointer clicks. Fullscreen activation is guarded during the transition and for 300 ms afterward. Deploy, restarts and redeployments show the briefing. Back cancels. Both menus retain the bracketed title and separate Controls entry.
+- Menus filter duplicate pointer clicks. Fullscreen activation is guarded during the transition and for 300 ms afterward. Deploy, restarts and redeployments show the briefing. Back cancels. Both menus use a bracketed title, a black selection strip and a separate Controls entry.
 - The mission starts outside the south entrance. The mall has two floors, escalators, 37 independently evacuating civilians and a randomized suspect and weapon. An aware, aligned suspect reacts in about 230 ms. Bursts, surrender and ragdolls are preserved. Glass permits sight and shots while blocking movement. The 15 m surrender distance is independent of rendering distance. Clarity beyond 15 m matters to the player.
 - Sandbox includes Free Play, South Entrance, Movement, Glock 17, Glass, Two Floors, Evacuation, Surrender, Suspect Behavior and Hit Reactions. The suspect weapon may be chosen or randomized. Tab, unassigned Y or the Sandbox pause menu opens the picker. Health recovery, targets and persistent results stay in Sandbox.
 - Backtick pauses. Esc exits fullscreen and may release capture. A recapture click must never shoot. Xbox A selects in menus only. GameSir G7 Pro L5 and R5 toggle lean directly if exposed, or through D-pad left and right in GameSir Nexus. The [README](README.md) lists keyboard, controller and touch controls, asset credits and license notices.

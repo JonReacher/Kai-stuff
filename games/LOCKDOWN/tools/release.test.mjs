@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createHash} from 'node:crypto'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified menu build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'8e95e805f2c400687734ecfcded6b9113fdabcc0d1ebf4a3e4b8231db392b91c')
+test('The offline release matches the verified laptop build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'99d13ebcb93de1a55ccc0e4a87cd23317e7c9ddfc97274badee50c0b4469e815')
 })
 test('The offline menu embeds one copy of the shared cover artwork',()=>{
  const cover=fs.readFileSync(new URL('../public/cover.webp',import.meta.url),'base64')

@@ -27,12 +27,12 @@ def run(*args):
 def main():
     # Refuse to silently discard edits to the older Vite source tree.
     source = (work / 'source.html').read_bytes()
-    checked(source, '4efe449a8f9eebc02e4890785dc7b78d38d0da764b05d8a2bbcf101f0aa0a680', 'Vite output')
+    checked(source, '3344140cb8677eb66d6380e85f7361c4473796da843639c61bc4d222dc286ac7', 'Vite output')
     header, body = source.split(opening, 1)
     _, footer = body.split(closing, 1)
     module = gzip.decompress((here / '053c0f8.js.gz').read_bytes())
     uploaded = header + opening + module + closing + footer
-    checked(uploaded, '0f3a8ee03e38a67715f355b006a09fd5ef10673e1a2b214d51b5066015a21120', 'Uploaded game')
+    checked(uploaded, '10b6665b0300c367c918ee9a8f1d6cde7c489bd9fa19d9d49aedccd603c63e36', 'Uploaded game')
     (work / 'uploaded.html').write_bytes(uploaded)
     wasm = re.search(rb'application/wasm;base64,([A-Za-z0-9+/=]+)', module)[1]
     (work / 'fast.wasm').write_bytes(base64.b64decode(wasm, validate=True))
@@ -42,7 +42,7 @@ def main():
     run(sys.executable, here / 'smooth/raster.py')
     run(sys.executable, here / 'smooth/build.py')
     result = (work / 'after.html').read_bytes()
-    checked(result, '2780e4504369cf579fc7df3d799ce3f3892754923ba9aa04f7ced7530e17d9a6', 'Optimized release')
+    checked(result, 'a706944616514f13eac665a267de4b002ab11c99bd14d55db4ea60798f085ea5', 'Optimized release')
     # The hosted entry uses the same program and a separate mall.bin.
     script = result.split(opening, 1)[1].split(closing, 1)[0]
     entry, = (dist / 'assets').glob('*.js')

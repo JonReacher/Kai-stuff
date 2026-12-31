@@ -3,7 +3,7 @@ import base64,hashlib,re
 src=Path('.release')
 opt=Path('tools/release/smooth')
 orig=(src/'before.html').read_bytes()
-assert hashlib.sha256(orig).hexdigest()=='fb9f0f489474ddb1921fcb37e758b95206193556a47bd02302ac373442e8e79a'
+assert hashlib.sha256(orig).hexdigest()=='4d496db4d4a495592c2329fd7c9aac83f35277671a401ba07c20a90db8c6a653'
 original=orig.decode()
 i=original.index('ray(e,t,n,i,s,r,o=160,l=!1)')
 head,html=original[:i],original[i:]

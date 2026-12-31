@@ -12,6 +12,10 @@ function supportChanges(html){
  // When the player turns off reflections, do not sample the released target.
  change('vec3 ref=texture2D(tDiffuse,uv).rgb*.32;', 'vec3 color=base*edge;\n if(shine>0.){\n vec3 ref=texture2D(tDiffuse,uv).rgb*.32;')
  change('vec3 color=mix(base,ref*(.94+stone*.25),shine*(.12+.42*fres))*edge;', 'color=mix(base,ref*(.94+stone*.25),shine*(.12+.42*fres))*edge;\n }')
+ // The uploaded module draws its own tactical map. Match src/main.js.
+ change('color:#ff985b', 'color:var(--accent)')
+ change('fillStyle="#ff985b"', 'fillStyle="#80c4ff"')
+ change('fillStyle="#ff7a42"', 'fillStyle="#54adff"')
  // Avoid a synchronous layout measurement after the HUD style changes.
  change(',h=Ye("compass").clientWidth*.36;i.style.left="calc(50% + "+dt(c*376/Math.PI,-h,h)+"px)"',
  ';i.style.left="calc(50% + clamp(-36%, "+c*376/Math.PI+"px, 36%))"')

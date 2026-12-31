@@ -48,7 +48,7 @@ If the browser restricts mouse capture, drag to look and click to fire. On touch
 
 ## Mission
 
-The mall is 120 m long. You and the NPCs can use the central escalators to travel between the ground floor and upper gallery. The steps are stationary. The orange compass marker points toward recent gunfire for a few seconds. The map keeps a marker on the floor where the last shot was heard.
+The mall is 120 m long. You and the NPCs can use the central escalators to travel between the ground floor and upper gallery. The steps are stationary. The blue compass marker points toward recent gunfire for a few seconds. The map keeps a marker on the floor where the last shot was heard.
 
 The suspect starts at a reachable random position on either floor. Redeploying in the same session changes the location, character model and firearm. The suspect can roam, change floors and run to cover. After spotting the player, the suspect takes about 230 ms to react and must turn to face the target before firing. Automatic weapons fire short bursts. Breaking the line of sight interrupts a burst. Civilians look for solid cover, abandon exposed hiding places, and choose escape routes that take them away from danger. They will evacuate on their own.
 

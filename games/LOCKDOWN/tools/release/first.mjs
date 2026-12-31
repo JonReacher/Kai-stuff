@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const read=p=>fs.readFileSync(p,'utf8').replaceAll('\r\n','\n')
 const digest=b=>createHash('sha256').update(b).digest('hex')
 const input=read(process.argv[2])
-assert.equal(digest(input),'91861a0afd62030e621f74da2f7461198594010c04fc8198e731611c40b46e0b')
+assert.equal(digest(input),'6b00021688a82241278280ebb68e8baca4f7bb4fd5b3c07bd107f181c7fbb940')
 const patch=vm.runInNewContext(read('tools/release/patch.js')+'\nreplaceVisibility')
 let out=patch(input,read('tools/release/visibility.js'))
 assert.ok(out.includes('function Ch(scene,floor)'))

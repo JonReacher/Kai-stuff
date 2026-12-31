@@ -79,7 +79,7 @@ function showPage(next,fromPause=false){
  if(next==='map'){
   mapFromPause=fromPause
   front.hide();hud.hidden=false
-  content.innerHTML=title('Westbridge Mall','Tactical map')+'<canvas id="floorplan" width="760" height="570"></canvas><div class="hint">▲ Officer &nbsp; <span style="color:#ff985b">● Last gunfire</span> &nbsp; <span style="color:#88dacc">▰ Exits</span><br>Dashed paths mark the escalators.</div>'+btn('resume','Resume',true)
+  content.innerHTML=title('Westbridge Mall','Tactical map')+'<canvas id="floorplan" width="760" height="570"></canvas><div class="hint">▲ Officer &nbsp; <span style="color:var(--accent)">● Last gunfire</span> &nbsp; <span style="color:#88dacc">▰ Exits</span><br>Dashed paths mark the escalators.</div>'+btn('resume','Resume',true)
   if(session.lot)mapHint(pad.using)
   drawMap()
  }else if(next==='end'){
@@ -105,7 +105,7 @@ function drawMap(){
   c.fillStyle='#343d41';c.fillRect(-23,-20,46,43)
   c.fillStyle='#9ca7a9'
   for(const b of session.lot.space.blocks)if(b.w<10&&b.d<10)c.fillRect(b.l,b.t,Math.max(b.w,.55),Math.max(b.d,.55))
-  c.fillStyle='#ff985b';c.fillRect(-2.3,-20.6,4.6,.9);c.textAlign='center';c.font='2.1px Mono';c.fillText('SOUTH ENTRANCE',0,-22.6)
+  c.fillStyle='#80c4ff';c.fillRect(-2.3,-20.6,4.6,.9);c.textAlign='center';c.font='2.1px Mono';c.fillText('SOUTH ENTRANCE',0,-22.6)
   c.translate(p.x,p.z);c.rotate(-p.yaw);c.fillStyle='white'
   c.beginPath();c.moveTo(0,-1.45);c.lineTo(.93,.9);c.lineTo(0,.52);c.lineTo(-.93,.9);c.fill()
   c.restore();return
@@ -122,7 +122,7 @@ function drawMap(){
    for(let j of [-1,1]){c.strokeStyle='#d1c689';c.setLineDash([.91,.6]);c.strokeRect(j*5.84-1.99,s*9-6,4,12)}
   }
   if(session.heard&&i===+(session.heard.y>H/2)){
-   let h=session.heard;c.fillStyle='#ff7a42';c.beginPath();c.arc(h.x,h.z,1.45,0,7);c.fill()
+   let h=session.heard;c.fillStyle='#54adff';c.beginPath();c.arc(h.x,h.z,1.45,0,7);c.fill()
    c.strokeStyle=c.fillStyle;c.beginPath();c.arc(h.x,h.z,5,0,7);c.stroke()
   }
   if(!session.lot&&(p.y>=H/2)===!!i){

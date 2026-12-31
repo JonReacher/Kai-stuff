@@ -2,14 +2,19 @@ from playwright.sync_api import sync_playwright
 import json,os,sys,statistics
 from pathlib import Path
 root=Path.cwd()
-upload=root/'.release/before.html'
+# The historical Smooth pass is pixel-identical. LAPTOP compares the two
+# releases' actual default rendering costs, which intentionally differ.
+laptop=bool(os.getenv('LAPTOP'))
+upload=root/('.release/smooth.html' if laptop else '.release/before.html')
+release=root/('Lockdown.html' if laptop else '.release/smooth.html')
 width=int(os.getenv('WIDTH',1920))
 sample=int(os.getenv('SAMPLE',144))
 with sync_playwright() as p:
- br=p.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--disable-accelerated-2d-canvas','--enable-unsafe-swiftshader','--enable-webgl','--use-angle=swiftshader'])
+ args=['--disable-accelerated-2d-canvas','--disable-gpu'] if laptop else ['--disable-accelerated-2d-canvas','--enable-unsafe-swiftshader','--enable-webgl','--use-angle=swiftshader']
+ br=p.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=args)
  for label in os.getenv('ORDER','before after').split():
   stage=label!='before'
-  text=(root/'Lockdown.html' if stage else upload).read_text()
+  text=(release if stage else upload).read_text()
   text=text.replace('requestAnimationFrame(Fh);const A=We===','requestAnimationFrame(Fh);if(window.frozen)return;const A=We===').replace('requestAnimationFrame(Fh);\n</script>', '''requestAnimationFrame(Fh);
  window.frozen=true;
  window.testView=()=>({s:De,cam:uA,r:et,render:dr,world:De.world})
@@ -20,8 +25,10 @@ with sync_playwright() as p:
   pg.set_default_timeout(60000)
   pg.on('pageerror',lambda e:print('ERROR',e,flush=True))
   pg.on('console',lambda m:print(m.type,m.text[:500],flush=True) if m.type in ['error','warning'] else None)
+  settings={'sound':False}
+  if not laptop:settings.update(videoVersion=1,quality='Native',engine='Fast',reflections=False)
+  pg.add_init_script('localStorage.lockdownSettings=JSON.stringify('+json.dumps(settings)+');')
   pg.add_init_script('''(()=>{
-    localStorage.lockdownSettings=JSON.stringify({quality:'Native',engine:'Fast',reflections:false,sound:false})
     let seed=931;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 
     const raw=HTMLCanvasElement.prototype.getContext
@@ -30,6 +37,9 @@ with sync_playwright() as p:
      constructor(...args){super(...args);this.addEventListener('error',e=>console.error('worker error',e.message,e.lineno))}
     }
   })()''')
+  if laptop:
+   pg.add_init_script('''Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>4})
+    Object.defineProperty(navigator,'deviceMemory',{get:()=>4})''')
   from serve import goto
   goto(pg,text)
   assert 'window.testView' in text
@@ -81,7 +91,11 @@ with sync_playwright() as p:
    }''',sample)
    print('times',*[round(statistics.mean(x),2) for x in zip(*out['stats'])], 'fixed',round(statistics.mean(out['fixed'][2:]),2),'pixels',out['pixels'],out.get('info'),out['canvas'],flush=True)
    (root/'.release'/f"{label}-{scene}.json").write_text(json.dumps(out))
-   if stage:
+   if laptop:
+    assert not out['info']['blocked']
+    assert out['info']['lanes']==(1 if stage else 2) and out['info']['ready']
+    if stage: assert out['canvas'][0]<=1024
+   elif stage:
     ref=json.loads((root/'.release'/f"before-{scene}.json").read_text())
     assert ref['pixels']==out['pixels'],scene
   pg.close()

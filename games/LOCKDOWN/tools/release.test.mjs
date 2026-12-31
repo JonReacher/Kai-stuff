@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createHash} from 'node:crypto'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified smooth build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'284cee560490971babca3f8c02ff8efc3a95d36bbdb7d468bcc0d2cdb21b8208')
+test('The offline release matches the verified laptop build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'a9875c75bdf121a992612b5a7056fed5112107f08075d0d0390627e5d0dbca61')
 })
 test('The offline asset pack still matches public/mall.bin',()=>{
  const pack=html.match(/id="baked">([^<]+)</)[1]

@@ -5,9 +5,12 @@ import numpy as np
 from PIL import Image
 root=Path('.release')
 
-src=root/'before.html'
+# Normally compare the current WebGL render with/without multi-draw.
+# Set HISTORIC=1 for the original two pixel-identical optimizations.
+historic=bool(os.getenv('HISTORIC'))
+src=root/'before.html' if historic else Path('Lockdown.html')
 def module(text,new):
- if new:text=Path('Lockdown.html').read_text()
+ if new and historic:text=(root/'smooth.html').read_text()  # Pixel-identical historical optimization
  return text.replace('requestAnimationFrame(Fh);const A=We===','requestAnimationFrame(Fh);if(window.frozen)return;const A=We===').replace('requestAnimationFrame(Fh);\n</script>', '''requestAnimationFrame(Fh);
  window.frozen=true;
  window.testView=()=>({s:De,cam:uA,r:et,render:dr,world:De.world})
@@ -24,7 +27,7 @@ with sync_playwright() as p:
   page.on('console',lambda m:print(m.type,m.text[:850],flush=True) if m.type in ['error','warning'] else None)
   page.set_default_timeout(60000)
   page.add_init_script('''(()=>{
-  localStorage.lockdownSettings=JSON.stringify({quality:'Native',engine:'Fast',reflections:false,sound:false})
+  localStorage.lockdownSettings=JSON.stringify({videoVersion:1,quality:'Native',engine:'Fast',reflections:false,sound:false})
   let seed=9917;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const context=HTMLCanvasElement.prototype.getContext
   HTMLCanvasElement.prototype.getContext=function(name,opts){if(name==='webgl2'&&opts)opts.failIfMajorPerformanceCaveat=false;return context.apply(this,arguments)}
@@ -51,6 +54,11 @@ with sync_playwright() as p:
   }
   watch('bufferSubData',function(target,off,arr,src,len){stats.upload+=(len||arr.length)*arr.BYTES_PER_ELEMENT})
   })()''')
+  if not historic and not new:
+   page.add_init_script("""(() => {
+     const ctx=WebGL2RenderingContext.prototype, get=ctx.getExtension
+     ctx.getExtension=function(key){return key==='WEBGL_multi_draw'?null:get.call(this,key)}
+   })()""")
   text=module(src.read_text(),new)
   assert 'window.testView' in text
   from serve import goto

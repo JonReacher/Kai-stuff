@@ -21,13 +21,13 @@ with sync_playwright() as p:
    constructor(...args){super(...args);workers++;this.addEventListener('message',e=>{if(e.data.result)deliveries++});this.addEventListener('error',e=>{failures++;console.error('worker error '+e.message)})}
    terminate(){workers--;super.terminate()}
   };'''
-  if engine=='Original':init+='''localStorage.lockdownSettings=JSON.stringify({quality:'Native',engine:'Original',reflections:true,sound:false})'''
+  if engine=='Original':init+='''localStorage.lockdownSettings=JSON.stringify({videoVersion:1,quality:'Native',engine:'Original',reflections:true,sound:false})'''
   elif engine=='forcegpu':init+='''HTMLCanvasElement.prototype.getContext=function(name,opts){if(name==='webgl2'&&opts)opts.failIfMajorPerformanceCaveat=false;return context.apply(this,arguments)}
   const get=WebGL2RenderingContext.prototype.getParameter;WebGL2RenderingContext.prototype.getParameter=function(p){return p===37446?'test hardware':get.apply(this,arguments)}'''
   elif engine=='drop':init+='''const w=window.Worker; window.Worker=class extends w {postMessage(data,...args){if(data.job){queueMicrotask(()=>this.onerror?.({preventDefault(){}}));return}super.postMessage(data,...args)}};'''
   elif engine=='unavailable':init+='''window.Worker=class{constructor(){throw Error('no workers')}}'''
-  if engine!='Original':
-   init+=";localStorage.lockdownSettings=JSON.stringify({quality:'Native',engine:'Fast',reflections:"+('true' if os.getenv('REFLECT') else 'false')+",sound:true})"
+  if engine!='Original' and not os.getenv('AUTO'):
+   init+=";localStorage.lockdownSettings=JSON.stringify({videoVersion:1,quality:'Native',engine:'Fast',reflections:"+('true' if os.getenv('REFLECT') else 'false')+",sound:true})"
   if not gpu:init+=";HTMLCanvasElement.prototype.getContext=function(name){return name==='webgl2'?null:context.apply(this,arguments)}"
   if os.getenv('EMULATE'):
    init+=";Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>"+os.getenv('EMULATE')+"})"
@@ -36,6 +36,9 @@ with sync_playwright() as p:
   pg.add_init_script('(()=>{'+init+'})();')
   pg.set_default_timeout(60000)
   pg.goto('https://offline.test/')
+  if os.getenv('AUTO') and engine!='Original':
+   saved=pg.evaluate('JSON.parse(localStorage.lockdownSettings)')
+   assert saved['engine']=='Fast' and saved['quality']=='Auto' and not saved['reflections']
   scenes=['entry','cover','range','glass','floors','rescue','surrender','response','physics','free'] if engine in ['Fast','forcegpu'] and not os.getenv('QUICK') else ['range','free']
   for i,name in enumerate(scenes):
    if not i:pg.locator('#sandbox').click()
@@ -44,6 +47,8 @@ with sync_playwright() as p:
    pg.locator('[data-demo='+name+']').click()
    pg.locator('#hud').wait_for(state='visible')
    print(engine,name,pg.locator('#objective').inner_text(),pg.eval_on_selector('#view canvas','c=>[c.width,c.height]'),pg.evaluate('[workers,deliveries,frames,failures]'),flush=True)
+   if os.getenv('AUTO') and engine!='Original':
+    assert pg.eval_on_selector('#view canvas','c=>c.width*c.height<=1280*720')
    assert not errors,errors
    if name=='free':
     pg.wait_for_function("() => document.getElementById('fps').innerText.includes('FPS')")
@@ -70,9 +75,13 @@ with sync_playwright() as p:
     pg.keyboard.down('ArrowRight')
     pg.wait_for_timeout(1200)
     if not gpu:
-     for width in [1280,2560,1920]:
+     auto=os.getenv('AUTO')
+     for width in ([640,2560,1920] if auto else [1280,2560,1920]):
       pg.set_viewport_size({'width':width,'height':width*9//16})
-      pg.wait_for_function('width=>document.querySelector("#view canvas").width===width',arg=width)
+      if auto:
+       pg.wait_for_function('width=>{const c=document.querySelector("#view canvas");return width===640 ? c.width===640 : c.width>640 && c.width<=1280}',arg=width)
+      else:
+       pg.wait_for_function('width=>document.querySelector("#view canvas").width===width',arg=width)
       pg.wait_for_timeout(450)
       print('resize',width,pg.evaluate('[workers,deliveries,frames,failures]'),flush=True)
     pg.keyboard.up('ArrowRight')

@@ -20,7 +20,7 @@ with sync_playwright() as p:
   pg.on('pageerror',lambda e:print('ERROR',e,flush=True))
   pg.on('console',lambda m:print(m.type,m.text[:500],flush=True) if m.type in ['error','warning'] else None)
   pg.add_init_script('''(()=>{
-    localStorage.lockdownSettings=JSON.stringify({quality:'Native',engine:'Fast',reflections:false,sound:false})
+    localStorage.lockdownSettings=JSON.stringify({videoVersion:1,quality:'Native',engine:'Fast',reflections:false,sound:false})
     let seed=931;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 
     const raw=HTMLCanvasElement.prototype.getContext

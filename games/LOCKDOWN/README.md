@@ -6,11 +6,17 @@ You are the only police officer in a two-level shopping mall. Your job is to sto
 
 Download [Lockdown.html](Lockdown.html?raw=true) and open it in a current desktop browser. The HTML contains the models, textures, sounds, fonts, code and both renderers. You can play offline. No installation or asset import is needed.
 
-**Fast** is the default. It prefers hardware-accelerated WebGL 2 and uses the WebAssembly CPU renderer when needed. The FPS counter identifies the active path as **WEBGL** or **FAST**. You can hide the counter in Settings.
+### ThinkPad T450s and other integrated graphics
 
-**Original** requests WebGL 2. Native is the default render scale. The scale stays fixed during play unless you change it. Renderer changes take effect on deployment or restart. You can adjust floor reflections and render scale during a mission.
+Start with **Settings → Video → Fast**, **Auto** and **Floor reflections off**. These are the new defaults. Auto aims for 30 FPS by adjusting the 3D resolution as you play. The menus, crosshair, map and HUD stay at display resolution. The FPS counter shows the active renderer and the 3D buffer size. You can hide it without disabling Auto.
 
-See the [session handoff](HANDOFF.md) for the current release checksum, performance results and rebuild instructions.
+- **Fast** tries hardware WebGL 2 without multisampling and switches to the WebAssembly CPU renderer if accelerated graphics are unavailable.
+- **CPU** forces the software path. Try this with Auto if WEBGL still stutters after a few seconds of movement. Switch back to Fast if CPU is slower.
+- **Original** requests WebGL 2 with multisample anti-aliasing. Native, 85% and 70% are fixed scales based on the display pixel ratio and can cost more than Auto.
+
+Change renderer before deployment or restart the mission to apply it. Render scale and reflections can change during a mission. On first opening this version, previous Fast + Native settings switch to Auto with reflections off. You can reselect Native and it will stay selected. If you saved a different preset previously, select Fast and Auto manually.
+
+See the [session handoff](HANDOFF.md) for the release checksum, test results and rebuild instructions.
 
 You start in the south parking lot. Walk straight ahead across the crosswalk and press **F** on the keyboard or **X** on the controller at the sliding doors. Entry is one-way. The game releases the parking scene, its collision data and its dedicated graphics resources. Restart to return outside.
 
@@ -56,7 +62,7 @@ A civilian hit by the player, three civilian casualties, or losing all your heal
 
 The project includes ready-to-use game data in **public/mall.bin**. You can build it without Blender, the original ZIP files or a Google Drive connection.
 
-The [release build](HANDOFF.md#source-history-and-rebuild) combines this repository's asset pack with the newer uploaded game module and both optimization passes under **tools/release/**. From the project directory, use Node.js 22.12 or later, npm and Python 3.
+The [release build](HANDOFF.md#source-history-and-rebuild) combines this repository's asset pack with the newer uploaded game module and the optimization and lighting changes under **tools/release/**. From the project directory, use Node.js 22.12 or later, npm and Python 3.
 
 ```sh
 npm ci
@@ -94,15 +100,15 @@ The older source tree includes **src/fast.wasm**. To rebuild it after editing **
 
 ## Rendering and recovery
 
-Both renderers use the same 3D models, 512 × 512 character textures, movement, hit testing and crowd simulation. The four exits share shortest-path trees for navigation. Floor reflections are enabled by default.
+Both renderers use the same 3D models, 512 × 512 character textures, movement, hit testing and crowd simulation. The four exits share shortest-path trees for navigation. Floor reflections are optional. The new floor lighting remains visible with them off.
 
-The CPU fallback uses filtered textures, precomputed static lighting and a smaller reflection updated less frequently. It distributes rows among available workers at full selected scale, subject to the existing pixel budget. Stationary views reuse opaque color and depth while characters and the weapon continue to animate. The HUD and menus stay at display resolution.
+The CPU fallback uses filtered textures, precomputed static lighting and a smaller reflection updated less frequently. In Auto it distributes rows across the main thread and a helper on a four-thread laptop when workers and sufficient memory are available. It keeps the scene resident as render resolution changes. Stationary views reuse opaque color and depth while characters and the weapon continue to animate. The HUD and menus stay at display resolution.
 
-WebGL uses anti-aliasing and the original lighting shaders. The crowd shares a skinned mesh and a texture array. The renderer reuses the index buffer as people enter and leave the view.
+WebGL filters skylight shadows, adds a view-dependent sheen to the tiles, and shades the glass in a single pass. Both paths reuse lighting computed from the mall layout and a sky texture generated on arrival. The crowd shares a skinned mesh and a texture array. The renderer reuses the index buffer as people enter and leave the view.
 
 Textures load in pairs for the active scene. The game releases decoded source images after upload and keeps compressed data for restarts. Only the current suspect weapon and its ammunition enter graphics memory alongside the player's equipment. On replay, the parking lot has its own scene and buffers. A short transition at the doors lets the browser release exterior resources before uploading indoor textures.
 
-The 2048 × 3072 skylight depth map is stored at full precision in twelve bands in **public/mall.bin**. Changing static architecture requires updating this baked lighting to match. WebGL reflections use the original 640 × 360 render target and can reuse their last projection for up to 30 ms when the view is nearly stationary. The latest 128 impact marks and eight suspect casings use fixed-size pools.
+The 2048 × 3072 skylight depth map is stored at full precision in twelve bands in **public/mall.bin**. Changing static architecture requires updating this baked lighting to match. When enabled, WebGL floor reflections use a 400 × 225 render target on Fast or 640 × 360 on Original and reuse their last projection for up to 85 ms when the view is close. The latest 128 impact marks and eight suspect casings use fixed-size pools.
 
 A temporary WebGL context loss pauses the game. If the browser restores the context, the game reloads the graphics from the embedded assets and displays Resume. A browser tab that closes completely loses its in-memory mission state.
 

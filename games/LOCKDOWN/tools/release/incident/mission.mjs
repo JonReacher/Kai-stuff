@@ -28,16 +28,40 @@ export function witnessReport(s, person) {
   s.sound.say(key+(person.gender==='f'?'F':'M'),s.panTo(person))
 }
 
+// Use the simulation clock. Only time inside the mall before containment
+// counts, so players can finish the handoff without losing response points.
+function responseSeconds(s) {
+  return Math.max(0,Math.floor((s.post?.time ?? s.timer)-(s.enteredAt ?? 0)))
+}
+
+function responsePoints(seconds) {
+  return Math.max(0,20-Math.ceil(Math.max(0,seconds-30)/3))
+}
+
+function showResponse(s) {
+  const seconds=s.sandbox || s.lot || s.ending && !s.post ? -1 : responseSeconds(s)
+  if (seconds===showResponse.last) return
+  showResponse.last=seconds
+  fn('responseClock',seconds<0 ? '' : 'Response '+hE(seconds)+' · '+responsePoints(seconds)+'/20')
+}
+
+export function scoreMissionPay(grade) {
+  return {S:300,A:270,B:240,C:210,D:180,F:0}[grade]
+}
+
 export function scoreMission(s) {
   const peaceful=s.result==='Suspect surrendered'
   const success=peaceful || s.result==='Threat stopped'
+  const seconds=responseSeconds(s)
+  const speed=success ? responsePoints(seconds) : 0
   const safety=Math.max(0,40-15*s.losses)
-  const resolution=success ? 40 : 0
+  const resolution=success ? 20 : 0
   const restraint=peaceful ? 10 : 0
   const care=(s.post?.secured ? 5 : 0)+(s.post?.reported ? 5 : 0)
-  const total=resolution+safety+restraint+care
+  const total=resolution+safety+restraint+care+speed
   const grade=!success ? 'F' : total===100 ? 'S' : total>=90 ? 'A' : total>=75 ? 'B' : total>=60 ? 'C' : 'D'
-  return {total,grade,safety,resolution,restraint,care,success}
+  const payout=s.sandbox ? 0 : scoreMissionPay(grade)
+  return {total,grade,safety,resolution,restraint,care,success,seconds,speed,payout}
 }
 
 function beginHandoff(s, surrendered, weapon) {
@@ -105,6 +129,7 @@ export function handoffTick(s,dt,input) {
 
 function debrief(s) {
   const score=scoreMission(s)
+  const balance=career.settle(s,score)
   const p=s.p
   const remaining=Math.max(0,37-s.evacuated-s.losses)
   const report=s.post?.medical ? 'Medical requested' : s.post?.reported ? 'All clear reported' : 'Report pending'
@@ -118,13 +143,17 @@ function debrief(s) {
     ['Civilians evacuated',s.evacuated+' / 37'],
     [score.success?'With the evacuation team':'Still inside',remaining],
     ['Directed to safety',s.called],['Civilian casualties',s.losses],
-    ['Time',hE(s.timer)],['Shots fired',p.shot],['Officer health',p.hp+'%']
+    ['Total time',hE(s.timer)],['Shots fired',p.shot],['Officer health',p.hp+'%']
   ]
-  return '<div id="incidentResult">'+Hs(score.success?'Mission complete':'Mission failed',s.result)+
+  return '<div id="incidentResult"><div>'+Hs(score.success?'Mission complete':'Mission failed',s.result)+
     '<div id="scoreLine"><strong>'+score.grade+'</strong><div><span>Mission score</span><b>'+score.total+' / 100</b></div>'+
-    '<div class="ledger">'+part('Resolved',score.resolution,40)+part('Civilian safety',score.safety,40)+
+    '<div class="ledger">'+part('Resolved',score.resolution,20)+part('Civilian safety',score.safety,40)+
+    part('Response '+hE(score.seconds),score.speed,20)+
     part('Surrender',score.restraint,10)+part('Aftercare',score.care,10)+'</div></div>'+
-    '<p>'+summary+'</p>'+cE(stats)+ks('retry','Redeploy',true)+
+    '<div id="missionPay"><span>Earned <b>$'+score.payout+'</b></span><span>Balance <b>$'+
+    balance.toLocaleString('en-US')+'</b></span></div>'+
+    (career.saved===false ? '<div class="saveWarning">Browser storage unavailable. Progress lasts only in this tab.</div>' : '')+
+    '<p>'+summary+'</p></div><div class="incidentStats">'+cE(stats)+'</div>'+ks('retry','Redeploy',true)+
     '<div class="reportActions">'+ks('replay','Replay · 5×')+ks('quit','Main menu')+'</div></div>'
 }
 
@@ -134,12 +163,14 @@ function incidentInterface() {
   #witness{position:absolute;top:23%;left:50%;transform:translateX(-50%);background:#0a1018e0;border-left:2px solid var(--accent);padding:.5em .9em;font:600 clamp(16px,1.5vw,23px) Barlow;white-space:nowrap}
   #witness:before{content:'WITNESS';font:12px Mono;letter-spacing:.11em;color:var(--accent-light);margin-right:12px}
   #witness:empty{display:none}
+  #responseClock{margin-top:5px;font:clamp(10px,1.5vh,13px) Mono;color:#9bcfff;text-transform:uppercase;letter-spacing:.04em}
+  #responseClock:empty{display:none}
   #hud.ordering #prompt{top:26%;font-size:clamp(13px,2vh,17px)}
   #hud.aftercare #prompt{white-space:normal;width:max-content;max-width:88vw}
   #hud.aftercare #objective{max-width:36vw;line-height:1.18}
   #panel article:has(#incidentResult){width:min(520px,94vw);padding:clamp(16px,3vh,30px);touch-action:pan-y}
   #incidentResult h2{font-size:clamp(26px,4.8vh,40px);margin:9px 0 15px}
-  #incidentResult .row{min-height:clamp(26px,4.4vh,38px);font-size:clamp(14px,2vh,17px)}
+  #incidentResult .row{min-height:clamp(24px,4vh,38px);font-size:clamp(14px,2vh,17px)}
   #incidentResult p{font-size:15px;margin:10px 0}
   #incidentResult .primary,#incidentResult .sub{margin-top:10px;height:clamp(40px,6vh,52px)}
   #scoreLine{display:flex;align-items:center;gap:4%;padding:12px;background:#1a2935;border-left:3px solid var(--accent)}
@@ -147,22 +178,36 @@ function incidentInterface() {
   #scoreLine span{font:11px Mono;text-transform:uppercase;letter-spacing:.06em}
   #scoreLine b{display:block;font:700 clamp(20px,3vh,28px) Cond}
   #scoreLine .ledger{margin-left:auto;width:48%;color:#ccd5dd;font:14px Barlow}
-  #scoreLine .ledger div{display:flex;justify-content:space-between;align-items:center}
-  #scoreLine .ledger b{font:12px Mono;color:white}
+  #scoreLine .ledger div{display:flex;justify-content:space-between;align-items:center;gap:4px}
+  #scoreLine .ledger b{font:12px Mono;color:white;white-space:nowrap}
+  #missionPay{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 12px;background:#101f2c;border-left:3px solid var(--accent);text-transform:uppercase;color:#ccd5dd;font:clamp(10px,1.6vh,13px) Mono}
+  #missionPay b{color:var(--accent-light);font:700 1.45em Cond;margin-left:3px}
+  #incidentResult .saveWarning{margin:8px 0;font-size:14px;color:#ffd29b}
   .reportActions{display:flex;gap:8px}.reportActions .sub{padding:0 4px;letter-spacing:.04em;font-size:clamp(13px,2.2vh,16px)}
   #incidentResult #replay{color:var(--accent-light);border-color:#54adff94}
-  @media(max-width:390px){#scoreLine{gap:7px;padding:8px}#scoreLine span{font-size:9px}#scoreLine .ledger{font-size:12px;width:50%}#scoreLine .ledger b{font-size:10px}}
+  @media(max-width:390px),(max-height:620px) and (min-width:640px){#scoreLine{gap:7px;padding:8px}#scoreLine span{font-size:9px}#scoreLine .ledger{font-size:12px;width:52%}#scoreLine .ledger b{font-size:10px}}
+  @media(max-width:340px){#panel article:has(#incidentResult){padding:10px}#incidentResult h2{margin:6px 0 9px}}
+  @media(max-height:620px) and (min-width:640px){
+    #panel article:has(#incidentResult){width:min(820px,94vw);padding:12px}
+    #incidentResult{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+    #incidentResult h2{margin:6px 0 9px}
+    #incidentResult p{margin:7px 0 0;font-size:14px}
+    #incidentResult .incidentStats{display:grid;grid-template-rows:repeat(7,1fr)}
+  }
   @media(max-height:540px){#hud.aftercare #prompt{font-size:13px;max-width:54vw}#witness{top:25%}}
   `
   document.head.append(style)
   const msg=document.createElement('div')
   msg.id='witness'
   document.getElementById('hud').append(msg)
+  const clock=document.createElement('div')
+  clock.id='responseClock'
+  document.getElementById('location').append(clock)
 }
 
 export function patchMission(source) {
   const {replace,block,finish}=edit(source)
-  const helpers=[witnessReport,scoreMission,beginHandoff,handoffTick,debrief,incidentInterface]
+  const helpers=[scoreMissionPay,witnessReport,responseSeconds,responsePoints,showResponse,scoreMission,beginHandoff,handoffTick,debrief,incidentInterface]
   replace('const Ye=A=>document.getElementById(A)',helpers.join('\n')+'\nincidentInterface();\nconst Ye=A=>document.getElementById(A)')
 
   // Keep the desk and collision footprint. Remove only the supply boxes,
@@ -192,7 +237,7 @@ export function patchMission(source) {
       else if(this.ending>0){`)
   replace('canDirect(){return!this.lot&&','panTo(person){return incidentPan(this.p,person)}canDirect(){return !!this.post||!this.lot&&')
   replace('reload(){const e=this.p;', 'reload(){if(this.post)return;const e=this.p;')
-  replace('fn("use",De.lot?"OPEN":"CALL")','fn("use",De.lot?"OPEN":"CALL"),jn.classList.toggle("aftercare",!!De.post),jn.classList.toggle("ordering",!De.ending&&!!(De.command||De.enemy?.reversing)),fn("witness",De.witness?.until>De.timer&&!De.command&&!De.enemy?.reversing&&!De.ending?De.witness.text:"")')
+  replace('fn("use",De.lot?"OPEN":"CALL")','fn("use",De.lot?"OPEN":"CALL"),showResponse(De),jn.classList.toggle("aftercare",!!De.post),jn.classList.toggle("ordering",!De.ending&&!!(De.command||De.enemy?.reversing)),fn("witness",De.witness?.until>De.timer&&!De.command&&!De.enemy?.reversing&&!De.ending?De.witness.text:"")')
   replace('De.lot?"Enter Westbridge Mall":De.ending?', 'De.lot?"Enter Westbridge Mall":De.post?De.post.objective:De.ending?')
   block('const i=["Suspect surrendered","Threat stopped"].includes(t.result);QA.innerHTML=Hs(', '}else A==="loading"', 'QA.innerHTML=debrief(t);Ye("replay").onclick=()=>incidentReplay.open(t)')
   return finish()

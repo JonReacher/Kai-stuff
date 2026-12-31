@@ -47,9 +47,30 @@ For a standard browser gamepad, press a button to let the browser detect it. Use
 
 If the browser restricts mouse capture, drag to look and click to fire. On touchscreens use landscape orientation, the left stick to move, and swipes to turn. Tap OPEN at the entrance. Inside, tap CALL to direct civilians or hold it to demand surrender.
 
+## Armory and saves
+
+The free **Glock 17 Gen 5** is your starting sidearm. Open **Armory** to inspect equipment, spend mission pay and change your loadout. Prices are estimates in game USD. Every new gun starts with iron sights. A purchase equips the gun or fits the part shown in the preview. Switch between guns to recall their individual setups. Buying an attachment once unlocks it for all compatible weapons.
+
+| Weapon | Price | Loaded / reserve | Compatible parts |
+| --- | ---: | ---: | --- |
+| Glock 17 Gen 5 | Issued | 17 / 68 | Both sights, compensator, extended magazine |
+| .38 Special | $459 | 6 / 24 | Fixed sights |
+| Glock 19 Gen 6 | $539 | 15 / 60 | Both sights, compensator, extended magazine |
+| FN 509 | $629 | 17 / 68 | Both sights |
+| Desert Eagle | $1,899 | 7 / 28 | Fixed sights |
+| AR-15 SLR | $1,599 | 30 / 120 | Both sights |
+| AK-74M | $1,799 | 30 / 120 | Both sights |
+| Benelli M4 | $2,049 | 7 / 28 | Both sights |
+
+The open dot sight costs $299 and the SCAR reflex sight costs $189. Fitting one replaces the other. With iron sights, line up the front post in the rear notch or aperture. An equipped optic adds an illuminated point while aiming. The $109 compensator reduces muzzle rise by 20%. The $49 magazine extension adds five rounds to capacity. The Benelli loads one slug at a time. Fire to interrupt its reload once a round is loaded.
+
+**Armory → Career & saves** shows your record, the payout table and save controls. Your balance, purchases, loadouts, completed mission count and best grade save automatically in this browser profile at this address. Closing the tab ends the current mission. Anyone sharing that browser profile and address shares the same career. Use **Export save** to make a backup before moving the file, switching devices or clearing browser data. Use **Import save** to restore it. Private browsing can erase saves on exit. Export before leaving if the game indicates storage is temporary.
+
 ## Training and sound
 
 Open **Sandbox mode → Interactive tutorial** for six practical lessons. Enter the mall, use cover, reach the upper gallery and check the map, hit a target through glass and reload, direct a group to an exit, then complete a peaceful surrender. Use **Lessons** to retry or move on. The individual Sandbox scenes are still available.
+
+**Sandbox mode → McDonald’s** opens the supplied restaurant as a free exploration map. Approach the doors and press **F**, **X** or **USE** to open or close them. The glazed windows block movement and allow sight and shots through. Use **M** for the floor plan. Sandbox exercises and replays award no money.
 
 **Settings → Sound** has separate controls for voices and radio, effects and ambience. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn.
 
@@ -61,7 +82,7 @@ The suspect starts at a reachable random position on either floor. Redeploying i
 
 Shots can pass through glass storefronts and balcony panes in either direction. Glass still blocks movement. Solid walls and metal handrails still stop shots.
 
-Your Glock starts with 17 rounds and 68 in reserve. Reloads draw only from that reserve. There are no refills. A confirmed head or neck hit stops the suspect in one shot. Two other hits stop the suspect. The player uses a health meter. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
+Deploy with the weapon equipped in the Armory. Reloads draw only from that reserve. There are no refills. A confirmed head or neck hit stops the suspect in one shot. Two other hits stop the suspect. The player uses a health meter. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
 
 An evacuee who recently saw the suspect may call out a location in passing. Keep moving. There are at most three short reports per incident and the suspect may have moved since the sighting.
 
@@ -73,7 +94,18 @@ A civilian hit by the player, three civilian casualties, or losing all your heal
 
 After the situation is contained, release the interaction button. Approach the suspect and tap **F**, **X** or **CALL** when prompted to confirm custody or secure the weapon. Tap again to report all clear or request medical assistance. You can also request medical assistance before approaching. Hold the same button for 1.2 seconds to hand over at any time. The evacuation team takes responsibility for civilians still inside.
 
-The score awards 40 points for resolving the incident, up to 40 for civilian safety (15 deducted per casualty), 10 for surrender and 5 for each of the two handoff tasks. A perfect score earns S. Any failed mission gets F. Taking longer or handing over before everyone has reached an exit carries no time or evacuation penalty.
+Containment earns 20 points. Civilian safety is worth up to 40, with 15 deducted per casualty. A surrender adds 10. The two handoff tasks add 5 each.
+
+The response clock starts when you enter the mall and stops at containment. Parking, pauses and handoff time are excluded. You keep all 20 response points through 00:30. At 00:31 you lose one point, then one more every three seconds until the time bonus reaches zero at 01:28. Each successful mission pays once at debrief.
+
+| Grade | Score | Pay |
+| --- | --- | ---: |
+| S | 100 | $300 |
+| A | 90–99 | $270 |
+| B | 75–89 | $240 |
+| C | 60–74 | $210 |
+| D | Below 60 on success | $180 |
+| F | Mission failed | $0 |
 
 ### Debrief and replay
 
@@ -83,7 +115,7 @@ Select **Replay · 5×** after success or failure to watch the last mission on a
 
 ## Edit and build
 
-The project includes ready-to-use game data in **public/mall.bin**. You can build it without Blender, the original ZIP files or a Google Drive connection.
+The project includes ready-to-use game data in **public/mall.bin**, **tools/release/armory/** and **tools/release/restaurant/**. You can build it without Blender, the original ZIP files or a Google Drive connection.
 
 The [release build](HANDOFF.md#source-history-and-rebuild) combines this repository's asset pack with the newer uploaded game module and the rendering and gameplay updates under **tools/release/**. From the project directory, use Node.js 22.12 or later, npm and Python 3.
 
@@ -141,7 +173,14 @@ The supplied **AI_Game Assets.zip** provided the 31 non-police character models 
 
 The English officer, suspect, witness and PA recordings were generated for this update with OpenAI Sound.
 
-The first-person view uses the supplied **glock-17.zip** and the gloved rig from **psx-first-person-arms-free-game-assets.zip**. The two copies of the arms archive were identical.
+The view uses the gloved hands from **psx-first-person-arms-free-game-assets.zip**. The player rig has new sleeves, wrist and finger poses, recoil, sight alignment and reload animations. The supplied models were adapted for the game with stock configurations, moving parts, optimized geometry and textures. The restaurant gained clear glazing, swing doors, collision and a floor plan.
+
+- [Glock 17 Gen 5](https://sketchfab.com/3d-models/glock-17-gen-5-51edcfacee184a92a9a89674cdb33e18) by AisuruArmy, [Sketchfab Standard](https://sketchfab.com/licenses).
+- [.38 Special Revolver](https://sketchfab.com/3d-models/38-special-revolver-3246c31648204534a2c6d671fe38452e) by David Boese and [AR-15 SLR](https://sketchfab.com/3d-models/ar-15-slr-6f06a4c596094f5ea2e7edb7735005c8) by JaumWF, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+- [FN-509 with tactical kit](https://sketchfab.com/3d-models/fn-509-with-tactical-kit-cc72e04581874a2e930fbec019c82d61) by rwroclav and [Shotgun Benelli M4](https://sketchfab.com/3d-models/shotgun-benelli-m4-e0d23db5a8b64ff2980875834b425c4b) by drollShark, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Dot Sight](https://sketchfab.com/3d-models/dot-sight-8d530751bcfb41ce994cb42673ddfff7) by KwintenH and [FIXED JTH Scar Reflex Sight Attachment](https://sketchfab.com/3d-models/fixed-jth-scar-reflex-sight-attachment-8100b54fcd7e4314b21e6e6e45cd1a31) by Barcelo, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Gm_mcdonalds](https://sketchfab.com/3d-models/gm-mcdonalds-fd96c0f20e994e7da4b5a44d62a9ef92) by CHANO, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- The Glock 19 Gen 6, AK-74M and Desert Eagle came from the supplied ZIP archives. Their embedded model metadata did not identify an author or license.
 
 The **PSX gun pack** is by [Radint](https://radint.itch.io/). It provided the suspect's AKM, M1897, M4A1, MAC-10, AUG, SCAR, USP, USP V2 and XM8 models, plus casing meshes. Please retain Radint's profile credit.
 

@@ -1,0 +1,147 @@
+/* One extra strip on the home screen. Keep the pause menu intact. */
+#menu:has(#actions:not([hidden])){--row:min(8.3vh,6.4vw);--gap:min(7.7vh,6.5vw)}
+#funds{position:absolute;right:2.4vw;top:3vh;font:clamp(12px,1vw,18px) Mono;letter-spacing:.04em;padding:6px 10px;border:1px solid #181818;background:#f4f4f4}
+#menu:has(#actions[hidden]) #funds{display:none}
+@media(max-aspect-ratio:1/1){
+  #menu:has(#actions:not([hidden])){--row:min(14vw,7.8vh,12vh - 7.8vw);--gap:min(4vh,8vw)}
+  #funds{top:auto;bottom:2vh;right:auto}
+}
+
+/* The inspection sheet uses the same paper, condensed type and blue equipment
+   markings as the title and in-game HUD. Thumbnails are prerendered once. */
+#details:has(#bench){
+  --accent:#64b5ff;--faint:#a2b5c6;--rule:#ffffff27;--panel:#111920;
+  --pad:clamp(14px,2.1vw,34px);--small:clamp(11px,.84vw,15px);
+  filter:none;background:#080d13e8;color:#ecf2f6;overflow:auto;touch-action:pan-y;
+}
+#bench{display:flex;flex-direction:column;background:var(--panel);width:min(94vw,1340px,157vh);height:min(90dvh,870px);min-height:505px;border:1px solid var(--rule);font:600 clamp(16px,1.5vw,24px) Cond;box-shadow:0 22px 90px #0008}
+#bench header,#bench footer,.wallet,.caseLabel,.itemTitle,.specs,.payScale,.recordStats,.fileButtons{display:flex;align-items:center}
+#bench header{gap:.7em;padding:0 var(--pad);height:clamp(62px,10vh,100px);border-bottom:1px solid var(--rule)}
+#bench h1{font:normal clamp(29px,5.3vh,52px)/1 Anton;text-transform:uppercase;letter-spacing:.03em}
+#bench .stripes{color:var(--accent);font-size:1.05em}
+#bench .wallet{margin-left:auto;gap:10px;font:var(--small) Mono;color:var(--faint)}
+#bench .wallet b{font:700 clamp(24px,4.4vh,44px)/1 Cond;color:white}
+#bench button{touch-action:manipulation;letter-spacing:.02em}
+#bench #returnArmory,#bench #careerFile,.fileButtons button{font:700 clamp(15px,1.3vw,21px) Cond;text-transform:uppercase;letter-spacing:.06em;min-height:36px;padding:.34em .96em;border:1px solid #ffffff54;color:#fff}
+#bench #returnArmory{margin-left:1em}
+#bench .benchMain{flex:1;min-height:0;display:flex}
+#bench .rack{flex:0 0 36%;display:grid;grid-template-rows:minmax(25px,.63fr) repeat(var(--guns),minmax(38px,1fr)) minmax(25px,.77fr) repeat(var(--parts),minmax(38px,1fr));overflow:auto;scrollbar-width:thin;touch-action:pan-y;padding:0 0 1vh;background:#0c131a;border-right:1px solid var(--rule)}
+#bench h3,.caseLabel,.specs,.storage,#benchStatus{font:var(--small)/1.3 Mono;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+#bench h3,.caseLabel,.itemTitle,.specs{display:flex;align-items:center;justify-content:space-between}
+#bench h3{margin:0;padding:0 var(--pad);color:var(--accent)}
+#bench h3 span{color:var(--faint);letter-spacing:.025em}
+#bench .rack button{height:100%;gap:clamp(6px,1vw,20px);border-top:1px solid var(--rule);padding:0 var(--pad) 0 1vw;justify-content:flex-start;text-align:left;position:relative}
+.rack button i{display:grid;place-items:center;width:24%;max-width:108px;position:relative;height:100%}
+.rack button svg{width:1.4em;height:1.4em;stroke-width:1.35;color:var(--faint)}
+.rack img{position:absolute;width:137%;height:110%;object-fit:contain;filter:brightness(1.6)}
+#bench .rack button span{font:clamp(12px,1vw,17px) Mono;margin-left:auto;text-align:right}
+#bench .rack button .fitted{font:var(--small) Mono;text-transform:uppercase;color:var(--accent)}
+#bench .rack button[aria-pressed=true]{background:#21374b;box-shadow:inset 4px 0 var(--accent);color:white}
+#bench .rack button[aria-pressed=true] svg{color:var(--accent)}
+#bench #inspect{flex:1;display:flex;flex-direction:column;min-width:0}
+#bench .displayCase{flex:1;min-height:0;position:relative;overflow:hidden;isolation:isolate;background:
+  linear-gradient(#9ad7ff0c 1px,transparent 1px) center/32px 32px,
+  linear-gradient(90deg,#9ad7ff0c 1px,transparent 1px) center/32px 32px,
+  radial-gradient(ellipse at 50% 46%,#617989,#263848 57%,#15212c 98%)}
+#bench .caseLabel{margin:clamp(11px,2.3vh,24px) var(--pad);color:#d8e6ed}
+.gunArt{position:absolute;inset:-3% -6% -6%;z-index:-1;filter:drop-shadow(0px 12px 9px #0008)}
+.gunArt img{position:absolute;width:100%;height:100%;object-fit:contain}
+#bench .itemInfo{padding:clamp(12px,2.4vh,24px) var(--pad);border-top:1px solid var(--rule)}
+#bench h2{font:normal clamp(25px,4.1vh,46px)/1 Anton;color:white;text-transform:uppercase;margin:0}
+#bench .itemTitle span{font:clamp(15px,2.2vh,24px) Mono;color:var(--accent)}
+#bench p{font:500 clamp(14px,1.23vw,21px)/1.32 Barlow;color:#cdd6dd;margin:.5em 0 0}
+#bench .specs{margin:clamp(10px,2vh,24px) 0;border-top:1px solid var(--rule);padding-top:clamp(8px,1.45vh,16px);letter-spacing:.03em}
+#bench .specs div{flex:1}
+#bench .specs b{display:block;font:700 clamp(17px,2.6vh,28px) Cond;letter-spacing:.025em;color:white;text-transform:none}
+#bench #buy{height:clamp(38px,6.4vh,65px);width:100%;background:var(--accent);color:#07121e;text-transform:uppercase;font-weight:700;letter-spacing:.08em}
+#bench #buy:disabled{background:#24313e;color:#b0bfce;cursor:default}
+#bench footer{justify-content:space-between;border-top:1px solid var(--rule);padding:0 var(--pad);gap:8px;min-height:clamp(54px,8vh,76px);background:#0b1117}
+#bench #careerFile{border:0;padding-inline:0;white-space:nowrap}
+#bench #benchStatus{color:#d0e8ff;text-align:center;letter-spacing:0;text-transform:none}
+.storage{display:flex;align-items:center;gap:8px;letter-spacing:.03em;text-align:right}
+.storage:before{content:"";width:6px;height:6px;flex:none;background:#70c5ff}
+.storage[data-saved=false]{color:#ffcb91}
+.storage[data-saved=false]:before{background:currentColor}
+#bench button:enabled:hover,#bench #buy:enabled:hover,#bench #returnArmory:hover,#bench #careerFile:hover{color:var(--accent);background:#223447}
+#bench button:focus-visible,#menu.with-pad #bench button:focus{outline:2px solid var(--accent);outline-offset:-2px}
+#bench #buy:focus-visible,#menu.with-pad #bench #buy:focus{outline-color:white;outline-offset:2px}
+#bench .service{width:min(100%,840px);margin:auto;max-height:100%;padding:var(--pad);overflow:auto;touch-action:pan-y}
+#bench .service h3{padding:0;border-bottom:1px solid var(--rule);margin:1.55em 0 .75em;padding-bottom:.6em}
+#bench .recordStats{gap:12px}
+.recordStats b{color:var(--accent)}
+#bench .payScale{background:#223243;padding:12px 0;margin:1em 0;color:var(--accent);font:700 1.3em Cond}
+.payScale div{flex:1;text-align:center}
+.payScale b{display:block;color:white;font:clamp(12px,1.15vw,19px) Mono}
+.fileButtons{gap:10px;margin-top:1em}
+@media(max-width:900px){
+  #bench{width:96vw}
+  #bench .rack{flex-basis:41%}
+  #bench .rack button i{width:18%}
+  #bench .rack button{padding-right:12px}
+}
+@media(max-width:655px) and (orientation:portrait){
+  #details:has(#bench){display:block}
+  #bench{width:100%;height:100dvh;min-height:555px;--pad:14px}
+  #bench .benchMain{flex-direction:column}
+  #bench header{height:52px;gap:8px}
+  #bench .stripes{font-size:13px}
+  #bench h1{font-size:26px}
+  #bench .wallet{gap:5px}
+  #bench .wallet b{font-size:23px}
+  #bench #returnArmory{white-space:nowrap;padding:.25em .65em;min-height:31px;font-size:13px}
+  #bench #buy{height:42px}
+  #bench h2{font-size:26px}
+  #bench .gunArt{inset:4% -15% -4%}
+  #bench footer{min-height:44px}
+  #bench #returnArmory{margin-left:0}
+  #bench .rack{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:22px 45px 45px 22px 45px;flex:none;padding:2px 0}
+  #bench .rack button{flex-direction:column;justify-content:center;gap:1px;padding:0;text-align:center;font-size:clamp(12px,3.2vw,15px)}
+  #bench .rack h3{grid-column:1/-1}
+  #bench .rack button{line-height:1.02}
+  #bench .rack button i{display:none}
+  #bench .rack button span{margin:0}
+  #bench .rack button[aria-pressed=true]{box-shadow:inset 0 -2px var(--accent)}
+  #bench .itemInfo{padding:12px var(--pad)}
+  #bench .specs{margin:9px 0;gap:3px;font-size:10px}
+  #bench #benchStatus{position:absolute;top:57px;right:14px;max-width:70vw;font-size:10px}
+  #bench .storage{font-size:10px}
+  #bench .caseLabel{margin:8px 12px;font-size:10px}
+  #bench #inspect{min-height:0}
+}
+@media(max-width:360px) and (orientation:portrait){
+  #bench .stripes{display:none}
+  #bench .specs{margin:4px 0}
+  #bench .specs b{font-size:14px}
+  #bench p{font-size:13px}
+  #bench .rack{grid-template-rows:20px 43px 43px 20px 43px}
+  #bench .rack button{font-size:12px}
+  #bench .rack button span,#bench .rack button .fitted{font-size:10px}
+  #bench .itemInfo{padding-block:8px}
+  #bench #buy{height:35px}
+  #bench .caseLabel{font-size:9px}
+}
+@media(max-height:570px) and (orientation:landscape){
+  #details:has(#bench){display:block}
+  #bench{width:100%;height:100dvh;min-height:308px;--pad:12px;font-size:15px}
+  #bench header{height:40px}
+  #bench h1{font-size:23px}
+  #bench .rack button i{width:14%}
+  #bench .rack{flex-basis:max(35%,228px);grid-template-rows:22px repeat(var(--guns),minmax(27px,1fr)) 22px repeat(var(--parts),minmax(27px,1fr))}
+  #bench .rack h3,#bench .rack button span,#bench .rack button .fitted{font-size:10px}
+  #bench .rack button{padding-right:9px}
+  #bench footer{min-height:34px}
+  #bench #returnArmory,#bench #careerFile{min-height:28px;font-size:13px}
+  #bench .caseLabel{margin:6px 10px;font-size:9px}
+  #bench .itemInfo{padding:8px 12px}
+  #bench h2{font-size:20px}
+  #bench p{font-size:13px;margin:.3em 0}
+  #bench .specs{margin:5px 0;padding-top:4px;gap:4px;font-size:9px}
+  #bench .specs b{font-size:15px}
+  #bench #buy{height:31px}
+  #bench .storage,#bench #benchStatus{font-size:10px}
+}
+@media(max-height:410px) and (orientation:landscape){
+  #bench .specs{display:none}
+  #bench .displayCase .caseLabel{max-width:70px;display:block}
+  .caseLabel span{display:block;margin-top:4px}
+}

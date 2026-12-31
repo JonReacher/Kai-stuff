@@ -5,3 +5,7 @@ Lockdown.html -text
 tools/release/*.gz binary
 tools/release/**/*.js text eol=lf
 tools/release/*.js text eol=lf
+tools/release/**/*.bin binary
+tools/release/**/*.webp binary
+tools/release/**/*.mjs text eol=lf
+tools/release/**/*.css text eol=lf

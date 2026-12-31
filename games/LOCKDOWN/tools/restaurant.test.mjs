@@ -1,0 +1,94 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {unzipSync} from 'fflate'
+import * as T from 'three'
+import {restaurantSpace} from './release/restaurant/space.mjs'
+
+// Test the actual scene triangles and hinges without decoding textures or
+// requiring a GPU. The browser loads the same buffer views on deployment.
+function loadRestaurant() {
+  const data=readFileSync(new URL('./release/restaurant/restaurant.bin',import.meta.url))
+  const files=unzipSync(data,{filter:file=>['scene.json','mesh.bin'].includes(file.name)})
+  const {pivots,meshes}=JSON.parse(new TextDecoder().decode(files['scene.json']))
+  const {buffer,byteOffset}=files['mesh.bin']
+  const scene=new T.Scene(),material=new T.MeshBasicMaterial({side:T.DoubleSide})
+  const doors=pivots.map(pivot=>{
+    const door=new T.Group()
+    door.position.fromArray(pivot)
+    scene.add(door)
+    return door
+  })
+  for(const [id,part,start,vertices,indices] of meshes){
+    const geo=new T.BufferGeometry(),offset=start+byteOffset
+    geo.setAttribute('position',new T.BufferAttribute(new Float32Array(buffer,offset,3*vertices),3))
+    geo.setIndex(new T.BufferAttribute(new Uint16Array(buffer,offset+32*vertices,indices),1))
+    const mesh=new T.Mesh(geo,material)
+    mesh.userData={materialId:id,glass:id===26}
+    if(part<0)scene.add(mesh)
+    else{
+      mesh.position.copy(doors[part].position).multiplyScalar(-1)
+      doors[part].add(mesh)
+    }
+  }
+  return {scene,doors}
+}
+function interact(space,p) {
+  space.update(p,.01,true)
+  for(let i=0;i<25;i++)space.update(p,.03,false)
+}
+
+test('The restaurant spawn faces the double doors. A held key operates both leaves once.',()=>{
+  const lot=loadRestaurant(),space=restaurantSpace(lot,T.Raycaster)
+  const p={...space.spawn}
+  assert.equal(space.blocked(p.x,p.z,p.y),false)
+  space.move(p,8,0)
+  assert.ok(p.x<-15.85)
+  assert.equal(space.update(p,.01,false),'[F]  Open doors')
+  for(let i=0;i<30;i++)space.update(p,.04,true)
+  assert.equal(lot.doors[0].rotation.y,Math.PI/2)
+  assert.equal(lot.doors[1].rotation.y,-Math.PI/2)
+  assert.equal(space.update(p,.01,false),'[F]  Close doors')
+  space.move(p,-15.5443-p.x,0)
+  interact(space,p)
+  assert.equal(space.blocked(p.x,p.z,p.y),false)
+  assert.equal(space.update(p,.01,false),'[F]  Close doors')
+  space.move(p,2,0)
+  assert.ok(p.x>-14)
+})
+
+test('Side, kitchen, restroom and rear doors track the geometry for movement and ray hits',()=>{
+  const space=restaurantSpace(loadRestaurant(),T.Raycaster)
+  for(const [x,z,dx,dz] of [[-.5,.43,-2.2,0],[-11.25,4.87,2,0],[-12.4,14.8,-1.8,0],
+      [-11.5,14.8,1.8,0],[-.56,18.2,0,-2.3]]){
+    const p={x,y:0,z}
+    const ray=()=>space.ray(x,1.52,z,dx,0,dz,1)
+    assert.equal(space.near(p),true)
+    assert.ok(ray()<1)
+    assert.equal(space.hitDoor,true)
+    interact(space,p)
+    assert.equal(ray(),1)
+    assert.equal(space.hitDoor,false)
+    space.move(p,dx,dz)
+    assert.ok(Math.hypot(p.x-x-dx,p.z-z-dz)<.001)
+    assert.equal(space.near(p),true)
+    space.move(p,-dx,-dz)
+    interact(space,p)
+    assert.ok(ray()<1)
+  }
+})
+
+test('A pane blocks movement but allows shots through. The adjoining wall stops both.',()=>{
+  const space=restaurantSpace(loadRestaurant(),T.Raycaster)
+  for(const z of [-6.4,-4]){
+    const p={x:-16.7,y:0,z}
+    const solid=space.ray(p.x,1.5,z,1,0,0)
+    const shot=space.ray(p.x,1.5,z,1,0,0,160,true)
+    assert.ok(solid<1.2)
+    if(z===-6.4)assert.ok(shot>10)
+    else assert.equal(shot,solid)
+    space.move(p,3,0)
+    assert.ok(p.x<-15.8)
+    assert.equal(space.near(p),false)
+  }
+})

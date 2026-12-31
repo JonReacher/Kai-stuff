@@ -1,0 +1,222 @@
+// UI functions are embedded with the game. Use the menu's own translation
+// callback and navigation events for keyboard, mouse, touch and controller.
+export function armoryCounter(css) {
+  const get=id=>document.getElementById(id)
+  if(css){
+    const style=document.createElement('style')
+    style.textContent=css
+    document.head.append(style)
+    get('sandbox').insertAdjacentHTML('afterend','<button id="armory" data-item="armory">Armory</button>')
+    get('menu').insertAdjacentHTML('beforeend','<div id="funds"></div>')
+    window.addEventListener('storage',event=>{
+      if(event.key===career.key || !event.key){
+        armoryCounter()
+        get('bench')?.refresh()
+      }
+    })
+  }
+  get('funds').textContent='USD  $'+career.state.balance.toLocaleString('en-US')
+}
+
+export function armoryBrief(tr) {
+  const kit=loadout(armoryCatalog,career.state)
+  const text=tr('Contain the threat within 30 seconds of entry for full time points.',
+    'Controla la situación en 30 segundos desde la entrada para obtener todos los puntos de tiempo.')
+  return `<div class="mrow"><span>${kit.gun.name} · ${kit.mag} / ${kit.reserve}</span>
+    <strong>${tr('Mission pay','Pago')} · $180 – $300</strong></div><p>${text}</p>`
+}
+
+export function armoryMenu(detail,tr,back) {
+  const {guns,attachments}=armoryCatalog
+  const title=item=>tr(item.name,item.es||item.name)
+  const money=price=>'$'+price.toLocaleString('en-US')
+  const items=[...guns,...attachments]
+  const find=id=>items.find(item=>item.id===id)
+  let selected=career.state.equipped, showingSave=false
+  const root=document.createElement('div')
+  root.id='bench'
+  root.setAttribute('role','region')
+  root.setAttribute('aria-label',tr('Armory','Armería'))
+  detail.replaceChildren(root)
+  const get=id=>root.querySelector('#'+id)
+  const control=()=>root.querySelector('[data-pick="'+selected+'"]')
+  const focus=element=>{
+    element.focus({preventScroll:true})
+    element.scrollIntoView({block:'nearest'})
+  }
+  const status=text=>get('benchStatus').textContent=text
+  const glyph={
+    sight:'<circle cx="12" cy="12" r="7"/><path d="M12 2v4m10 6h-4m-6 10v-4M2 12h4"/><circle cx="12" cy="12" r="1"/>',
+    muzzle:'<path d="m4 9 12-4 4 2v9l-12 4-4-2zm4 11v-9m-4-2 4 2 12-4m-9 6v3m3-4v3m3-4v3"/>',
+    magazine:'<path d="m11 3 7 1-4 15 1 2H5l1-3zm-5 15 8 1m-1-12h.5m-1.5 4h.5m-1.5 4h.5"/>'
+  }
+
+  function inventory(state) {
+    const row=item=>{
+      const part=!!item.slot
+      const owned=(part?state.attachments:state.guns).includes(item.id)
+      const active=part?state.builds[state.equipped].includes(item.id):item.id===state.equipped
+      const available=find(state.equipped).compatible
+      const label=part&&available&&!available.includes(item.id)?'—':active?(part?tr('Fitted','Montado'):tr('Equipped','Equipada')):
+        owned?tr('Owned','En propiedad'):money(item.price)
+      const image=part?`<svg viewBox="0 0 24 24" aria-hidden="true">${glyph[item.slot]}</svg>`:
+        `<img alt="" src="${armoryArt[item.id]}">`
+      return `<button data-pick="${item.id}" aria-pressed="${item.id===selected}">
+         <i>${image}</i>${title(item)}<span class="${active?'fitted':''}">${label}</span></button>`
+    }
+    return `<div class="rack" style="--guns:${guns.length};--parts:${attachments.length}">
+      <h3>${tr('Weapons','Armas')}</h3>${guns.map(row).join('')}
+      <h3>${tr('Attachments','Accesorios')}<span>${find(state.equipped).name}</span></h3>
+      ${attachments.map(row).join('')}</div><div id="inspect"></div>`
+  }
+
+  function inspect(state) {
+    const item=find(selected),part=!!item.slot
+    const compatible=gun=>!gun.compatible||gun.compatible.includes(selected)
+    const needsSwitch=part&&!compatible(find(state.equipped))
+    const gun=needsSwitch?guns.find(compatible).id:part?state.equipped:item.id
+    const owned=(part?state.attachments:state.guns).includes(item.id)
+    let mods=[...(state.builds[gun]||[])]
+    const fitted=part?mods.includes(selected):state.equipped===gun
+    if(part&&!fitted)mods=mods.filter(id=>find(id).slot!==item.slot).concat(selected)
+    const kit=loadout(armoryCatalog,state,gun,mods)
+    const cost=owned?0:item.price
+    const shortage=cost-state.balance
+    const label=cost?(part?tr('Buy & fit','Comprar y montar'):tr('Buy & equip','Comprar y equipar')):
+      part?(fitted?tr('Remove','Desmontar'):tr('Fit','Montar')):fitted?tr('Equipped','Equipada'):tr('Equip','Equipar')
+    const info=part?find(gun).name:tr(...item.type)+' / '+(item.caliber||'9 mm')
+    const stat=(label,value)=>`<div>${label}<b>${value}</b></div>`
+    get('inspect').innerHTML=`
+      <div class="displayCase">
+        <div class="caseLabel">${info}<span>${part?tr('Preview','Vista previa'):mods.length?tr('Custom','Modificada'):tr('Stock','De serie')}</span></div>
+        <div class="gunArt">${['',...mods].map(layer=>`<img alt="" draggable="false" src="${armoryArt[gun+layer]}">`).join('')}</div>
+      </div>
+      <div class="itemInfo">
+        <div class="itemTitle"><h2>${title(item)}</h2>
+          <span>${owned?(item===guns[0]?tr('Issued','Reglamentaria'):tr('Owned','En propiedad')):money(cost)}</span></div>
+        <p>${tr(...item.note)}</p>
+        <div class="specs">
+          ${stat(tr('Rounds','Balas'),kit.mag+' / '+kit.reserve)}
+          ${stat(tr('Sights','Mira'),mods.includes('reflex')?tr('Reflex','Réflex'):mods.includes('optic')?tr('Red dot','Punto rojo'):tr('Iron','Abierta'))}
+          ${stat(tr('Aim speed','Apuntado'),Math.round(100*kit.ads)+'%')}
+          ${stat(tr('Recoil','Retroceso'),Math.round(100*kit.kick)+'%')}
+        </div>
+        <button id="buy" ${needsSwitch||shortage>0||(!part&&fitted)?'disabled':''}>
+          ${needsSwitch?tr('Equip a compatible gun','Equipa un arma compatible'):shortage>0?tr('Need '+money(shortage)+' more','Faltan '+money(shortage)):label+(cost?' · '+money(cost):'')}
+        </button>
+      </div>`
+    get('buy').onclick=()=>{
+      const updated=career.state
+      if(updated.equipped!==state.equipped || updated.balance!==state.balance ||
+         (part && updated.builds[gun].includes(selected)!==fitted)){
+        render(tr('Loadout updated in another tab.','Equipo actualizado en otra pestaña.'))
+        return
+      }
+      const ok=owned?(part?career.toggle(selected):career.equip(gun)):
+        (part?career.buyAttachment(selected):career.buyGun(gun))
+      const action=part?(fitted?tr('Removed','Desmontado'):tr('Fitted','Montado')):tr('Equipped','Equipada')
+      render(ok?action+' · '+title(item):tr('Check your balance and selection.','Revisa el saldo y la selección.'))
+    }
+  }
+
+  function records(state) {
+    return `<div class="service">
+       <h2>${tr('Career','Historial')}</h2>
+       <h3>Westbridge Mall</h3>
+       <div class="recordStats">${tr('Missions complete','Misiones cumplidas')} <b>${state.completed}</b>
+       ${tr('Best rank','Mejor rango')} <b>${state.bestGrade||'—'}</b></div>
+       <div class="payScale">${['S','A','B','C','D','F'].map(grade=>
+         `<div>${grade}<b>${money(scoreMissionPay(grade))}</b></div>`).join('')}</div>
+       <p>${tr('Earn up to 20 time points. After 30 seconds inside, you lose a point every three seconds until containment. Parking, pauses and handoff do not count.',
+        'Gana hasta 20 puntos de tiempo. Después de 30 segundos dentro, pierdes un punto cada tres segundos hasta controlar la situación. El aparcamiento, las pausas y la entrega no cuentan.')}</p>
+       <h3>${tr('Save data','Datos guardados')}</h3>
+       <p>${tr('Your balance, gear and mission record save in this browser. Export a copy before moving the HTML file, changing devices or clearing site data.',
+        'Este navegador guarda el saldo, el equipo y el historial. Exporta una copia antes de mover el HTML, cambiar de dispositivo o borrar datos.')}</p>
+       <div class="fileButtons"><button id="saveCopy">${tr('Export save','Exportar')}</button>
+       <button id="loadCopy">${tr('Import save','Importar')}</button></div></div>`
+  }
+  function exportSave() {
+    const url=URL.createObjectURL(new Blob([career.backup()],{type:'application/json'}))
+    const link=document.createElement('a')
+    link.download='Lockdown-save.json'
+    link.href=url
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }
+  function importSave() {
+    const file=document.createElement('input')
+    file.type='file'
+    file.accept='.json,application/json'
+    file.onchange=async()=>{
+      if(!file.files.length)return
+      const chosen=file.files[0]
+      let text
+      try{if(chosen.size<=65536)text=await chosen.text()}catch{}
+      if(!root.isConnected||!showingSave)return
+      if(text && !confirm(tr('Replace this browser’s career with the selected save?',
+        '¿Reemplazar el historial del navegador con la copia seleccionada?')))return
+      if(text&&career.restore(text)){
+        selected=career.state.equipped
+        render(tr('Save restored','Partida restaurada'))
+      }else status(tr('Invalid save. Your career is unchanged.','Archivo no válido. El historial no cambió.'))
+    }
+    file.click()
+  }
+
+  function select(id) {
+    if(selected===id)return
+    control().setAttribute('aria-pressed','false')
+    selected=id
+    control().setAttribute('aria-pressed','true')
+    inspect(career.state)
+    status('')
+  }
+  function close() {
+    if(showingSave){showingSave=false;render()}
+    else back()
+  }
+
+  function render(message='') {
+    const state=career.state
+    armoryCounter()
+    root.innerHTML=`<header><i class="stripes"></i><h1>${tr('Armory','Armería')}</h1>
+      <div class="wallet">USD <b>${money(state.balance)}</b></div>
+      <button id="returnArmory">← ${tr('Back','Volver')}</button></header>
+      <div class="benchMain">${showingSave?records(state):inventory(state)}</div>
+      <footer><button id="careerFile">${showingSave?tr('Loadout','Equipo'):tr('Career & saves','Historial y datos')}</button>
+      <span id="benchStatus" role="status"></span><span class="storage" data-saved="${career.saved}">
+      ${career.saved?tr('Autosave on','Guardado automático'):tr('Temporary · export before closing','Temporal · exporta antes de cerrar')}</span></footer>`
+    get('returnArmory').onclick=close
+    get('careerFile').onclick=()=>{showingSave=!showingSave;render()}
+    if(showingSave){
+      get('saveCopy').onclick=exportSave
+      get('loadCopy').onclick=importSave
+      get('saveCopy').focus({preventScroll:true})
+    }else{
+      for(const button of root.querySelectorAll('[data-pick]')){
+        button.onfocus=button.onclick=()=>select(button.dataset.pick)
+      }
+      inspect(state)
+      focus(control())
+    }
+    status(message)
+  }
+  root.refresh=()=>render()
+  root.navigate=dir=>{
+    if(dir==='back'){close();return}
+    const active=document.activeElement,action=get('buy'),row=active.dataset.pick
+    if(dir==='select'){
+      if(row){if(!action.disabled)focus(action)}
+      else if(root.contains(active))active.click()
+      return
+    }
+    if(!showingSave){
+      if(row&&dir==='right'&&!action.disabled){focus(action);return}
+      if(active===action||row&&dir==='left'){focus(control());return}
+    }
+    const all=[...root.querySelectorAll('button:not(:disabled):not(#buy)')]
+    const step=dir==='down'||dir==='right'?1:-1
+    focus(all[(all.indexOf(active)+step+all.length)%all.length])
+  }
+  render()
+}

@@ -2,11 +2,43 @@
 
 ## Current release
 
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **81,560,986 bytes**. Its SHA-256 is `4e5452b786f25adb3d100cbff88d6dad3786057e328717a7de023e80797d6595`.
+
+See [Armory and saves](README.md#armory-and-saves) for the available equipment and backup controls and [Handoff and score](README.md#handoff-and-score) for the timing rules. McDonald’s is a separate Sandbox area with clear panes, seven hinged door leaves and a floor plan. The mall campaign and the shooter’s original equipment stay separate from the player collection.
+
+The production build uses [the armory](tools/release/armory/), [the restaurant](tools/release/restaurant/) and [the mission logic](tools/release/incident/mission.mjs). The standalone page embeds the new binary packs as text blocks outside the JavaScript module. The hosted build loads the corresponding content-hashed files in `dist/assets/` on demand. Copy the entire `dist/` directory when hosting. Both builds use the same player code. Careers use the `lockdownCareer.v1` local storage key. Export before changing the site's origin or the offline file's path.
+
+### Checking this release
+
+All 97 Node tests passed, including grade boundaries, save restoration, replay payouts, stock purchases, sight alignment, ammunition, restaurant collision, pack integrity and regression checks against the previous shooter model and firing code. After the normal build and tests below, run these checks with Python Playwright and Chromium. They use temporary browser profiles and loopback servers.
+
+```sh
+python3 tools/release/checks/armory.py
+MODE=CPU python3 tools/release/checks/restaurant.py
+MODE=Original python3 tools/release/checks/restaurant.py
+python3 tools/release/checks/hosted.py
+```
+
+### Reimporting artwork
+
+The checked-in model packs and inspection images are sufficient for ordinary builds. Only reimport when changing assets. The optional scripts use NumPy, SciPy, Pillow, meshoptimizer 0.2.30a0 and Playwright with Chromium. Supply the original files in place of the example paths.
+
+```sh
+python3 tools/release/armory/models.py /path/to/weapon-files
+python3 tools/release/armory/pack.py /path/to/optics-and-revolver
+python3 tools/release/restaurant/pack.py /path/to/gm_mcdonalds.glb
+python3 tools/release/armory/thumbnails.py
+```
+
+The weapon importer removes accessories and enclosed components, aligns the sights, and packs vertex attributes and textures for the game. Some meshes use constrained simplification. The restaurant retains its original surfaces with separate interactive door meshes and a new glass material. The [asset notes](README.md#assets-and-credits) list attribution and licensing information.
+
+## Previous incident release
+
 [Lockdown.html](Lockdown.html?raw=true) includes the incident update and runs offline. It is **19,454,690 bytes**. Its SHA-256 is `d9628a4fc2f6df7435391fe3698ba4ed5f691e031703035e44f266ce1bbdf470`.
 
 See the [player guide](README.md#mission) for witness reports, staged surrender, limited ammunition, the handoff, scoring and 5× replay. The [tutorial](README.md#training-and-sound) links six Sandbox exercises. The new [release scripts](tools/release/incident/) use the verified laptop module as their input. The English voices are stored together in `dialogue.mp3`, with clip offsets and lengths in seconds in `dialogue.json`. Both are embedded during the build.
 
-All 74 Node tests passed. The new checks cover witness conditions, genuine and false surrender, handoff inputs, scoring, replay, lesson progression, footstep direction and timing, the finite reserve and the embedded audio.
+All 74 Node tests passed at that stage. The checks cover witness conditions, genuine and false surrender, handoff inputs, scoring, replay, lesson progression, footstep direction and timing, the finite reserve and the embedded audio.
 
 ## Previous laptop release
 
@@ -67,7 +99,7 @@ sha256sum Lockdown.html
 3. `band.py` and `first.mjs` rebuild the first optimization pass as `.release/before.html`. This step adds scanline workers, WebGL visibility checks, lighting and HUD optimizations, and the tactical map colors from [support.js](tools/release/support.js).
 4. `smooth/raster.py` and `smooth/build.py` apply the stutter fixes. The Smooth module with the current menu is saved in `.release/smooth.html` for comparisons.
 5. [laptop/build.mjs](tools/release/laptop/build.mjs) applies the video settings, CPU worker, lighting and sky changes to the verified Smooth module. It leaves the shell, assets and license notices alone.
-6. [incident/build.mjs](tools/release/incident/build.mjs) applies the gameplay and audio changes to the verified `.release/laptop.html`. The build checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
+6. [incident/build.mjs](tools/release/incident/build.mjs) applies the gameplay, audio, armory and restaurant changes to the verified `.release/laptop.html`. The build checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
 
 | Recreated file | Bytes | SHA-256 |
 | --- | ---: | --- |
@@ -75,7 +107,7 @@ sha256sum Lockdown.html
 | First optimization | 19,081,499 | `699960becbca1e98c0923e93bec070dcf4c86e304822cadffc3e84091689f301` |
 | Smooth | 19,092,668 | `4566ddbd5109f9debd67372d084470ef3c7a703ebb82eacc31c37d762fc78dde` |
 | Laptop | 19,104,043 | `6a7bb12c7f68f90a4e027bc1fe8a1e62a30e3964274307e315420c197c8ad7fb` |
-| Incident update | 19,454,690 | `d9628a4fc2f6df7435391fe3698ba4ed5f691e031703035e44f266ce1bbdf470` |
+| Armory update | 81,560,986 | `4e5452b786f25adb3d100cbff88d6dad3786057e328717a7de023e80797d6595` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 
@@ -121,5 +153,5 @@ python3 tools/release/checks/summary.py
 - The AUG pivots at the stock in front of the suspect's shoulder. Hand placement and muzzle flash follow the pose. One confirmed head or neck hit stops the suspect. Shoulder and torso hits retain the two-hit rule.
 - Menus filter duplicate pointer clicks. Fullscreen activation is guarded during the transition and for 300 ms afterward. Deploy, restarts and redeployments show the briefing. Back cancels. Both menus use a bracketed title, a black selection strip and a separate Controls entry.
 - The mission starts outside the south entrance. The mall has two floors, escalators, 37 independently evacuating civilians and a randomized suspect and weapon. An aware, aligned suspect reacts in about 230 ms. Bursts, surrender and ragdolls are preserved. Glass permits sight and shots while blocking movement. The 15 m surrender distance is independent of rendering distance. Clarity beyond 15 m matters to the player.
-- Sandbox includes Free Play, South Entrance, Movement, Glock 17, Glass, Two Floors, Evacuation, Surrender, Suspect Behavior and Hit Reactions. The suspect weapon may be chosen or randomized. Tab, unassigned Y or the Sandbox pause menu opens the picker. Health recovery, targets and persistent results stay in Sandbox.
+- Sandbox includes Free Play, South Entrance, Movement, Firing range, Glass, Two Floors, Evacuation, Surrender, Suspect Behavior, Hit Reactions and McDonald’s. The suspect weapon may be chosen or randomized. Tab, unassigned Y or the Sandbox pause menu opens the picker. Health recovery, targets and persistent results stay in Sandbox.
 - Backtick pauses. Esc exits fullscreen and may release capture. A recapture click must never shoot. Xbox A selects in menus only. GameSir G7 Pro L5 and R5 toggle lean directly if exposed, or through D-pad left and right in GameSir Nexus. The [README](README.md) lists keyboard, controller and touch controls, asset credits and license notices.

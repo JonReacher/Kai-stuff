@@ -49,7 +49,7 @@ def main():
     checked(result, '6a7bb12c7f68f90a4e027bc1fe8a1e62a30e3964274307e315420c197c8ad7fb', 'Laptop release')
     run('node', here / 'incident/build.mjs')
     result = (work / 'incident.html').read_bytes()
-    checked(result, 'd9628a4fc2f6df7435391fe3698ba4ed5f691e031703035e44f266ce1bbdf470', 'Incident release')
+    checked(result, '4e5452b786f25adb3d100cbff88d6dad3786057e328717a7de023e80797d6595', 'Armory release')
     # The hosted entry uses the same program and a separate mall.bin.
     script = result.split(opening, 1)[1].split(closing, 1)[0]
     entry, = (dist / 'assets').glob('*.js')
@@ -58,6 +58,14 @@ def main():
     html = page.read_text(encoding='utf-8')
     if html.count(entry.name) != 1:
         raise SystemExit('Unexpected Vite entry point')
+    # Extract the same packs verified by the offline digest. Keep the hosted
+    # menu small and fetch each gun and map only on first use.
+    for pack in re.finditer(rb'<script type="text/plain" id="(pack-[a-z0-9]+-[a-f0-9]{12})">([^<]+)</script>', result):
+        data = base64.b64decode(pack[2], validate=True)
+        pack_name = pack[1].decode('ascii')
+        if not pack_name.endswith(hashlib.sha256(data).hexdigest()[:12]):
+            raise SystemExit(f'Unexpected {pack_name} content')
+        (dist / 'assets' / (pack_name + '.bin')).write_bytes(data)
     entry.write_bytes(script)
     entry.rename(entry.with_name(name))
     page.write_text(html.replace(entry.name, name), encoding='utf-8')

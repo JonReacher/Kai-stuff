@@ -1,10 +1,32 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified incident build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'d9628a4fc2f6df7435391fe3698ba4ed5f691e031703035e44f266ce1bbdf470')
+test('The offline release matches the verified armory build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'4e5452b786f25adb3d100cbff88d6dad3786057e328717a7de023e80797d6595')
+})
+test('Suspect gun profiles, model construction and firing patterns match the incident release',()=>{
+ const section=(a,b)=>{
+   const first=html.indexOf(a),end=html.indexOf(b,first)
+   assert.ok(first>=0 && end>first)
+   return createHash('sha256').update(html.slice(first,end)).digest('hex')
+ }
+ assert.equal(section('const ts={akm:','function Eh(A){'),'19f98e2bda5f71004763160402c7b911b4211efecaf6960c19b3b3d6aff28746')
+ assert.equal(section('const ti={burst:','const Tn=or*4'),'c8517262ad79266653f955b7e36483724a9643c5449bd97177c5cc04cbb46826')
+})
+test('Each selectable pack is embedded offline and loads independently on a host',()=>{
+ const packs=[...html.matchAll(/<script type="text\/plain" id="(pack-([a-z0-9]+)-([a-f0-9]{12}))">([^<]+)<\/script>/g)]
+ const ids=['gear','restaurant',...catalog.guns.map(g=>g.id).filter(id=>id!=='revolver')]
+ assert.deepEqual(packs.map(m=>m[2]),ids)
+ for(const [,name,id,hash,base64] of packs){
+   const data=Buffer.from(base64,'base64')
+   const folder=id==='restaurant'?'restaurant':id==='gear'?'armory':'armory/models'
+   assert.equal(createHash('sha256').update(data).digest('hex').slice(0,12),hash)
+   assert.ok(data.equals(fs.readFileSync(new URL('./release/'+folder+'/'+id+'.bin',import.meta.url))))
+   if(fs.existsSync('dist/index.html'))assert.ok(data.equals(fs.readFileSync('dist/assets/'+name+'.bin')))
+ }
 })
 test('The offline menu embeds one copy of the shared cover artwork',()=>{
  const cover=fs.readFileSync(new URL('../public/cover.webp',import.meta.url),'base64')

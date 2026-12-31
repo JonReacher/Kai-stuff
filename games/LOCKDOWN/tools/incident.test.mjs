@@ -79,8 +79,8 @@ test('No hints through walls, in fixed exercises, after closure or from stale re
   assert.equal(calls.length,0)
 })
 
-test('Scores reward safe outcomes and both optional tasks, independent of elapsed time',()=>{
-  const s={result:'Suspect surrendered',losses:0,evacuated:3,post:{secured:true,reported:true}}
+test('Scores reward safe outcomes and both optional tasks regardless of evacuees remaining',()=>{
+  const s={result:'Suspect surrendered',losses:0,evacuated:3,timer:27,post:{time:20,secured:true,reported:true}}
   assert.equal(scoreMission(s).grade,'S')
   assert.equal(scoreMission(s).total,100)
   s.evacuated=37
@@ -91,7 +91,41 @@ test('Scores reward safe outcomes and both optional tasks, independent of elapse
   assert.equal(scoreMission(s).total,75)
   s.post=null
   assert.equal(scoreMission(s).total,65)
-  for(s.result of ['Friendly fire','Civilians lost','Officer down'])assert.equal(scoreMission(s).grade,'F')
+})
+test('Only the response from mall entry to containment counts toward time points',()=>{
+  const s={result:'Suspect surrendered',losses:0,enteredAt:95,timer:400,post:{secured:true,reported:true}}
+  for(const [elapsed,points] of [[0,20],[30.99,20],[31,19],[33,19],[34,18],[87,1],[88,0],[272,0]]){
+    s.post.time=s.enteredAt+elapsed
+    const score=scoreMission(s)
+    assert.equal(score.seconds,Math.floor(elapsed))
+    assert.equal(score.speed,points)
+    assert.equal(score.total,80+points)
+  }
+  s.post.time=125
+  s.timer=3600
+  assert.equal(scoreMission(s).grade,'S')
+})
+test('Every successful mall grade has a distinct payout, with time deciding the cutoffs',()=>{
+  const s={result:'Suspect surrendered',losses:0,enteredAt:5,timer:200,post:{secured:true,reported:true}}
+  for(const [losses,seconds,total,grade,payout] of [
+    [0,30,100,'S',300],[0,31,99,'A',270],[0,60,90,'A',270],[0,61,89,'B',240],
+    [1,60,75,'B',240],[1,61,74,'C',210],[2,60,60,'C',210],[2,61,59,'D',180]
+  ]){
+    s.losses=losses
+    s.post.time=s.enteredAt+seconds
+    const score=scoreMission(s)
+    assert.deepEqual([score.total,score.grade,score.payout],[total,grade,payout])
+  }
+})
+test('Failure never earns response points or pay, and practice cannot earn money',()=>{
+  const s={losses:0,enteredAt:10,timer:14}
+  for(s.result of ['Friendly fire','Civilians lost','Officer down']){
+    const score=scoreMission(s)
+    assert.deepEqual([score.grade,score.speed,score.payout],['F',0,0])
+  }
+  s.sandbox={id:'free'}
+  s.result='Suspect surrendered'
+  assert.equal(scoreMission(s).payout,0)
 })
 test('The surrender hold must be released before securing, reporting or handing over', t=>{
   globalThis.matchMedia=()=>({matches:false})

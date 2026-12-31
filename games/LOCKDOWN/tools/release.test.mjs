@@ -3,8 +3,14 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createHash} from 'node:crypto'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified smooth build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'284cee560490971babca3f8c02ff8efc3a95d36bbdb7d468bcc0d2cdb21b8208')
+test('The offline release matches the verified menu build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'2780e4504369cf579fc7df3d799ce3f3892754923ba9aa04f7ced7530e17d9a6')
+})
+test('The offline menu embeds one copy of the shared cover artwork',()=>{
+ const cover=fs.readFileSync(new URL('../public/cover.webp',import.meta.url),'base64')
+ const css=html.match(/<style>([\s\S]*?)<\/style>/)[1]
+ assert.equal(css.split('data:image/webp;base64,'+cover).length-1,1)
+ assert.ok(!css.includes('cover.webp'))
 })
 test('The offline asset pack still matches public/mall.bin',()=>{
  const pack=html.match(/id="baked">([^<]+)</)[1]

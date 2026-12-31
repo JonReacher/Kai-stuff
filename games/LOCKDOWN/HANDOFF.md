@@ -2,18 +2,20 @@
 
 ## Current release
 
-The performance work is complete. The player uses the downloaded, self-contained HTML offline on a Lenovo Yoga C740 with 12 GB of RAM and a 1.60 GHz Core i5. They reported stutter with **Fast**, **Native** and **floor reflections off**. The performance pass kept graphics settings, resolution, gameplay and controls intact. Further performance on the laptop is unverified.
+The main and pause menus share [one cover](public/cover.webp) and [one stylesheet](src/menu.css). A blue outline marks the officer aiming a Glock and a red outline marks the suspect holding an AK. Both figures are faceless. The buttons sit between them in landscape and above them in portrait. A single black strip marks the selection.
 
-- [Lockdown.html](Lockdown.html?raw=true) is the playable file in [JonReacher/Kai-stuff](https://github.com/JonReacher/Kai-stuff/tree/main/games/LOCKDOWN). Its bytes match the download previously called `Lockdown-Smooth.html`.
-- Size is **19,521,276 bytes**. SHA-256 is `284cee560490971babca3f8c02ff8efc3a95d36bbdb7d468bcc0d2cdb21b8208`.
-- The surrounding interface, artwork, packed assets and notices match the uploaded game. All assets needed to play are embedded. The player needs only the HTML.
+The player uses the downloaded, self-contained HTML offline on a Lenovo Yoga C740 with 12 GB of RAM and a 1.60 GHz Core i5. They reported stutter with **Fast**, **Native** and **floor reflections off**. The performance pass kept graphics settings, resolution, gameplay and controls intact. Further performance on the laptop is unverified.
+
+- [Lockdown.html](Lockdown.html?raw=true) is the playable file in [JonReacher/Kai-stuff](https://github.com/JonReacher/Kai-stuff/tree/main/games/LOCKDOWN).
+- Size is **19,159,003 bytes**. SHA-256 is `2780e4504369cf579fc7df3d799ce3f3892754923ba9aa04f7ced7530e17d9a6`.
+- Only the menu CSS and embedded cover changed from the performance release (`22bc90d`). The game module, packed assets and notices are byte-identical to that build. The player needs only the HTML.
 - Fast prefers hardware WebGL 2 and falls back to WebAssembly SIMD. The counter shows **WEBGL** or **FAST** respectively. The player's actual renderer is unknown. **Original** requests WebGL 2. Native remains the default scale. Reflections are enabled by default and can be turned off. A different local filename may have separate browser settings.
 
 ## Source history and rebuild
 
-The last GitHub source revision available before this save was `45c5c24370e48e4f70d2b381b55fd945c1735f9f`. The prior handoff attributed four newer fixes to local commit `053c0f88f3f343058bae758809dca470680c406e`. The player supplied its verified HTML. The separate source checkout and its 49-test suite were unavailable. The release incorporates the fixes through the uploaded module.
+The performance release was based on `45c5c24370e48e4f70d2b381b55fd945c1735f9f`. The prior handoff attributed four newer fixes to local commit `053c0f88f3f343058bae758809dca470680c406e`. The player supplied its verified HTML. The separate source checkout and its 49-test suite were unavailable. The release incorporates the fixes through the uploaded module.
 
-**The files under `src/` predate those four fixes.** Running `npm run dev` opens that older development version. To play or compare the current game, use the checked-in HTML or `npm run preview` after a successful release build. For future work in the modular sources, reconcile them with the uploaded module and the two optimization passes before making a new release.
+**The JavaScript under `src/` predates those four fixes.** Running `npm run dev` opens that older development version. To play or compare the current game, use the checked-in HTML or `npm run preview` after a successful release build. For future work in the modular sources, reconcile them with the uploaded module and the two optimization passes before making a new release.
 
 From `games/LOCKDOWN`, use Node.js 22.12 or later, npm and Python 3. The verified environment used Node 24 and Python 3.12. WABT 1.0.39 is pinned in the npm lockfile.
 
@@ -24,19 +26,19 @@ npm test
 sha256sum Lockdown.html
 ```
 
-1. Vite and `tools/offline.mjs` recreate the original GitHub shell, assets and notices in `.release/source.html`. The package step checks that input before using the newer module. The source-only command `npm run build:source` stops here and also writes the older build to `dist/`.
-2. [tools/release/build.py](tools/release/build.py) inserts the compressed JavaScript module from `053c0f8.js.gz`. This recreates the exact upload, including its embedded WebAssembly, as `.release/uploaded.html`.
+1. Vite and `tools/offline.mjs` package the menu, assets and notices in `.release/source.html`. The package step checks that input before using the newer module. The source-only command `npm run build:source` stops here and also writes the older build to `dist/`.
+2. [tools/release/build.py](tools/release/build.py) inserts the compressed JavaScript module from `053c0f8.js.gz`. This pairs the updated menu with the uploaded module and its embedded WebAssembly in `.release/uploaded.html`.
 3. `band.py` and `first.mjs` rebuild the first optimization pass as `.release/before.html`. It added scanline workers, WebGL visibility checks, and lighting and HUD optimizations.
 4. `smooth/raster.py` and `smooth/build.py` apply the stutter fixes. The build checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
 
-| Recreated file | Bytes | SHA-256 |
+| Build stage | Bytes | SHA-256 |
 | --- | ---: | --- |
-| Uploaded game | 19,559,730 | `380eae1c52f651e514f99b07d15e5a3df2af24d79833b79ebc0210f5c2c86965` |
-| First optimization | 19,510,107 | `fb9f0f489474ddb1921fcb37e758b95206193556a47bd02302ac373442e8e79a` |
+| Uploaded module with new menu | 19,197,457 | `0f3a8ee03e38a67715f355b006a09fd5ef10673e1a2b214d51b5066015a21120` |
+| First optimization | 19,147,834 | `7a903d724a2c7666ef96d39a8e3c2709f257e07d8790fd78d7c492df7caa27cd` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 
-## What changed in the latest pass
+## Performance improvements carried forward
 
 - **WebGL** keeps the crowd index buffer resident, submits consecutive ranges of visible characters and skips obscured characters using conservative bounds. It uses ordinary indexed draws when multi-draw is unavailable. It also skips groups of scenery outside the view and compiles materials during loading.
 - **CPU renderer** distributes full-resolution rows among the main thread and up to three workers, balances row ranges by measured work and keeps each worker's stationary color and depth cache. Packed commands reduce per-frame allocations. Bounds tests reject static geometry outside a worker's rows. If workers fail, rendering continues on the main thread. Each extra worker reserved about 165 MiB of WebAssembly memory in the 1080p mall test.
@@ -44,9 +46,9 @@ The transformations depend on specific bundle identifiers and WebAssembly layout
 
 ## Verification
 
-The 48 repository tests include 44 tests of the existing source tree and four release checks covering the file digest, embedded assets, WebAssembly exports and scanline rendering. The previous handoff's 49-test result applies to the earlier local source revision.
+All 49 repository tests passed, including five release checks for the file digest, embedded menu art, asset pack, WebAssembly exports and scanline rendering. Offline Chromium checks covered the main and pause menus at 14 viewport sizes, mission launch, pause, settings, resume, return to the main menu, Spanish labels and switching between an emulated gamepad and keyboard.
 
-The final comparison used Fast, Native, reflections off and 1920 × 1080 in cloud Chromium. Both versions followed the same input sequence in Free Play, South Entrance and Hit Reactions. Times are milliseconds per frame. Lower is faster.
+The performance release comparison used Fast, Native, reflections off and 1920 × 1080 in cloud Chromium. Both versions followed the same input sequence in Free Play, South Entrance and Hit Reactions. Times are milliseconds per frame. Lower is faster.
 
 | CPU fallback measurement | First optimization | Current release |
 | --- | ---: | ---: |
@@ -72,7 +74,7 @@ python3 tools/release/checks/summary.py
 ## Behavior carried forward
 
 - The AUG pivots at the stock in front of the suspect's shoulder. Hand placement and muzzle flash follow the pose. One confirmed head or neck hit stops the suspect. Shoulder and torso hits retain the two-hit rule.
-- Menus filter duplicate pointer clicks. Fullscreen activation is guarded during the transition and for 300 ms afterward. Deploy, restarts and redeployments show the briefing. Back cancels. The bracketed title, surveillance artwork, black strips, red selection, pause menu and separate Controls entry remain intact.
+- Menus filter duplicate pointer clicks. Fullscreen activation is guarded during the transition and for 300 ms afterward. Deploy, restarts and redeployments show the briefing. Back cancels. Both menus retain the bracketed title and separate Controls entry.
 - The mission starts outside the south entrance. The mall has two floors, escalators, 37 independently evacuating civilians and a randomized suspect and weapon. An aware, aligned suspect reacts in about 230 ms. Bursts, surrender and ragdolls are preserved. Glass permits sight and shots while blocking movement. The 15 m surrender distance is independent of rendering distance. Clarity beyond 15 m matters to the player.
 - Sandbox includes Free Play, South Entrance, Movement, Glock 17, Glass, Two Floors, Evacuation, Surrender, Suspect Behavior and Hit Reactions. The suspect weapon may be chosen or randomized. Tab, unassigned Y or the Sandbox pause menu opens the picker. Health recovery, targets and persistent results stay in Sandbox.
 - Backtick pauses. Esc exits fullscreen and may release capture. A recapture click must never shoot. Xbox A selects in menus only. GameSir G7 Pro L5 and R5 toggle lean directly if exposed, or through D-pad left and right in GameSir Nexus. The [README](README.md) lists keyboard, controller and touch controls, asset credits and license notices.

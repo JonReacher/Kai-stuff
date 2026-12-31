@@ -6020,7 +6020,9 @@ action(e,t){const n=this.focus(),i=this.p;this.prompt=i.loading?"Reloading":i.ma
       this.move(e,t)
       if(this.post){handoffTick(this,e,t);if(this.finished)return}
       else if(this.ending>0){if(this.prompt="",this.sandbox||(this.ending-=e),this.ending<=0){this.end(this.result);return}}else this.incoming||this.action(e,t),!this.ending&&this.sandbox?.live!==!1&&this.hostile(e);this.sandbox?.update(this),this.civilians(e);if(this.enemy?.root.visible)incidentStep(this,this.enemy,e,true);for(const n of this.actors){if(!n.root.visible)continue;const i=ut(this.p,n);n.skip+=e,!(i>31&&n!==this.enemy&&!n.ragdoll&&n.skip<(i>57?.083:.041))&&(n.animate(n.skip),n.skip=0,n.root.updateMatrixWorld(!0))}if(this.drop){const n=this.drop;n.elapsed+=e;const i=dt(n.elapsed/Math.sqrt(Math.max(.01,n.origin.y-n.end.y)/4.905));n.gun.position.lerpVectors(n.origin,n.end,i),n.gun.position.y=Gt(n.origin.y,n.end.y,i*i),n.gun.quaternion.slerpQuaternions(n.from,n.to,i),n.gun.updateMatrixWorld(!0),i===1&&(this.drop=null,this.sound.click())}for(const n of this.shells){const i=n.userData;n.position.y<=i.ground||(i.v.y-=e*9.81,n.position.addScaledVector(i.v,e),n.rotation.x+=e*18,n.position.y<i.ground&&(n.position.y=i.ground,n.rotation.x=Math.PI/2),n.updateMatrixWorld(!0))}this.shadows();incidentReplay.record(this)}}}function scoreMissionPay(grade) {
-  return {S:300,A:270,B:240,C:210,D:180,F:0}[grade]
+  // Calculate from S and round once so rounding never accumulates across tiers.
+  const steps=['S','A','B','C','D'].indexOf(grade)
+  return steps<0 ? 0 : Math.round(300 / 1.3**steps)
 }
 function witnessReport(s, person) {
   if ((s.sandbox && s.sandbox.id !== 'free') || s.ending || s.post || s.finished ||
@@ -6747,7 +6749,7 @@ function armoryBrief(tr) {
   const text=tr('Contain the threat within 30 seconds of entry for full time points.',
     'Controla la situación en 30 segundos desde la entrada para obtener todos los puntos de tiempo.')
   return `<div class="mrow"><span>${kit.gun.name} · ${kit.mag} / ${kit.reserve}</span>
-    <strong>${tr('Mission pay','Pago')} · $180 – $300</strong></div><p>${text}</p>`
+    <strong>${tr('Mission pay','Pago')} · $${scoreMissionPay('D')} – $${scoreMissionPay('S')}</strong></div><p>${text}</p>`
 }
 function armoryCounter(css) {
   const get=id=>document.getElementById(id)

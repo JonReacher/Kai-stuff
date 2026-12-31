@@ -5,7 +5,7 @@ import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
 test('The offline release matches the verified armory build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'4e5452b786f25adb3d100cbff88d6dad3786057e328717a7de023e80797d6595')
+ assert.equal(createHash('sha256').update(html).digest('hex'),'17b7634937af8a175247da8ad79e5762921a70b5043c15438147f529031e5fce')
 })
 test('Suspect gun profiles, model construction and firing patterns match the incident release',()=>{
  const section=(a,b)=>{

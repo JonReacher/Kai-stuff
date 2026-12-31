@@ -46,7 +46,9 @@ function showResponse(s) {
 }
 
 export function scoreMissionPay(grade) {
-  return {S:300,A:270,B:240,C:210,D:180,F:0}[grade]
+  // Calculate from S and round once so rounding never accumulates across tiers.
+  const steps=['S','A','B','C','D'].indexOf(grade)
+  return steps<0 ? 0 : Math.round(300 / 1.3**steps)
 }
 
 export function scoreMission(s) {

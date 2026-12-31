@@ -2,7 +2,7 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **81,560,986 bytes**. Its SHA-256 is `4e5452b786f25adb3d100cbff88d6dad3786057e328717a7de023e80797d6595`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **81,561,158 bytes**. Its SHA-256 is `17b7634937af8a175247da8ad79e5762921a70b5043c15438147f529031e5fce`.
 
 See [Armory and saves](README.md#armory-and-saves) for the available equipment and backup controls and [Handoff and score](README.md#handoff-and-score) for the timing rules. McDonald’s is a separate Sandbox area with clear panes, seven hinged door leaves and a floor plan. The mall campaign and the shooter’s original equipment stay separate from the player collection.
 
@@ -10,7 +10,7 @@ The production build uses [the armory](tools/release/armory/), [the restaurant](
 
 ### Checking this release
 
-All 97 Node tests passed, including grade boundaries, save restoration, replay payouts, stock purchases, sight alignment, ammunition, restaurant collision, pack integrity and regression checks against the previous shooter model and firing code. After the normal build and tests below, run these checks with Python Playwright and Chromium. They use temporary browser profiles and loopback servers.
+All 98 Node tests passed, including grade boundaries, preservation of earlier earnings, save restoration, replay payouts, stock purchases, sight alignment, ammunition, restaurant collision, pack integrity and regression checks against the previous shooter model and firing code. After the normal build and tests below, run these checks with Python Playwright and Chromium. They use temporary browser profiles and loopback servers.
 
 ```sh
 python3 tools/release/checks/armory.py
@@ -113,7 +113,7 @@ sha256sum Lockdown.html
 | First optimization | 19,081,499 | `699960becbca1e98c0923e93bec070dcf4c86e304822cadffc3e84091689f301` |
 | Smooth | 19,092,668 | `4566ddbd5109f9debd67372d084470ef3c7a703ebb82eacc31c37d762fc78dde` |
 | Laptop | 19,104,043 | `6a7bb12c7f68f90a4e027bc1fe8a1e62a30e3964274307e315420c197c8ad7fb` |
-| Armory update | 81,560,986 | `4e5452b786f25adb3d100cbff88d6dad3786057e328717a7de023e80797d6595` |
+| Armory update | 81,561,158 | `17b7634937af8a175247da8ad79e5762921a70b5043c15438147f529031e5fce` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

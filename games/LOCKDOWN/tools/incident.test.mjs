@@ -105,11 +105,11 @@ test('Only the response from mall entry to containment counts toward time points
   s.timer=3600
   assert.equal(scoreMission(s).grade,'S')
 })
-test('Every successful mall grade has a distinct payout, with time deciding the cutoffs',()=>{
+test('Mall pay falls by a factor of 1.3 per grade at the timing and score cutoffs',()=>{
   const s={result:'Suspect surrendered',losses:0,enteredAt:5,timer:200,post:{secured:true,reported:true}}
   for(const [losses,seconds,total,grade,payout] of [
-    [0,30,100,'S',300],[0,31,99,'A',270],[0,60,90,'A',270],[0,61,89,'B',240],
-    [1,60,75,'B',240],[1,61,74,'C',210],[2,60,60,'C',210],[2,61,59,'D',180]
+    [0,30,100,'S',300],[0,31,99,'A',231],[0,60,90,'A',231],[0,61,89,'B',178],
+    [1,60,75,'B',178],[1,61,74,'C',137],[2,60,60,'C',137],[2,61,59,'D',105]
   ]){
     s.losses=losses
     s.post.time=s.enteredAt+seconds

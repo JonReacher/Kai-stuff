@@ -49,7 +49,7 @@ def main():
     checked(result, '6a7bb12c7f68f90a4e027bc1fe8a1e62a30e3964274307e315420c197c8ad7fb', 'Laptop release')
     run('node', here / 'incident/build.mjs')
     result = (work / 'incident.html').read_bytes()
-    checked(result, '4e5452b786f25adb3d100cbff88d6dad3786057e328717a7de023e80797d6595', 'Armory release')
+    checked(result, '17b7634937af8a175247da8ad79e5762921a70b5043c15438147f529031e5fce', 'Armory release')
     # The hosted entry uses the same program and a separate mall.bin.
     script = result.split(opening, 1)[1].split(closing, 1)[0]
     entry, = (dist / 'assets').glob('*.js')

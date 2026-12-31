@@ -46,10 +46,16 @@ with sync_playwright() as p:
     page = open_game()
     assert save()['balance'] == 0
     page.click('#armory')
+    page.click('#careerFile')
+    assert page.locator('.payScale > div').all_text_contents() == [
+        'S$300', 'A$231', 'B$178', 'C$137', 'D$105', 'F$0'
+    ]
+    page.click('#careerFile')
     page.click('[data-pick=g19]')
     assert page.is_disabled('#buy')
     page.keyboard.press('Escape')
     page.click('#deploy')
+    assert '$105 – $300' in page.text_content('#details')
     page.click('#startMission')
     page.wait_for_function('window.session?.lot && !document.querySelector("#hud").hidden')
     print('Deployed with issued sidearm', flush=True)
@@ -59,29 +65,30 @@ with sync_playwright() as p:
     page.wait_for_function('!!window.session?.enemy')
     page.keyboard.up('f')
     page.wait_for_selector('#responseClock:not(:empty)')
-    # Simulate a clean 24-second containment, then take an extra minute
-    # for the handoff. Replay must not duplicate the resulting S payment.
+    # A clean 61-second containment scores 89. An extra minute for the
+    # handoff must leave the B payment intact, and replay must not double it.
     page.evaluate("""()=>{
         const s=window.session
-        s.timer=s.enteredAt+24
+        s.timer=s.enteredAt+61
         s.resolve(true)
         s.post.secured=s.post.reported=true
         s.timer+=60
         s.end(s.result)
     }""")
     page.wait_for_selector('#missionPay')
-    assert page.text_content('#scoreLine strong') == 'S'
-    assert save()['balance'] == 300
+    assert page.text_content('#scoreLine strong') == 'B'
+    assert page.locator('#missionPay b').all_text_contents() == ['$178', '$178']
+    assert save()['balance'] == 178
     page.click('#replay')
     page.wait_for_selector('dialog[open]')
     page.keyboard.press('Escape')
     page.click('#quit')
-    assert save()['balance'] == 300
+    assert save()['balance'] == 178
     print('Mission payout and replay OK', flush=True)
 
     page.click('#armory')
     buy('mag')
-    assert save()['balance'] == 251
+    assert save()['balance'] == 129
     page.click('#careerFile')
     with page.expect_download() as exported:
         page.click('#saveCopy')
@@ -90,7 +97,7 @@ with sync_playwright() as p:
     page.close()
     page = open_game()
     assert save()['builds']['g17'] == ['mag']
-    assert save()['balance'] == 251
+    assert save()['balance'] == 129
     page.click('#armory')
     buy('mag')
     assert save()['builds']['g17'] == []

@@ -1,13 +1,14 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createCareer} from './release/armory/career.mjs'
+import {scoreMissionPay} from './release/incident/mission.mjs'
 
 const catalog={
   guns:[{id:'issued',price:0},{id:'new',price:400,compatible:['dot','light']}],
   attachments:[{id:'dot',slot:'optic',price:100},{id:'scope',slot:'optic',price:300},{id:'light',slot:'rail',price:140}]
 }
-const S={success:true,grade:'S',payout:300}
-const B={success:true,grade:'B',payout:240}
+const S={success:true,grade:'S',payout:scoreMissionPay('S')}
+const B={success:true,grade:'B',payout:scoreMissionPay('B')}
 function storage(){
   const items=new Map()
   return {
@@ -20,18 +21,28 @@ function storage(){
 test('The same debrief pays only once, even after replay. A retry can earn a new payout.',()=>{
   const career=createCareer(catalog,storage())
   const session={post:{},sandbox:null}
-  assert.equal(career.settle(session,B),240)
-  assert.equal(career.settle(session,B),240)
+  assert.equal(career.settle(session,B),178)
+  assert.equal(career.settle(session,B),178)
   session.post={}
-  assert.equal(career.settle(session,S),540)
+  assert.equal(career.settle(session,S),478)
   session.post={}
-  assert.equal(career.settle(session,B),780)
+  assert.equal(career.settle(session,B),656)
   assert.equal(career.state.bestGrade,'S')
   assert.equal(career.state.completed,3)
-  assert.equal(career.settle({sandbox:{id:'free'},post:{}},S),780)
-  assert.equal(career.settle({post:{}},{success:false,grade:'F',payout:0}),780)
-  assert.equal(career.settle({post:null},B),780)
+  assert.equal(career.settle({sandbox:{id:'free'},post:{}},S),656)
+  assert.equal(career.settle({post:{}},{success:false,grade:'F',payout:0}),656)
+  assert.equal(career.settle({post:null},B),656)
   assert.equal(career.state.completed,3)
+})
+
+test('A career keeps earlier earnings when the mission pay scale changes',()=>{
+  const store=storage()
+  const earlier=createCareer(catalog,store)
+  earlier.settle({post:{}},{success:true,grade:'B',payout:240})
+  const current=createCareer(catalog,store)
+  assert.equal(current.state.balance,240)
+  assert.equal(current.settle({post:{}},B),418)
+  assert.equal(createCareer(catalog,store).state.balance,418)
 })
 
 test('Purchases check affordability, ownership and compatibility. A new gun is stock.',()=>{
@@ -71,11 +82,11 @@ test('Purchases check affordability, ownership and compatibility. A new gun is s
 test('Open tabs see the latest balance before a transaction and respect a cleared save',()=>{
   const store=storage()
   const first=createCareer(catalog,store), second=createCareer(catalog,store)
-  first.settle({post:{}},B)
+  first.settle({post:{}},S)
   assert.equal(second.buyAttachment('light'),true)
   assert.equal(first.buyAttachment('light'),false)
   assert.equal(first.buyAttachment('dot'),true)
-  assert.equal(second.state.balance,0)
+  assert.equal(second.state.balance,60)
   assert.deepEqual(second.state.attachments,['light','dot'])
   store.removeItem(first.key)
   assert.equal(first.settle({post:{}},S),300)
@@ -89,8 +100,8 @@ test('Temporary saves survive storage failures in memory and transfer to a fresh
   store.setItem=()=>{throw new Error('quota')}
   assert.equal(career.buyAttachment('dot'),true)
   assert.equal(career.saved,false)
-  assert.equal(career.state.balance,140)
-  assert.equal(career.settle({post:{}},B),380)
+  assert.equal(career.state.balance,78)
+  assert.equal(career.settle({post:{}},B),256)
   const blocked=createCareer(catalog,{getItem(){throw new Error('disabled')}})
   assert.equal(blocked.saved,false)
   assert.equal(blocked.restore(career.backup()),true)

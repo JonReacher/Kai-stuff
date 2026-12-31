@@ -98,13 +98,15 @@ Containment earns 20 points. Civilian safety is worth up to 40, with 15 deducted
 
 The response clock starts when you enter the mall and stops at containment. Parking, pauses and handoff time are excluded. You keep all 20 response points through 00:30. At 00:31 you lose one point, then one more every three seconds until the time bonus reaches zero at 01:28. Each successful mission pays once at debrief.
 
+S pays $300. For each grade below S, divide by 1.3 and round the final payout to the nearest dollar. Failed missions pay nothing.
+
 | Grade | Score | Pay |
 | --- | --- | ---: |
 | S | 100 | $300 |
-| A | 90–99 | $270 |
-| B | 75–89 | $240 |
-| C | 60–74 | $210 |
-| D | Below 60 on success | $180 |
+| A | 90–99 | $231 |
+| B | 75–89 | $178 |
+| C | 60–74 | $137 |
+| D | Below 60 on success | $105 |
 | F | Mission failed | $0 |
 
 ### Debrief and replay

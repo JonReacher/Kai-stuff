@@ -23,7 +23,7 @@ export function armoryBrief(tr) {
   const text=tr('Contain the threat within 30 seconds of entry for full time points.',
     'Controla la situación en 30 segundos desde la entrada para obtener todos los puntos de tiempo.')
   return `<div class="mrow"><span>${kit.gun.name} · ${kit.mag} / ${kit.reserve}</span>
-    <strong>${tr('Mission pay','Pago')} · $180 – $300</strong></div><p>${text}</p>`
+    <strong>${tr('Mission pay','Pago')} · $${scoreMissionPay('D')} – $${scoreMissionPay('S')}</strong></div><p>${text}</p>`
 }
 
 export function armoryMenu(detail,tr,back) {

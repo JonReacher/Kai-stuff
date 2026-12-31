@@ -19,6 +19,12 @@ MODE=Original python3 tools/release/checks/restaurant.py
 python3 tools/release/checks/hosted.py
 ```
 
+The optional timing check waits for the software rendering worker before sampling. On a cloud CPU with Chromium reporting four hardware threads and 4 GB of memory, 24 moving frames at 960 × 540 averaged 112 ms in the restaurant and 63 ms at the south entrance. This short run measures the software fallback with the stock Glock. It excludes frame scheduling and dynamic resolution. Use accelerated WebGL where available. No physical laptop or GPU performance was measured.
+
+```sh
+ORDER=after LAPTOP=1 WIDTH=960 SAMPLE=24 python3 tools/release/checks/stops.py restaurant entry
+```
+
 ### Reimporting artwork
 
 The checked-in model packs and inspection images are sufficient for ordinary builds. Only reimport when changing assets. The optional scripts use NumPy, SciPy, Pillow, meshoptimizer 0.2.30a0 and Playwright with Chromium. Supply the original files in place of the example paths.

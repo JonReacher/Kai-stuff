@@ -49,7 +49,15 @@ with sync_playwright() as p:
    pg.locator('#demoGun').select_option('aug')
    pg.locator('[data-demo='+scene+']').click()
    pg.locator('#hud').wait_for(state='visible')
-   pg.wait_for_timeout(450)
+   # The synchronous timing loop would otherwise starve the worker's ready
+   # message on machines where loading the larger packs takes over 450 ms.
+   if laptop:
+    pg.wait_for_function('''()=>{
+      const info=testView().r.info
+      return info.blocked || info.lanes>0 && info.ready
+    }''')
+   else:
+    pg.wait_for_timeout(450)
    print(label,scene,pg.evaluate('()=>[navigator.hardwareConcurrency,navigator.deviceMemory,testView().r.cpu,testView().r.info]'),flush=True)
    out=pg.evaluate('''async sample=>{
     const {s,r,cam,render}=testView(),canvas=r.domElement

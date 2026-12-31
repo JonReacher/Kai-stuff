@@ -4,7 +4,7 @@ import {test} from 'node:test'
 import {createHash} from 'node:crypto'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
 test('The offline release matches the verified menu build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'1b3b464e9f376b0b82a86d630daf7c8c6808902e60a2254b606c555fcadbef53')
+ assert.equal(createHash('sha256').update(html).digest('hex'),'8e95e805f2c400687734ecfcded6b9113fdabcc0d1ebf4a3e4b8231db392b91c')
 })
 test('The offline menu embeds one copy of the shared cover artwork',()=>{
  const cover=fs.readFileSync(new URL('../public/cover.webp',import.meta.url),'base64')

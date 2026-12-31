@@ -7,7 +7,7 @@ The main and pause menus share [one cover](public/cover.webp) and [one styleshee
 The player uses the downloaded, self-contained HTML offline on a Lenovo Yoga C740 with 12 GB of RAM and a 1.60 GHz Core i5. They reported stutter with **Fast**, **Native** and **floor reflections off**. The performance pass kept graphics settings, resolution, gameplay and controls intact. Further performance on the laptop is unverified.
 
 - [Lockdown.html](Lockdown.html?raw=true) is the playable file in [JonReacher/Kai-stuff](https://github.com/JonReacher/Kai-stuff/tree/main/games/LOCKDOWN).
-- Size is **19,091,091 bytes**. SHA-256 is `1b3b464e9f376b0b82a86d630daf7c8c6808902e60a2254b606c555fcadbef53`.
+- Size is **19,092,603 bytes**. SHA-256 is `8e95e805f2c400687734ecfcded6b9113fdabcc0d1ebf4a3e4b8231db392b91c`.
 - Only the menu CSS and embedded cover changed from the performance release (`22bc90d`). The game module, packed assets and notices are byte-identical to that build. The player needs only the HTML.
 - Fast prefers hardware WebGL 2 and falls back to WebAssembly SIMD. The counter shows **WEBGL** or **FAST** respectively. The player's actual renderer is unknown. **Original** requests WebGL 2. Native remains the default scale. Reflections are enabled by default and can be turned off. A different local filename may have separate browser settings.
 
@@ -33,8 +33,8 @@ sha256sum Lockdown.html
 
 | Build stage | Bytes | SHA-256 |
 | --- | ---: | --- |
-| Uploaded module with new menu | 19,129,545 | `5479f293c38e196779b1987ed56e2feba3100d895a4d638fef0ecded0c5deacf` |
-| First optimization | 19,079,922 | `1bc082b3f6dff01b0054db6ddc12def23231c6a939b97c5247b12ca7c3e69bff` |
+| Uploaded module with new menu | 19,131,057 | `91861a0afd62030e621f74da2f7461198594010c04fc8198e731611c40b46e0b` |
+| First optimization | 19,081,434 | `4d496db4d4a495592c2329fd7c9aac83f35277671a401ba07c20a90db8c6a653` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

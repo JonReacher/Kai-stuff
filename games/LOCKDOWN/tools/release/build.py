@@ -24,6 +24,23 @@ def run(*args):
     subprocess.run(args, check=True)
 
 
+def minimal_hud(html):
+    # The hosted and offline builds share the same verified Vite shell.
+    start = html.index(b'<section id="hud"')
+    end = html.index(b'</section>', start)
+    hud = html[start:end]
+    for pattern, replacement in [
+        (rb' <div id="location">.*\n', b''),
+        (rb' <div id="compass">.*\n', b''),
+        (rb'<span id="stance"></span>', b''),
+        (rb'<div id="reticle">.*?</div>', b'<div id="aimDot" hidden></div>'),
+    ]:
+        hud, count = re.subn(pattern, replacement, hud)
+        if count != 1:
+            raise SystemExit(f'Unexpected HUD markup for {pattern!r}')
+    return html[:start] + hud + html[end:]
+
+
 def main():
     # Refuse to silently discard edits to the older Vite source tree.
     source = (work / 'source.html').read_bytes()
@@ -48,14 +65,15 @@ def main():
     result = (work / 'laptop.html').read_bytes()
     checked(result, '6a7bb12c7f68f90a4e027bc1fe8a1e62a30e3964274307e315420c197c8ad7fb', 'Laptop release')
     run('node', here / 'incident/build.mjs')
-    result = (work / 'incident.html').read_bytes()
-    checked(result, 'a4fd28e2346b852df746e1f375b24c6208d59a27ad36d23cba5c7e63d2b5921d', 'Loadouts and barricade mission release')
+    result = minimal_hud((work / 'incident.html').read_bytes())
+    (work / 'incident.html').write_bytes(result)
+    checked(result, 'e7302e08602f9ab69138c56ba10bcb887fcf3a53df8d09a8c865b25efab4ec2b', 'Sandbox and gunplay release')
     # The hosted entry uses the same program and a separate mall.bin.
     script = result.split(opening, 1)[1].split(closing, 1)[0]
     entry, = (dist / 'assets').glob('*.js')
     name = 'index-' + hashlib.sha256(script).hexdigest()[:12] + '.js'
     page = dist / 'index.html'
-    html = page.read_text(encoding='utf-8')
+    html = minimal_hud(page.read_bytes()).decode('utf-8')
     if html.count(entry.name) != 1:
         raise SystemExit('Unexpected Vite entry point')
     # Extract the same packs verified by the offline digest. Keep the hosted

@@ -74,7 +74,7 @@ def check(browser, engine):
         fps = page.text_content('#fps')
         assert ('CPU' if engine == 'CPU' else 'WEBGL') in fps, fps
         capture('spawn')
-        status('Loaded ' + page.text_content('#objective') + ' / ' + fps)
+        status('Loaded ' + page.evaluate('session.sandbox.name') + ' / ' + fps)
 
         walk_until('session.p.x>-16.1')
         assert page.evaluate('session.p.x') < -15.85
@@ -121,7 +121,7 @@ def check(browser, engine):
         assert 'barricaded' in page.inner_text('#details')
         page.click('#startMission')
         page.wait_for_selector('#hud')
-        page.wait_for_function('document.querySelector("#objective").textContent.includes("barricaded")')
+        page.wait_for_function('!!session.barricade && !!session.enemy')
         # Step the same simulation on both renderers. Move to the selected
         # doorway after verifying that the suspect stays in the room.
         door = page.evaluate("""()=>{

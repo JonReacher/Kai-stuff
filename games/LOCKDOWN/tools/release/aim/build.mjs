@@ -9,7 +9,16 @@ function placeReticle(aim) {
   const shift=aim.x||aim.y?(aim.x*innerHeight/2)+'px '+(-aim.y*innerHeight/2)+'px':''
   if(shift===placeReticle.last)return
   placeReticle.last=shift
-  for(const id of ['reticle','dot','hit'])Ye(id).style.translate=shift
+  for(const id of ['aimDot','dot','hit'])Ye(id).style.translate=shift
+}
+
+function aimMarkers(p) {
+  const ready=!p.loading&&p.kick<.21
+  const laser=playerKit.mods.includes('laser')?1-Math.max(p.ads,p.run):0
+  const sight=RA.optic?(p.ads-.87)/.13:0
+  const light=Math.max(0,laser,sight)
+  Ye('dot').style.opacity=ready?light:0
+  Ye('aimDot').hidden=!It.tinyDot||light>.1||p.run>.55||!!p.loading
 }
 
 export function patchAim(source) {
@@ -17,7 +26,7 @@ export function patchAim(source) {
   const style=readFileSync(new URL('menu.css',import.meta.url),'utf8').replaceAll('\r\n','\n')
   const init='const resolution=(function resolutionControl()'
   replace(init,[
-    aimSettings,newAim,constrainAim,lookInput,aimDirection,projectAim,placeReticle,aimFields,bindAim,
+    aimSettings,newAim,constrainAim,lookInput,aimDirection,projectAim,placeReticle,aimMarkers,aimFields,bindAim,
     'aimSettings(It);',
     'document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(style)+';',
     init
@@ -48,7 +57,12 @@ export function patchAim(source) {
     'const t=aimDirection(this,Te()),n=this.camera.position')
   replace('function dr(){if(RA.update(De.p,De.timer,uA.aspect),et.cpu)',
     'const aimVector=Te();function dr(){const offset=projectAim(De,aimVector);placeReticle(offset);if(RA.update(De.p,De.timer,uA.aspect,offset),et.cpu)')
-  replace('RA.optic&&!A.loading&&A.kick<.21?Math.max(0,(A.ads-.87)/.13):0',
-    '!A.loading&&A.kick<.21?Math.max(playerKit.mods.includes("laser")?1-Math.max(A.ads,A.run):0,RA.optic?(A.ads-.87)/.13:0):0')
+  // Keep the last shot on the map, with no compass or position readout.
+  block('for(let A=-12;A<=24;A++){','function fn(A,e){','')
+  replace('const A=De.p,e=De.heard,t=De.message,n=De.sandbox','const A=De.p,t=De.message,n=De.sandbox')
+  block('fn("area","Sandbox / "+','const c=$e.using?Uh()?','')
+  block('}else fn("area",De.lot?', 'fn("mag",String(A.mag)', '}')
+  block('fn("stance",A.low||ot.ControlLeft?', 'Ye("health").firstElementChild','')
+  block('Ye("reticle").style.opacity=', 'const s=De.lot?.restaurant&&dA', 'aimMarkers(A);')
   return finish()
 }

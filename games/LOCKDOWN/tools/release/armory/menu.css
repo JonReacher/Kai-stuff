@@ -7,6 +7,21 @@
   #funds{top:auto;bottom:2vh;right:auto}
 }
 
+/* Sandbox choices use the existing scenario sheet and its focus order. */
+#sandboxLoadout{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55em 1em;padding:.2em .4em .85em}
+#sandboxLoadout label{display:flex;flex-direction:column;gap:.3em;font:700 .9em Cond;text-transform:uppercase;letter-spacing:.055em;color:#ccc}
+#details #sandboxLoadout select{max-width:100%;width:100%;font-size:max(13px,.94em);padding:.32em .5em}
+#details #sandboxLoadout select:focus-visible,#menu.with-pad #sandboxLoadout select:focus{outline:2px solid white;outline-offset:2px}
+@media(max-width:540px){
+  #sandboxLoadout{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em}
+  #sandboxLoadout label:first-child:nth-last-child(3){grid-column:1/-1}
+}
+@media(max-width:380px){
+  #sandboxLoadout{grid-template-columns:1fr}
+  #sandboxLoadout label{flex-direction:row;justify-content:space-between;align-items:center}
+  #details #sandboxLoadout select{width:61%}
+}
+
 /* The inspection sheet uses the same paper, condensed type and blue equipment
    markings as the title and in-game HUD. Thumbnails are prerendered once. */
 #details:has(#bench){

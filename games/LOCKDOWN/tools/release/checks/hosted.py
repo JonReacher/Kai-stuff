@@ -40,7 +40,8 @@ def check(page):
         localStorage.setItem(key,JSON.stringify(state))
     }""")
     page.keyboard.press('Escape')
-    page.click('#armory')
+    # Reopen away from the previous click so the double-tap guard doesn't discard it.
+    page.click('#armory',position={'x':35,'y':18})
     page.click('[data-pick=benelli]')
     page.click('#buy')
     assert not seen, seen
@@ -84,8 +85,12 @@ def check(page):
     page.select_option('#missionMap', 'restaurant')
     page.click('#startMission')
     page.wait_for_selector('#hud')
-    page.wait_for_function('document.querySelector("#objective").textContent.includes("barricaded")')
+    assert page.locator('#features').is_hidden()
+    assert page.locator('#location,#objective,#compass,#reticle,#stance').count()==0
     assert 'AR-15' in page.text_content('#weaponName')
+    page.keyboard.press('m')
+    page.wait_for_selector('#floorplan')
+    assert 'McDonald' in page.text_content('#content')
     assert seen == {'restaurant','benelli','ar15','gear','custom9'}, seen
     assert not errors, errors
     print('The restaurant mission loaded all five slots on a rifle using the shared accessory pack')

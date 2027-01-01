@@ -27,15 +27,19 @@ export function createCareer(catalog, storage) {
        !builds || typeof builds!=='object' || Array.isArray(builds) || Object.keys(builds).length!==guns.length)return null
     for(const id of guns){
       const fitted=builds[id]
-      if(!Array.isArray(fitted) || !fitted.every(a=>attachments.includes(a) && compatible(gun(id),a)) ||
+      if(!Array.isArray(fitted) || !fitted.every(a=>attachments.includes(a)) ||
          !unique(fitted.map(a=>part(a).slot)))return null
+      // Older saves could fit all five slots to the .38. Keep purchases
+      // available for other guns without invalidating the entire career.
+      if(id==='revolver')builds[id]=fitted.filter(a=>compatible(gun(id),a))
+      else if(!fitted.every(a=>compatible(gun(id),a)))return null
     }
     // Version 1 sold the bridge sight and side laser as a single part.
     // Split both ownership and mounts once, without refitting a removed laser.
     if(data.version===1&&attachments.includes('bridge')&&part('laser')){
       if(attachments.includes('laser'))return null
       attachments.push('laser')
-      for(const id of guns)if(builds[id].includes('bridge'))builds[id].push('laser')
+      for(const id of guns)if(builds[id].includes('bridge')&&compatible(gun(id),'laser'))builds[id].push('laser')
     }
     return {version:2,balance,completed,bestGrade,guns,attachments,equipped,builds}
   }

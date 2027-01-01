@@ -23,7 +23,7 @@ function configurations(gun){
     const slots=new Set(catalog.attachments.map(part=>part.slot))
     let builds=[[]]
     for(const slot of slots){
-      const parts=catalog.attachments.filter(part=>part.slot===slot)
+      const parts=catalog.attachments.filter(part=>part.slot===slot&&(!gun.compatible||gun.compatible.includes(part.id)))
       builds=builds.flatMap(build=>[build,...parts.map(part=>[...build,part.id])])
     }
     return builds
@@ -37,7 +37,7 @@ function configurations(gun){
       for(const lamp of ['','compact','flood'])all.push([sight,can,lamp].filter(Boolean))
     }
   }
-  return all
+  return gun.compatible?all.map(mods=>mods.filter(id=>gun.compatible.includes(id))):all
 }
 
 for(const gun of catalog.guns)test(gun.name+' stock and fitted models, ADS and CPU mesh limits',async()=>{
@@ -94,7 +94,7 @@ for(const gun of catalog.guns)test(gun.name+' stock and fitted models, ADS and C
     const muzzle=weapon.getObjectByName(barrel||'Frame')
     assert.ok(Math.abs(new T.Box3().setFromObject(muzzle).min.z-front)<.0011,mods.join(','))
     if(mods.includes('mag'))assert.equal(weapon.getObjectByName('mag').parent.name,
-      gun.id==='revolver'?'Cylinder':gun.shellTime?'PlayerGun':'Magazine')
+      gun.shellTime?'PlayerGun':'Magazine')
     const eye=long?.429:.363
     weapon.position.set(0,-aim,-eye)
     weapon.updateMatrixWorld(true)

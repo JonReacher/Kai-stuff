@@ -8,7 +8,7 @@ Download [Lockdown.html](Lockdown.html?raw=true) and open it in a current deskto
 
 ### ThinkPad T450s and other integrated graphics
 
-Start with **Settings → Video → Fast**, **Auto** and **Floor reflections off**. These are the new defaults. Auto aims for 30 FPS by adjusting the 3D resolution as you play. The menus, crosshair, map and HUD stay at display resolution. The FPS counter shows the active renderer and the 3D buffer size. You can hide it without disabling Auto.
+Start with **Settings → Video → Fast**, **Auto** and **Floor reflections off**. These are the new defaults. Auto aims for 30 FPS by adjusting the 3D resolution as you play. The menus, map and HUD stay at display resolution. The FPS counter shows the active renderer and the 3D buffer size. You can hide it without disabling Auto.
 
 - **Fast** tries hardware WebGL 2 without multisampling and switches to the WebAssembly CPU renderer if accelerated graphics are unavailable. Fast and CPU use lighter player models that preserve sight geometry.
 - **CPU** forces the software path and uses smaller textures to reduce memory use. Try this with Auto if WebGL still stutters after a few seconds of movement.
@@ -51,6 +51,8 @@ If the browser restricts mouse capture, drag to look and click to fire. On touch
 
 Open **Settings → Gameplay** from the title screen or pause menu. During play, press **Backtick** (&#96;), the controller **Menu** button, or the pause icon. Changes save in this browser and apply when you resume.
 
+There is no crosshair. Turn on **Tiny aiming dot** for an optional 3-pixel white dot that follows your aim. Fitted optics and lasers still show their own aiming points.
+
 | Deadzone aim | How it feels |
 | --- | --- |
 | Off (default) | The view turns immediately and the sights stay centered. |
@@ -63,7 +65,7 @@ Adjust **Mouse**, **Right stick** and **Touch** independently. **Aim down sights
 
 ## Armory and saves
 
-The free **Glock 17 Gen 5** is your starting sidearm. Open **Armory** to inspect equipment, spend mission pay and change your loadout. Prices are estimates in game USD. Every new gun starts with iron sights. A purchase equips the gun or fits the part shown in the preview. Switch between guns to recall their individual setups. Buying a part once unlocks it for every gun.
+The free **Glock 17 Gen 5** is your starting sidearm. Open **Armory** to inspect equipment, spend mission pay and change your loadout. Prices are estimates in game USD. Every new gun starts with iron sights. A purchase equips the gun or fits the part shown in the preview. Switch between guns to recall their individual setups. Buying a part once unlocks it for every compatible gun.
 
 | Weapon | Price | Stock load / reserve | Caliber |
 | --- | ---: | ---: | --- |
@@ -79,7 +81,7 @@ The free **Glock 17 Gen 5** is your starting sidearm. Open **Armory** to inspect
 
 Select a gun to see its loadout. The preview shows capacity, reserve, maximum firing rate, reload time, time to reach 95% aim and recoil per shot. The Benelli shows time per shell. Fire to interrupt its reload once a shell is loaded.
 
-Choose **Try at range** to test the displayed build for free. Equip the gun to buy or fit parts. All five slots can be filled at once. Choosing a new part replaces only the part in that slot. **Remove** clears just that slot.
+Choose **Try at range** to test the displayed build for free. Equip the gun to buy or fit parts. The **.38 Special** takes only sights and barrel attachments. The other eight guns can use all five slots at once. Choosing a new part replaces only the part in that slot. **Remove** clears just that slot.
 
 | Slot | Options | In-game effect |
 | --- | --- | --- |
@@ -93,11 +95,13 @@ Choose **Try at range** to test the displayed build for free. Equip the gun to b
 
 ## Training and sound
 
+In **Sandbox mode**, choose **Your weapon** and any compatible attachments before picking a scene. All nine weapons are available for free. Your choices last until you refresh or close the tab. They leave your balance, inventory and mission loadout unchanged. On a controller, use up and down to move between fields and left and right to change a selection.
+
 Open **Sandbox mode → Interactive tutorial** for six practical lessons. Enter the mall, use cover, reach the upper gallery and check the map, hit a target through glass and reload, direct a group to an exit, then complete a peaceful surrender. Use **Lessons** to retry or move on. The individual Sandbox scenes are still available.
 
 **Sandbox mode → McDonald’s** opens the supplied restaurant as a free exploration map. Approach the doors and press **F**, **X** or **USE** to open or close them. The glazed windows block movement and allow sight and shots through. Use **M** for the floor plan. Sandbox exercises and replays award no money.
 
-**Settings → Sound** has separate controls for voices and radio, effects and ambience. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn.
+**Settings → Sound** has separate controls for voices and radio, effects and ambience. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn. Listen for a sharp whiz on the side a bullet passes and a faint ring under sustained fire. Shots echo indoors, and each barrel attachment changes the sound.
 
 ## Mission
 
@@ -105,13 +109,13 @@ Select **Deploy → Location → McDonald’s** to search the evacuated restaura
 
 ### Westbridge Mall
 
-The mall is 120 m long. You and the NPCs can use the central escalators to travel between the ground floor and upper gallery. The steps are stationary. The blue compass marker points toward recent gunfire for a few seconds. The map keeps a marker on the floor where the last shot was heard.
+The mall is 120 m long. You and the NPCs can use the central escalators to travel between the ground floor and upper gallery. The steps are stationary. Press **M** to check the map for the floor and position of the last gunshot you heard.
 
-The suspect starts at a reachable random position on either floor. Redeploying in the same session changes the location, character model and firearm. The suspect can roam, change floors and run to cover. After spotting the player, the suspect takes about 230 ms to react and must turn to face the target before firing. Automatic weapons fire short bursts. Breaking the line of sight interrupts a burst. Civilians look for solid cover, abandon exposed hiding places, and choose escape routes that take them away from danger. They will evacuate on their own.
+The suspect starts at a reachable random position on either floor. Redeploying in the same session changes the location, character model and firearm. The suspect can roam, change floors and run to cover. After spotting you, the suspect turns gradually and takes at least 0.45 seconds to line up the first shot. Distance, sprinting and sustained fire reduce accuracy. Automatic weapons fire short bursts. Breaking the line of sight interrupts a burst. Civilians look for solid cover, abandon exposed hiding places, and choose escape routes that take them away from danger. They will evacuate on their own.
 
 Shots can pass through glass storefronts and balcony panes in either direction. Glass still blocks movement. Solid walls and metal handrails still stop shots.
 
-Deploy with the weapon equipped in the Armory. Reloads draw only from that reserve. There are no refills. A confirmed head or neck hit stops the suspect in one shot. Two other hits stop the suspect. The player uses a health meter. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
+Deploy with the weapon equipped in the Armory. Reloads draw only from that reserve. There are no refills. With a pistol or rifle, one head or neck hit or two body hits stop the suspect. Both shotguns fire eight pellets in a spreading pattern. Each pellet does less damage than a bullet, and only pellets that connect count toward damage. The player uses a health meter. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
 
 An evacuee who recently saw the suspect may call out a location in passing. Keep moving. There are at most three short reports per incident and the suspect may have moved since the sighting.
 
@@ -125,7 +129,7 @@ After the situation is contained, release the interaction button. Approach the s
 
 Containment earns 20 points. Civilian safety is worth up to 40, with 15 deducted per casualty. A surrender adds 10. The two handoff tasks add 5 each.
 
-The response clock starts at mall entry or restaurant deployment and stops at containment. Parking, pauses and handoff time are excluded. You keep all 20 response points through 00:30. At 00:31 you lose one point, then one more every three seconds until the time bonus reaches zero at 01:28. Each successful mission pays once at debrief.
+The debrief shows response time from mall entry or restaurant deployment to containment. Parking, pauses and handoff time are excluded. You keep all 20 response points through 00:30. At 00:31 you lose one point, then one more every three seconds until the time bonus reaches zero at 01:28. Each successful mission pays once at debrief.
 
 S pays $300. For each grade below S, divide by 1.3 and round the final payout to the nearest dollar. Failed missions pay nothing.
 

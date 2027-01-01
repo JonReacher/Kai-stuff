@@ -5,8 +5,14 @@ import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified loadouts and barricade mission build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'a4fd28e2346b852df746e1f375b24c6208d59a27ad36d23cba5c7e63d2b5921d')
+test('The offline release matches the verified Sandbox and gunplay build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'e7302e08602f9ab69138c56ba10bcb887fcf3a53df8d09a8c865b25efab4ec2b')
+})
+test('The HUD has no compass, location strip, stance indicator or crosshair, and the tiny dot starts hidden',()=>{
+ const hud=html.slice(html.indexOf('<section id="hud"'),html.indexOf('</section>'))
+ assert.doesNotMatch(hud,/id="(location|area|compass|tape|soundMark|stance|reticle)"/)
+ assert.match(hud,/id="aimDot" hidden/)
+ assert.match(hud,/id="mapBtn"/)
 })
 test('The debrief offers one deployment action',()=>{
  assert.ok(html.includes("ks('retry','Redeploy',true)"))
@@ -20,7 +26,9 @@ test('Suspect gun profiles, model construction and firing patterns match the inc
    return createHash('sha256').update(html.slice(first,end)).digest('hex')
  }
  assert.equal(section('const ts={akm:','function Eh(A){'),'19f98e2bda5f71004763160402c7b911b4211efecaf6960c19b3b3d6aff28746')
- assert.equal(section('const ti={burst:','const Tn=or*4'),'c8517262ad79266653f955b7e36483724a9643c5449bd97177c5cc04cbb46826')
+ // The reaction delay and turn function between these two blocks changed.
+ assert.equal(section('const ti={burst:',',Bc='),'ea06bf5881f33b0b4cdcd491cbfc3e5df45c2a67843b97c49cfcb97fdb4467e5')
+ assert.equal(section('function tE(A){','const Tn=or*4'),'f6a442649751309a8dfd9885e24f0b3d284469c7f7746343b48fd8ce8a69f6d0')
 })
 test('Each selectable pack is embedded offline and loads independently on a host',()=>{
  const packs=[...html.matchAll(/<script type="text\/plain" id="(pack-([a-z0-9]+)-([a-f0-9]{12}))">([^<]+)<\/script>/g)]

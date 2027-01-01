@@ -4,7 +4,7 @@ export const catalog={
     {id:'g17',name:'Glock 17 Gen 5',caliber:'9×19 mm',price:0,mag:17,kick:1,ads:1,
       type:['Duty','Servicio'],note:['The issued full-size sidearm. Balanced handling and recoil.','Arma reglamentaria de tamaño completo. Manejo y retroceso equilibrados.']},
     {id:'revolver',name:'.38 Special',caliber:'.38 SPL',price:459,mag:6,kick:1.24,ads:1.09,delay:.32,
-      type:['Revolver','Revólver'],note:['A double-action revolver with a six-round stock cylinder.','Revólver de doble acción con tambor de seis balas de serie.']},
+      type:['Revolver','Revólver'],note:['Six-round cylinder. Only sight and barrel attachments fit.','Tambor de seis balas. Solo admite miras y accesorios de cañón.']},
     {id:'g19',name:'Glock 19 Gen 6',caliber:'9×19 mm',price:539,mag:15,kick:1.08,ads:1.18,
       type:['Compact','Compacta'],note:['Faster to aim, with a smaller magazine and more recoil.','Apunta más rápido, con menos capacidad y mayor retroceso.']},
     {id:'fn509',name:'FN 509',caliber:'9×19 mm',price:629,mag:17,kick:.91,ads:1.04,
@@ -18,7 +18,7 @@ export const catalog={
     {id:'ak74',name:'AK-74M',caliber:'5.45×39 mm',price:1799,mag:30,kick:.86,ads:.78,delay:.125,long:true,
       type:['Rifle','Fusil'],note:['A full-length rifle with a folding stock and an open rear sight.','Fusil con culata plegable y alza abierta.']},
     {id:'benelli',name:'Benelli M4',caliber:'12 ga',price:2049,mag:7,kick:1.56,ads:.74,delay:.37,shellTime:.68,long:true,
-      type:['Shotgun','Escopeta'],note:['Tube-fed slugs. Fire to interrupt a reload after loading a round.','Cargador tubular. Dispara para interrumpir la recarga tras cargar un cartucho.']}
+      type:['Shotgun','Escopeta'],note:['Eight pellets per shell. Fire to interrupt a reload after loading a round.','Ocho perdigones por cartucho. Dispara para interrumpir la recarga tras cargar un cartucho.']}
   ],
   attachments:[
     {id:'mag',name:'Magazine +5',es:'Cargador +5',slot:'magazine',price:49,
@@ -30,7 +30,7 @@ export const catalog={
     {id:'micro',name:'Micro dot',es:'Micropunto',slot:'sight',price:219,
       note:['A close red dot with a wide window.','Punto rojo cercano con ventana amplia.']},
     {id:'bridge',name:'Bridge dot',es:'Punto avanzado',slot:'sight',price:249,ads:.96,
-      note:['A forward-mounted dot sight. Fit a laser separately for hip fire.','Mira de punto adelantada. Monta el láser por separado para disparar desde la cadera.']},
+      note:['A forward-mounted dot sight. A separate laser fits all guns except the .38.','Mira de punto adelantada. El láser se vende por separado y no es compatible con el .38.']},
     {id:'laser',name:'Laser',es:'Láser',slot:'laser',price:100,
       note:['Marks your aim from the hip. Works with iron sights or any optic.','Marca el tiro desde la cadera. Funciona con miras abiertas y ópticas.']},
     {id:'compact',name:'Spot light',es:'Luz de enfoque',slot:'flashlight',price:99,
@@ -44,15 +44,18 @@ export const catalog={
     {id:'longcan',name:'Long suppressor',es:'Silenciador largo',slot:'barrel',price:379,suppressed:true,kick:.87,ads:.92,
       note:['Reduces flash, report and recoil. The longer barrel takes more time to raise.','Reduce el fogonazo, el ruido y el retroceso. El cañón largo tarda más en subir.']},
     {id:'shroud',name:'Rail suppressor',es:'Silenciador de riel',slot:'barrel',price:449,suppressed:true,kick:.80,ads:.85,
-      note:['The heaviest suppressor gives the lowest recoil. Lights fit on the lower rail.','El silenciador más pesado reduce más el retroceso. Las linternas se montan debajo.']}
+      note:['The heaviest suppressor reduces recoil by 20%. The lower rail accepts lights except on the .38.','El silenciador más pesado reduce el retroceso un 20 %. El riel inferior admite linternas salvo en el .38.']}
   ]
 }
+
+catalog.guns.find(gun=>gun.id==='revolver').compatible=catalog.attachments
+  .filter(part=>part.slot==='sight'||part.slot==='barrel').map(part=>part.id)
 
 // Each transparent preview shares the stock gun's camera. Only the lamps
 // need extra views for mounts that change height with another fitting.
 export function previewLayers(gun) {
-  const layers=['',...catalog.attachments.map(part=>part.id)]
-  if(!gun.long)layers.push('lower-compact','lower-flood')
+  const layers=['',...(gun.compatible??catalog.attachments.map(part=>part.id))]
+  if(!gun.long&&layers.includes('compact'))layers.push('lower-compact','lower-flood')
   if(gun.id==='custom9')layers.push('bridge-compact','bridge-flood')
   return layers
 }
@@ -61,14 +64,16 @@ export function previewLayers(gun) {
 // running mission or reading browser storage during a simulation frame.
 export function loadout(catalog,state,id=state.equipped,mods=state.builds[id]||[]) {
   const gun=catalog.guns.find(g=>g.id===id)
+  if(gun.compatible)mods=mods.filter(id=>gun.compatible.includes(id))
   const kit={gun,mods,mag:gun.mag+(mods.includes('mag')?5:0),reserve:gun.mag*4,
-    kick:gun.kick,ads:gun.ads,delay:gun.delay??.16,reload:gun.shellTime??1.85}
+    kick:gun.kick*1.35,ads:gun.ads,delay:gun.delay??.16,reload:gun.shellTime??1.85}
   for(const part of catalog.attachments){
     if(!mods.includes(part.id))continue
     if(part.kick)kit.kick*=part.kick
     if(part.ads)kit.ads*=part.ads
     if(part.suppressed)kit.suppressed=true
     if(part.slot==='flashlight')kit.light=part.id
+    if(part.slot==='barrel')kit.barrel=part.id
   }
   kit.aimRate=13*kit.ads
   kit.recoil=.034*kit.kick

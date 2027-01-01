@@ -54,6 +54,7 @@ test('Each suspect is behind a working door, out of sight until the room is brea
     if(room.door===3)lot.scene.add(kitchenShutter(T))
     const space=restaurantSpace(lot,T.Raycaster,room)
     const suspect={...room,y:.005},p={x,y:0,z}
+    assert.ok(space.indoors(suspect))
     assert.ok(!space.blocked(x,z,0)&&!space.blocked(room.x,room.z,0))
     for(const point of [space.spawn,{x:-14,y:0,z:.5},{x:-8,y:0,z:0},p]){
       assert.ok(!space.clear(suspect,point,1.39,1.61))
@@ -78,9 +79,11 @@ test('Each suspect is behind a working door, out of sight until the room is brea
 test('The restaurant spawn faces the double doors. A held key operates both leaves once.',()=>{
   const lot=loadRestaurant(),space=restaurantSpace(lot,T.Raycaster)
   const p={...space.spawn}
+  assert.equal(space.indoors(p),false)
   assert.equal(space.blocked(p.x,p.z,p.y),false)
   space.move(p,8,0)
   assert.ok(p.x<-15.85)
+  assert.equal(space.indoors(p),false)
   assert.equal(space.update(p,.01,false),'[F]  Open doors')
   for(let i=0;i<30;i++)space.update(p,.04,true)
   assert.equal(lot.doors[0].rotation.y,Math.PI/2)
@@ -92,6 +95,7 @@ test('The restaurant spawn faces the double doors. A held key operates both leav
   assert.equal(space.update(p,.01,false),'[F]  Close doors')
   space.move(p,2,0)
   assert.ok(p.x>-14)
+  assert.equal(space.indoors(p),true)
 })
 
 test('Side, kitchen, restroom and rear doors track the geometry for movement and ray hits',()=>{

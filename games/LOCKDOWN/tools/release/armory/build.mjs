@@ -5,6 +5,7 @@ import {createCareer} from './career.mjs'
 import {credits} from './credits.mjs'
 import {catalog,loadout,previewLayers} from './catalog.mjs'
 import {armoryMenu,armoryBrief,armoryCounter} from './menu.mjs'
+import {sandboxLoadout,deploymentKit} from './sandbox.mjs'
 
 export function patchArmory(source) {
   const {replace,finish}=edit(source)
@@ -18,6 +19,7 @@ export function patchArmory(source) {
   }
   const start='const Ye=A=>document.getElementById(A)'
   replace(start,[startPlayerReload,feedPlayerAmmo,readyToFire,createCareer,loadout,armoryMenu,armoryBrief,armoryCounter,
+    sandboxLoadout,deploymentKit,'const sandboxGear={selected:null,builds:new Map()};',
     'const armoryCatalog='+JSON.stringify(catalog)+',armoryArt='+JSON.stringify(previews)+';',
     'const career=createCareer(armoryCatalog);let playerKit=loadout(armoryCatalog,career.state);',
     'armoryCounter('+JSON.stringify(read('menu.css').toString('utf8').replaceAll('\r\n','\n'))+');',
@@ -39,6 +41,11 @@ export function patchArmory(source) {
     }const j=x===a&&B.code===r.keys.pause;`)
   replace('["range","Glock 17","Aim, fire and reload","Glock 17",',
     '["range","Firing range","Aim, fire and reload","Campo de tiro",')
+  replace('Tutorial.bind(h,S,s);','sandboxLoadout(h,C);Tutorial.bind(h,S,s);')
+  // Left/right already edits the focused selection. Visit each loadout
+  // field in order with up/down, then resume grid navigation for scenes.
+  replace('(v==="controls"||v==="sandbox")&&B!=="select"&&!we',
+    '(v==="controls"||v==="sandbox"&&!Me.closest("#sandboxLoadout")&&!(Me.id==="startTutorial"&&B==="up"))&&B!=="select"&&!we')
 
   const libraries='[C("Game libraries","Bibliotecas"),"Three.js / fflate"]'
   replace(libraries+'])',libraries+','+JSON.stringify(credits).slice(1,-1)+
@@ -48,7 +55,7 @@ export function patchArmory(source) {
   // Hook only the player session. Suspect profiles, equipment, drops and
   // random selection remain on their own original paths.
   replace('async function Qh(A,e,lesson,plan){','async function Qh(A,e,lesson,plan,trial){')
-  replace('We="loading",Xt.hidden=!0,an.show()', 'playerKit=A==="range"&&trial?trial:loadout(armoryCatalog,career.state);We="loading",Xt.hidden=!0,an.show()')
+  replace('We="loading",Xt.hidden=!0,an.show()', 'playerKit=deploymentKit(armoryCatalog,career.state,sandboxGear,A,trial);We="loading",Xt.hidden=!0,an.show()')
   replace('if(De.begin(n,plan),et.renderLists',`RA.reset(playerKit)
     fn("weaponName",playerKit.gun.name+(playerKit.gun.id==="revolver"?"   /   DA":"   /   SEMI"))
     if(De.begin(n,plan),et.renderLists`)
@@ -59,15 +66,7 @@ export function patchArmory(source) {
     'reload(){startPlayerReload(this,playerKit)}')
   replace('if(e.delay>0||e.loading>0||e.run>.55)return;', 'if(!readyToFire(e,playerKit))return;')
   replace('e.shot++,e.delay=.16,e.kick=1','e.shot++,e.delay=playerKit.delay,e.kick=1')
-  replace('this.sound.shot(),this.lot','this.sound.shot(0,0,playerKit.suppressed),this.lot')
-  replace('shot(e=0,t=0){const n=',`shot(e=0,t=0,suppressed=false){
-    if(suppressed){
-      this.sound("noise",.38,3900,420,.19,t,0,.18)
-      this.sound("sine",.52,170,64,.15,t,0,.17)
-      this.sound("noise",.14,1700,160,.32,t,.028,.23)
-      return
-    }
-    const n=`)
+  replace('this.sound.shot(),this.lot','this.sound.shot(0,0,shotIndoors(this,e),playerKit.barrel),this.lot')
   replace('n.pitch+n.kick*.034','n.pitch+n.kick*playerKit.recoil')
   replace('n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,i)', 'n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,playerKit.ads===1?i:1-Math.exp(-e*playerKit.aimRate))')
   return finish()

@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createCareer} from './release/armory/career.mjs'
+import {deploymentKit} from './release/armory/sandbox.mjs'
 import {scoreMissionPay} from './release/incident/mission.mjs'
 
 const catalog={
@@ -133,7 +134,7 @@ test('Corrupt browser data starts cleanly. Invalid backup files never overwrite 
   assert.equal(store.getItem(key),original)
 })
 
-test('All nine weapons share parts, keep separate builds and replace only the matching slot',async()=>{
+test('All nine weapons share compatible parts, keep separate builds and replace only the matching slot',async()=>{
   const {catalog,loadout}=await import('./release/armory/catalog.mjs')
   const store=storage()
   const c=createCareer(catalog,store)
@@ -148,24 +149,26 @@ test('All nine weapons share parts, keep separate builds and replace only the ma
   }
   const complete=['mag','bridge','laser','flood','shroud']
   for(const gun of catalog.guns){
+    const revolver=gun.id==='revolver'
     if(gun.id!=='g17'){
       assert.ok(c.buyGun(gun.id))
       assert.deepEqual(c.state.builds[gun.id],[])
-      for(const part of catalog.attachments)assert.ok(c.toggle(part.id))
+      for(const part of catalog.attachments)
+        assert.equal(c.toggle(part.id),!revolver||['sight','barrel'].includes(part.slot))
     }
-    assert.deepEqual(c.state.builds[gun.id],complete)
+    assert.deepEqual(c.state.builds[gun.id],revolver?['bridge','shroud']:complete)
     const kit=loadout(catalog,c.state)
-    assert.equal(kit.mag,gun.mag+5)
+    assert.equal(kit.mag,gun.mag+(revolver?0:5))
     assert.equal(kit.reserve,gun.mag*4)
-    assert.equal(kit.light,'flood')
-    assert.ok(kit.suppressed&&kit.kick<gun.kick&&kit.ads<gun.ads)
+    assert.equal(kit.light,revolver?undefined:'flood')
+    assert.ok(kit.suppressed&&kit.kick<loadout(catalog,c.state,gun.id,[]).kick&&kit.ads<gun.ads)
     assert.ok(c.toggle('optic'))
-    assert.ok(c.toggle('compact'))
+    assert.equal(c.toggle('compact'),!revolver)
     assert.ok(c.toggle('comp'))
-    assert.deepEqual(c.state.builds[gun.id],['mag','laser','optic','compact','comp'])
+    assert.deepEqual(c.state.builds[gun.id],revolver?['optic','comp']:['mag','laser','optic','compact','comp'])
     assert.equal(loadout(catalog,c.state).suppressed,undefined)
-    assert.ok(c.toggle('laser'))
-    assert.deepEqual(c.state.builds[gun.id],['mag','optic','compact','comp'])
+    assert.equal(c.toggle('laser'),!revolver)
+    assert.deepEqual(c.state.builds[gun.id],revolver?['optic','comp']:['mag','optic','compact','comp'])
   }
   assert.ok(c.equip('custom9'))
   assert.ok(c.toggle('laser'))
@@ -177,6 +180,49 @@ test('All nine weapons share parts, keep separate builds and replace only the ma
   assert.ok(!c.restore(JSON.stringify(duplicate)))
   assert.equal(c.backup(),backup)
   assert.deepEqual(createCareer(catalog,store).state,c.state)
+})
+
+test('Free Sandbox builds work across scenes and do not equip or purchase gear for missions',async()=>{
+  const {catalog}=await import('./release/armory/catalog.mjs')
+  const c=createCareer(catalog,storage()),before=c.backup()
+  const gear={selected:'benelli',builds:new Map([['benelli',['mag','bridge','laser','flood','shortcan']]])}
+  for(const scene of ['range','entry','response','free','restaurant','glass']){
+    const kit=deploymentKit(catalog,c.state,gear,scene)
+    assert.equal(kit.gun.id,'benelli')
+    assert.equal(kit.mag,12)
+    assert.equal(kit.barrel,'shortcan')
+    assert.equal(kit.light,'flood')
+    assert.equal(kit.mods.length,5)
+  }
+  for(const scene of [undefined,'barricade']){
+    const kit=deploymentKit(catalog,c.state,gear,scene)
+    assert.equal(kit.gun.id,'g17')
+    assert.deepEqual(kit.mods,[])
+  }
+  gear.selected='revolver'
+  assert.equal(deploymentKit(catalog,c.state,gear,'free').mag,6)
+  assert.equal(c.backup(),before)
+})
+
+test('The .38 only takes sights and barrels, including old imported builds and bundled lasers',async()=>{
+  const {catalog}=await import('./release/armory/catalog.mjs')
+  const c=createCareer(catalog,storage())
+  for(let i=0;i<3;i++)c.settle({post:{}},S)
+  assert.ok(c.buyGun('revolver'))
+  for(const id of ['laser','mag','compact','flood'])assert.equal(c.buyAttachment(id),false)
+  assert.equal(c.state.balance,441)
+  for(const version of [1,2]){
+    const old=['mag','bridge','compact','comp']
+    if(version===2)old.push('laser')
+    const save={...c.state,version,attachments:old,builds:{g17:[],revolver:old}}
+    assert.ok(c.restore(JSON.stringify(save)))
+    assert.deepEqual(c.state.builds.revolver,['bridge','comp'])
+    assert.deepEqual(c.state.attachments,['mag','bridge','compact','comp','laser'])
+    assert.equal(c.state.completed,3)
+    assert.equal(c.state.balance,441)
+    assert.ok(c.equip('g17')&&c.toggle('laser')&&c.equip('revolver'))
+    assert.equal(c.toggle('laser'),false)
+  }
 })
 
 test('Old bridge owners keep the laser on migration, including when the sight is stored',async()=>{

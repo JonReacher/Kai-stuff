@@ -16,6 +16,7 @@ export function aimFields(tr, choice, range, check) {
   </div>
   <div class="freeOptions">
     <h3>${tr('Weapon movement','Movimiento del arma')}</h3>
+    ${check('tinyDot',tr('Tiny aiming dot','Punto de mira pequeño'))}
     ${choice('deadzoneAim',tr('Deadzone aim','Puntería libre'),[
       ['off',tr('Off','No')],['hip',tr('Hip fire only','Solo desde la cadera')],['always',tr('Hip fire + sights','Cadera y mira')]])}
     ${range('deadzoneRadius',tr('Aim radius','Radio de giro'),1,12)}

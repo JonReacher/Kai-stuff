@@ -37,13 +37,6 @@ function responsePoints(seconds) {
   return Math.max(0,20-Math.ceil(Math.max(0,seconds-30)/3))
 }
 
-function showResponse(s) {
-  const seconds=s.sandbox || s.lot&&!s.barricade || s.ending && !s.post ? -1 : responseSeconds(s)
-  if (seconds===showResponse.last) return
-  showResponse.last=seconds
-  fn('responseClock',seconds<0 ? '' : 'Response '+hE(seconds)+' · '+responsePoints(seconds)+'/20')
-}
-
 export function scoreMissionPay(grade) {
   // Calculate from S and round once so rounding never accumulates across tiers.
   const steps=['S','A','B','C','D'].indexOf(grade)
@@ -167,11 +160,8 @@ function incidentInterface() {
   #witness{position:absolute;top:23%;left:50%;transform:translateX(-50%);background:#0a1018e0;border-left:2px solid var(--accent);padding:.5em .9em;font:600 clamp(16px,1.5vw,23px) Barlow;white-space:nowrap}
   #witness:before{content:'WITNESS';font:12px Mono;letter-spacing:.11em;color:var(--accent-light);margin-right:12px}
   #witness:empty{display:none}
-  #responseClock{margin-top:5px;font:clamp(10px,1.5vh,13px) Mono;color:#9bcfff;text-transform:uppercase;letter-spacing:.04em}
-  #responseClock:empty{display:none}
   #hud.ordering #prompt{top:26%;font-size:clamp(13px,2vh,17px)}
   #hud.aftercare #prompt{white-space:normal;width:max-content;max-width:88vw}
-  #hud.aftercare #objective{max-width:36vw;line-height:1.18}
   #panel article:has(#incidentResult){width:min(520px,94vw);padding:clamp(16px,3vh,30px);touch-action:pan-y}
   #incidentResult h2{font-size:clamp(26px,4.8vh,40px);margin:9px 0 15px}
   #incidentResult .row{min-height:clamp(24px,4vh,38px);font-size:clamp(14px,2vh,17px)}
@@ -204,14 +194,11 @@ function incidentInterface() {
   const msg=document.createElement('div')
   msg.id='witness'
   document.getElementById('hud').append(msg)
-  const clock=document.createElement('div')
-  clock.id='responseClock'
-  document.getElementById('location').append(clock)
 }
 
 export function patchMission(source) {
   const {replace,block,finish}=edit(source)
-  const helpers=[scoreMissionPay,witnessReport,responseSeconds,responsePoints,showResponse,scoreMission,beginHandoff,handoffTick,debrief,incidentInterface]
+  const helpers=[scoreMissionPay,witnessReport,responseSeconds,responsePoints,scoreMission,beginHandoff,handoffTick,debrief,incidentInterface]
   replace('const Ye=A=>document.getElementById(A)',helpers.join('\n')+'\nincidentInterface();\nconst Ye=A=>document.getElementById(A)')
 
   // Keep the desk and collision footprint. Remove only the supply boxes,
@@ -241,8 +228,7 @@ export function patchMission(source) {
       else if(this.ending>0){`)
   replace('canDirect(){return!this.lot&&','panTo(person){return incidentPan(this.p,person)}canDirect(){return !!this.post||!this.lot&&')
   replace('reload(){const e=this.p;', 'reload(){if(this.post)return;const e=this.p;')
-  replace('fn("use",De.lot?"OPEN":"CALL")','fn("use",De.lot?"OPEN":"CALL"),showResponse(De),jn.classList.toggle("aftercare",!!De.post),jn.classList.toggle("ordering",!De.ending&&!!(De.command||De.enemy?.reversing)),fn("witness",De.witness?.until>De.timer&&!De.command&&!De.enemy?.reversing&&!De.ending?De.witness.text:"")')
-  replace('De.lot?"Enter Westbridge Mall":De.ending?', 'De.lot?"Enter Westbridge Mall":De.post?De.post.objective:De.ending?')
+  replace('fn("use",De.lot?"OPEN":"CALL")','fn("use",De.lot?"OPEN":"CALL"),jn.classList.toggle("aftercare",!!De.post),jn.classList.toggle("ordering",!De.ending&&!!(De.command||De.enemy?.reversing)),fn("witness",De.witness?.until>De.timer&&!De.command&&!De.enemy?.reversing&&!De.ending?De.witness.text:"")')
   block('const i=["Suspect surrendered","Threat stopped"].includes(t.result);QA.innerHTML=Hs(', '}else A==="loading"', 'QA.innerHTML=debrief(t);Ye("replay").onclick=()=>incidentReplay.open(t)')
   return finish()
 }

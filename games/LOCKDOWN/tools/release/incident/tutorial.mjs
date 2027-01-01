@@ -138,7 +138,6 @@ export function patchTutorial(source) {
   replace('await Qh(A.demo?.id,A.demo?.gun)', 'await Qh(A.demo?.id,A.demo?.gun,A.demo?.tutorial?.step)')
   replace('function uE(){', 'function uE(){if(De.sandbox?.tutorial)De.sandbox.tutorial.mapSeen=true;')
   replace('guide(e,t,n,i){', 'guide(e,t,n,i){if(this.tutorial)return this.tutorial.guide(e,t,n,i,Oe,Pa);')
-  replace('fn("area","Sandbox / "+', 'fn("area",n.tutorial?.label??"Sandbox / "+')
   replace('fn("features",c?c+" · Features":"Features")', 'fn("features",(c?c+" · ":"")+(n.tutorial?"Lessons":"Features"))')
   return finish()
 }

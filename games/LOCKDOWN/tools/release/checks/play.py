@@ -1,5 +1,6 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from serve import goto
 import os
 html=Path('Lockdown.html').read_bytes()
 with sync_playwright() as p:
@@ -7,12 +8,11 @@ with sync_playwright() as p:
  for engine in os.getenv('MODE','Fast forcegpu').split():
   gpu=engine=='Original' or engine=='forcegpu'
   w=944 if gpu else 1920
-  pg=br.new_page(offline=True,viewport={'width':w,'height':w*9//16})
+  pg=br.new_page(viewport={'width':w,'height':w*9//16})
   errors=[];requests=[]
   pg.on('pageerror',lambda e:errors.append(str(e)))
   pg.on('console',lambda m:errors.append(m.text[:500]) if m.type=='error' else None)
   pg.on('request',lambda req:requests.append(req.url[:120]))
-  pg.route('https://offline.test/',lambda r:r.fulfill(content_type='text/html',body=html))
   init='''window.workers=0;window.deliveries=0;window.frames=0;window.failures=0;
   const context=HTMLCanvasElement.prototype.getContext
   const put=CanvasRenderingContext2D.prototype.putImageData
@@ -35,7 +35,10 @@ with sync_playwright() as p:
    init+=";const getExt=WebGL2RenderingContext.prototype.getExtension;WebGL2RenderingContext.prototype.getExtension=function(n){return n==='WEBGL_multi_draw'?null:getExt.apply(this,arguments)};"
   pg.add_init_script('(()=>{'+init+'})();')
   pg.set_default_timeout(60000)
-  pg.goto('https://offline.test/')
+  # Stream the standalone file once, avoiding a large base64 message to
+  # Playwright. The loopback server stops before entering Sandbox.
+  goto(pg,html)
+  pg.context.set_offline(True)
   if os.getenv('AUTO') and engine!='Original':
    saved=pg.evaluate('JSON.parse(localStorage.lockdownSettings)')
    assert saved['engine']=='Fast' and saved['quality']=='Auto' and not saved['reflections']
@@ -46,7 +49,7 @@ with sync_playwright() as p:
    pg.locator('#demoGun').select_option('aug')
    pg.locator('[data-demo='+name+']').click()
    pg.locator('#hud').wait_for(state='visible')
-   print(engine,name,pg.locator('#objective').inner_text(),pg.eval_on_selector('#view canvas','c=>[c.width,c.height]'),pg.evaluate('[workers,deliveries,frames,failures]'),flush=True)
+   print(engine,name,pg.locator('#weaponName').inner_text(),pg.eval_on_selector('#view canvas','c=>[c.width,c.height]'),pg.evaluate('[workers,deliveries,frames,failures]'),flush=True)
    if os.getenv('AUTO') and engine!='Original':
     assert pg.eval_on_selector('#view canvas','c=>c.width*c.height<=1280*720')
    assert not errors,errors
@@ -92,6 +95,6 @@ with sync_playwright() as p:
   print('paused then quit, requests and errors',requests,errors,pg.evaluate('[workers,deliveries,frames,failures]'),flush=True)
   assert not errors and pg.evaluate('workers===0 && failures===0')
   if engine=='Fast':assert pg.evaluate('deliveries>10')
-  assert all(r.startswith(('blob:','https://offline.test/')) for r in requests)
+  assert requests[0]==pg.url and all(r.startswith('blob:') for r in requests[1:])
   pg.close()
  br.close()

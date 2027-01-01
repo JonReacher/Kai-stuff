@@ -23,14 +23,14 @@ test('Old sensitivities migrate once and reset leaves other settings alone',()=>
   aimSettings(settings,true)
   assert.deepEqual(settings,{sensitivity:95,padSensitivity:100,touchSensitivity:95,adsSensitivity:53,
     verticalSensitivity:100,invert:false,deadzoneAim:'off',deadzoneRadius:6,stickDeadzone:13.5,
-    fov:84,difficulty:'Assisted'})
+    fov:84,difficulty:'Assisted',tinyDot:false})
 })
 
 test('Malformed or out-of-range settings never turn the camera into NaN',()=>{
   const s=player({sensitivity:'bad',padSensitivity:0,touchSensitivity:Infinity,invert:1,
     adsSensitivity:-28,verticalSensitivity:219,stickDeadzone:99,deadzoneAim:'yes',deadzoneRadius:32,fov:null})
   assert.deepEqual(s.settings,{sensitivity:95,padSensitivity:25,touchSensitivity:95,invert:false,
-    adsSensitivity:10,verticalSensitivity:180,stickDeadzone:40,deadzoneAim:'off',deadzoneRadius:12,fov:72})
+    adsSensitivity:10,verticalSensitivity:180,stickDeadzone:40,deadzoneAim:'off',deadzoneRadius:12,fov:72,tinyDot:false})
   for(const device of ['mouse','touch','pad'])lookInput(s,-13,7,device)
   assert.ok(Number.isFinite(s.p.pitch)&&Number.isFinite(s.p.yaw))
 })

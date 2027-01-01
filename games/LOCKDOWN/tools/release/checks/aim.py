@@ -19,7 +19,7 @@ assert html.count(hook) == html.count(end) == 1
 html = html.replace(hook, b'requestAnimationFrame(Fh);if(window.stoppedForTest)return;const A=We===')
 html = html.replace(end, b"""requestAnimationFrame(Fh);
 window.stoppedForTest=true
-window.aimTest=()=>({s:De,renderer:et,rig:RA,kit:playerKit,pad:$e,state:We,settings:It,beam:gunBeam.value,
+window.aimTest=()=>({s:De,renderer:et,rig:RA,kit:playerKit,pad:$e,navigate:an.navigate,state:We,settings:It,beam:gunBeam.value,
   async draw(){
     if(!et.cpu){dr();return}
     await new Promise(ok=>{
@@ -73,6 +73,8 @@ def check(browser, mode, url):
         gameplay('actions')
         assert page.input_value('#touchSensitivity') == '108'
         assert page.input_value('#deadzoneAim') == 'off'
+        assert not page.is_checked('#tinyDot')
+        page.check('#tinyDot')
         assert page.input_value('#stickDeadzone') == '13.5'
         page.select_option('#deadzoneAim', 'hip')
         change('sensitivity', 127)
@@ -94,6 +96,7 @@ def check(browser, mode, url):
         back()
         page.reload()
         gameplay('actions')
+        assert page.is_checked('#tinyDot')
         assert [page.input_value('#'+key) for key in ['sensitivity', 'padSensitivity', 'touchSensitivity',
                 'adsSensitivity', 'verticalSensitivity', 'stickDeadzone', 'deadzoneRadius', 'deadzoneAim']] == [
                 '127', '64', '78', '44', '75', '20.5', '7', 'hip']
@@ -134,7 +137,7 @@ def check(browser, mode, url):
             page.click('[data-pick='+item+']')
             page.click('#buy')
         assert page.locator('.specs b').all_text_contents() == [
-            '9×19 mm', '22 / 68', '400 rpm', '1.85 s', '267 ms', '1.50°']
+            '9×19 mm', '22 / 68', '400 rpm', '1.85 s', '267 ms', '2.02°']
         assert page.locator('.gunArt img').count() == 6
         # Use a different point to avoid the menu's double-tap filter.
         page.click('#buy', position={'x': 20, 'y': 14})
@@ -146,6 +149,25 @@ def check(browser, mode, url):
         assert save['builds']['custom9'] == ['bridge','shroud','flood','laser','mag']
         page.keyboard.press('Escape')
         page.click('#sandbox')
+        assert page.locator('#sandboxWeapon option').count() == 9
+        assert page.input_value('#sandboxWeapon') == 'custom9'
+        fields = page.evaluate("""()=>{
+          const {navigate}=aimTest(),seen=[]
+          document.querySelector('#startTutorial').focus()
+          for(let i=0;i<6;i++){navigate('up');seen.push(document.activeElement.id)}
+          for(let i=0;i<6;i++){navigate('down');seen.push(document.activeElement.id)}
+          return seen
+        }""")
+        slots = ['sandboxWeapon', 'sandbox-sight', 'sandbox-barrel', 'sandbox-magazine', 'sandbox-laser', 'sandbox-flashlight']
+        assert fields == slots[::-1]+slots[1:]+['startTutorial'], fields
+        page.select_option('#sandboxWeapon', 'revolver')
+        assert page.locator('#sandboxLoadout select').count() == 3
+        page.focus('#sandboxWeapon')
+        page.evaluate("()=>{const {navigate}=aimTest();navigate('down');navigate('right');navigate('down');navigate('right')}")
+        assert [page.input_value('#sandbox-'+key) for key in ['sight','barrel']] == ['optic','comp']
+        page.select_option('#sandboxWeapon', 'custom9')
+        assert page.evaluate('JSON.parse(localStorage["lockdownCareer.v1"])') == save
+        status('Controller reaches every Sandbox slot and can fit unowned equipment without changing the career')
         page.click('[data-demo=range]')
         page.wait_for_selector('#hud')
         assert 'Custom Glock' in page.text_content('#weaponName')
@@ -209,12 +231,13 @@ def check(browser, mode, url):
             live:beam[3],target:x,ads:a.yaw,alpha:+document.getElementById('dot').style.opacity}
           s.shoot();s.tick(.016,{aim:true});await draw()
           return {...result,hits:s.sandbox.hits,impact:s.impactMatrix.elements[12],marker:center('hit'),
-            reticle:center('reticle'),ammo:s.p.mag}
+            dotShift:document.querySelector('#aimDot').style.translate,
+            hitShift:document.querySelector('#hit').style.translate,ammo:s.p.mag}
         }""")
         assert hit['hits'] == 1 and hit['ammo'] == 21 and abs(hit['impact']-hit['target']) < .06, hit
         assert hit['dot'] > 482 and hit['marker'] > 482 and hit['alpha'] > .95, hit
         assert abs(hit['dot']-hit['px']) < .2 and abs(hit['dot']-hit['beam']) < .1 and hit['live'] > .5, hit
-        assert abs(hit['reticle']-hit['marker']) < .1 and hit['ads'] < 0, hit
+        assert hit['dotShift']==hit['hitShift'] and hit['ads'] < 0, hit
         assert all(n < 0 for n in hit['hip']) and hit['centered'] == [0,0], hit
         status('Offset sight, projected beam, target impact and hit marker passed')
 
@@ -239,6 +262,7 @@ def check(browser, mode, url):
         page.keyboard.press('Backquote')
         gameplay('pauseList')
         page.click('#resetAim')
+        assert not page.is_checked('#tinyDot')
         assert page.input_value('#deadzoneAim') == 'off'
         assert page.input_value('#sensitivity') == '95'
         assert page.input_value('#stickDeadzone') == '13.5'

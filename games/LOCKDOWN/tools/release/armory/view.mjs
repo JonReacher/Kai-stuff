@@ -144,17 +144,9 @@ export function playerModel(kit,T,model,merge,gear){
     insert.visible=false
     mag.add(insert)
   }
-  if(kit.mods.includes('mag')){
-    const ext=group('mag',kit.gun.shellTime?gun:mag||gun.getObjectByName('Cylinder'))
-    if(meta.revolver)details(ext,(box,disc)=>{
-      disc(graphite,0,0,0,21,38)
-      for(const z of [-16,16])disc(black,0,0,z,21.5,2)
-      for(let i=0;i<kit.mag;i++){
-        const angle=i*2*Math.PI/kit.mag
-        box(black,21*Math.cos(angle),21*Math.sin(angle),-4,1.1,5,17,angle)
-      }
-    })
-    else if(kit.gun.shellTime)details(ext,(box,disc)=>{
+  if(kit.mods.includes('mag')&&!meta.revolver){
+    const ext=group('mag',kit.gun.shellTime?gun:mag)
+    if(kit.gun.shellTime)details(ext,(box,disc)=>{
       disc(graphite,0,32,-702,12,91)
       for(let i=0;i<4;i++)disc(black,0,32,-739+5*i,13.2,2.6)
     })
@@ -609,9 +601,5 @@ export function patchView(source){
     }`
   block('function X0(A){','function incidentPan(',[embedded,prepareGear,suppliedModel,playerModel,mergeWeaponBatches,finishWeapon,disposePlayerModel,X0,playerGrip,q0,''].join('\n'))
   replace('RA.reset(playerKit)','await RA.reset(playerKit);if(kt!==t)return;')
-  // The existing HUD dot is now the illuminated reticle of a fitted optic.
-  // The front post and rear notch alone supply the stock sight picture.
-  replace('Ye("dot").style.opacity=Math.max(0,(A.ads-.85)*6.7)',
-    'Ye("dot").style.opacity=RA.optic&&!A.loading&&A.kick<.21?Math.max(0,(A.ads-.87)/.13):0')
   return finish()
 }

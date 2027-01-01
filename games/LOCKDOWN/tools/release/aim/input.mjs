@@ -16,6 +16,7 @@ export function aimSettings(settings, reset=false) {
   if(!reset)number('fov',72,60,95)
   if(reset||!['off','hip','always'].includes(settings.deadzoneAim))settings.deadzoneAim='off'
   if(reset||typeof settings.invert!=='boolean')settings.invert=false
+  if(reset||typeof settings.tinyDot!=='boolean')settings.tinyDot=false
   return settings
 }
 

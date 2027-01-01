@@ -2,22 +2,22 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,451,206 bytes**. Its SHA-256 is `a4fd28e2346b852df746e1f375b24c6208d59a27ad36d23cba5c7e63d2b5921d`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,408,506 bytes**. Its SHA-256 is `e7302e08602f9ab69138c56ba10bcb887fcf3a53df8d09a8c865b25efab4ec2b`.
 
 [Aim and sensitivity](README.md#aim-and-sensitivity) covers the shared title and pause menu, separate input rates, stick filtering and optional weighted aim that returns to center. The [aim code](tools/release/aim/) uses one projected point for the sights, targeting ray and HUD. The [graphics pass](tools/release/graphics/) adds the fitted lights, CPU row culling and mall finishes. Fast and CPU use alternative triangle indices generated with meshoptimizer at build time. Original retains all of the packaged geometry.
 
-Choose **Armory → Custom Glock → Try at range** to test a displayed build for free. All nine guns share five independent attachment slots. The armory uses the active weapon configuration for its stats and layered preview. Version 1 careers keep both parts of the former sight and laser bundle. See [Armory and saves](README.md#armory-and-saves).
+Choose **Armory → Custom Glock → Try at range** to test a displayed build for free. The [Sandbox picker](tools/release/armory/sandbox.mjs) allows all nine weapons and compatible parts without a purchase. The .38 Special takes only sights and barrels. Older saves keep the other parts for use on compatible weapons. The armory uses the active weapon configuration for its stats and layered preview. Version 1 careers keep both parts of the former sight and laser bundle. See [Armory and saves](README.md#armory-and-saves).
 
 Choose **Deploy → Location → McDonald’s** for the barricaded suspect mission. It has four possible rooms, no civilians and its own floor plan. **Redeploy** picks a different room. Sandbox still has an empty restaurant for practice. See [Handoff and score](README.md#handoff-and-score) for the timing rules.
 
-The production build uses [the armory](tools/release/armory/), [the restaurant](tools/release/restaurant/) and [the mission logic](tools/release/incident/mission.mjs). The standalone page embeds the new binary packs as text blocks outside the JavaScript module. The hosted build loads the corresponding content-hashed files in `dist/assets/` on demand. Copy the entire `dist/` directory when hosting. Both builds use the same player code. Careers use the `lockdownCareer.v1` local storage key. Export before changing the site's origin or the offline file's path.
+The production build uses [the armory](tools/release/armory/), [the restaurant](tools/release/restaurant/), [the mission logic](tools/release/incident/mission.mjs), [ballistics](tools/release/incident/ballistics.mjs) and [sound](tools/release/incident/audio.mjs). The standalone page embeds the new binary packs as text blocks outside the JavaScript module. The hosted build loads the corresponding content-hashed files in `dist/assets/` on demand. Copy the entire `dist/` directory when hosting. Both builds use the same player code. Careers use the `lockdownCareer.v1` local storage key. Export before changing the site's origin or the offline file's path.
 
 ### Checking this release
 
-The Node tests cover stock and fully fitted weapons in both detail levels, controller settings, free aim, light rendering, grade boundaries, preservation of earlier earnings, save restoration, replay payouts, stock purchases, sight alignment, ammunition, all four barricade locations, restaurant collision, pack integrity and regression checks against the previous shooter model and firing code. After the normal build and tests below, run these checks with Python Playwright and Chromium. They use temporary browser profiles and loopback servers.
+The Node tests cover stock and fully fitted weapons in both detail levels, controller settings, free aim, light rendering, grade boundaries, preservation of earlier earnings, save restoration, replay payouts, stock purchases, sight alignment, ammunition, all four barricade locations, restaurant collision and pack integrity. Gunplay checks cover suspect tracking, pellet impacts, near misses, suppression and the sound of gunfire indoors and outdoors. After the normal build and tests below, run these checks with Python Playwright and Chromium. They use temporary browser profiles and loopback servers.
 
 ```sh
-ALL_LOADOUTS=1 node --test tools/view.test.mjs  # Optional full check of 2,700 builds at both detail levels
+ALL_LOADOUTS=1 node --test tools/view.test.mjs  # Optional full check of 2,425 builds at both detail levels
 MODE="CPU Original" python3 tools/release/checks/aim.py
 python3 tools/release/checks/armory.py
 MODE=CPU python3 tools/release/checks/restaurant.py
@@ -125,7 +125,7 @@ sha256sum Lockdown.html
 3. `band.py` and `first.mjs` rebuild the first optimization pass as `.release/before.html`. This step adds scanline workers, WebGL visibility checks, lighting and HUD optimizations, and the tactical map colors from [support.js](tools/release/support.js).
 4. `smooth/raster.py` and `smooth/build.py` apply the stutter fixes. The Smooth module with the current menu is saved in `.release/smooth.html` for comparisons.
 5. [laptop/build.mjs](tools/release/laptop/build.mjs) applies the video settings, CPU worker, lighting and sky changes to the verified Smooth module. It leaves the shell, assets and license notices alone.
-6. [incident/build.mjs](tools/release/incident/build.mjs) applies the gameplay, audio, armory, restaurant, aim and graphics changes to the verified `.release/laptop.html`. The build checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
+6. [incident/build.mjs](tools/release/incident/build.mjs) applies the gameplay, audio, armory, restaurant, aim and graphics changes to the verified `.release/laptop.html`. The build removes the compass, location and stance displays and replaces the crosshair with the optional aiming dot in both HTML shells. It checks the final digest before replacing `Lockdown.html` and installs the same JavaScript in the hosted `dist/` output. Generated intermediates are disposable. No earlier workspace, ZIP or Git history is needed.
 
 | Recreated file | Bytes | SHA-256 |
 | --- | ---: | --- |
@@ -136,6 +136,7 @@ sha256sum Lockdown.html
 | Armory update | 81,561,158 | `17b7634937af8a175247da8ad79e5762921a70b5043c15438147f529031e5fce` |
 | Aim and graphics | 86,718,940 | `65aa7c2474ee77eb3afcb013f7bb0d5cd451a37f7bed6e14a2a83bc8af768ef7` |
 | Loadouts and barricade mission | 87,451,206 | `a4fd28e2346b852df746e1f375b24c6208d59a27ad36d23cba5c7e63d2b5921d` |
+| Sandbox and gunplay | 87,408,506 | `e7302e08602f9ab69138c56ba10bcb887fcf3a53df8d09a8c865b25efab4ec2b` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 
@@ -178,8 +179,8 @@ python3 tools/release/checks/summary.py
 
 ## Behavior carried forward
 
-- The AUG pivots at the stock in front of the suspect's shoulder. Hand placement and muzzle flash follow the pose. One confirmed head or neck hit stops the suspect. Shoulder and torso hits retain the two-hit rule.
+- The AUG pivots at the stock in front of the suspect's shoulder. Hand placement and muzzle flash follow the pose. Pistols and rifles stop the suspect with one head or neck hit or two body hits. Shotgun pellets deal fractional damage.
 - Menus filter duplicate pointer clicks. Fullscreen activation is guarded during the transition and for 300 ms afterward. Deploy, restarts and redeployments show the briefing. Back cancels. Both menus use a bracketed title, a black selection strip and a separate Controls entry.
-- The mall mission starts outside the south entrance. The mall has two floors, escalators, 37 independently evacuating civilians and a randomized suspect and weapon. An aware, aligned suspect reacts in about 230 ms. Bursts, surrender and ragdolls are preserved. Glass permits sight and shots while blocking movement. The 15 m surrender distance is independent of rendering distance. Clarity beyond 15 m matters to the player.
+- The mall mission starts outside the south entrance. The mall has two floors, escalators, 37 independently evacuating civilians and a randomized suspect and weapon. An aware, aligned suspect needs at least 450 ms before firing on a new target. Bursts, surrender and ragdolls are preserved. Glass permits sight and shots while blocking movement. The 15 m surrender distance is independent of rendering distance. Clarity beyond 15 m matters to the player.
 - Sandbox includes Free Play, South Entrance, Movement, Firing range, Glass, Two Floors, Evacuation, Surrender, Suspect Behavior, Hit Reactions and McDonald’s. The suspect weapon may be chosen or randomized. Tab, unassigned Y or the Sandbox pause menu opens the picker. Health recovery, targets and persistent results stay in Sandbox.
 - Backtick pauses. Esc exits fullscreen and may release capture. A recapture click must never shoot. Xbox A selects in menus only. GameSir G7 Pro L5 and R5 toggle lean directly if exposed, or through D-pad left and right in GameSir Nexus. The [README](README.md) lists keyboard, controller and touch controls, asset credits and license notices.

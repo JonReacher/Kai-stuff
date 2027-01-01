@@ -210,7 +210,10 @@ export function restaurantSpace(lot,Raycaster=Su,room=null) {
       ctx.restore()
     }
   }
-  const space={move,blocked,ray,clear,fallGrid,update,near:p=>!!nearby(p),drawMap,hitDoor:false,
+  // The interior tile (material 22) and the outside pavement are at the
+  // same elevation. Check the shooter and listener positions separately.
+  const indoors=p=>cells[Math.floor(Z(p.z))*width+Math.floor(X(p.x))]===2
+  const space={move,blocked,ray,clear,fallGrid,update,indoors,near:p=>!!nearby(p),drawMap,hitDoor:false,
     bounds:{minX,maxX,minZ,maxZ},spawn:{x:-21,y:-.199,z:.5,yaw:-Math.PI/2,pitch:0}}
   return space
 }

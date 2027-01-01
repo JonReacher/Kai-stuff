@@ -119,6 +119,4 @@ export function patchBarricade({replace}) {
   replace('if(!a&&!this.command){t.rest<=0?', 'if(!a&&!this.command){if(this.barricade)return;t.rest<=0?')
   for(const obj of ['i','t'])replace('this.scene.add('+obj+'),this.effects.push('+obj+')',
     '(this.lot?.dynamics||this.scene).add('+obj+'),this.effects.push('+obj+')')
-  replace('fn("area",De.lot?"P1 / South parking"', 'fn("area",De.barricade?"McDonald’s":De.lot?"P1 / South parking"')
-  replace('fn("objective",De.lot?"Enter Westbridge Mall"', 'fn("objective",De.barricade?De.post?.objective||(De.finished?"Mission failed":"Contain the barricaded suspect"):De.lot?"Enter Westbridge Mall"')
 }

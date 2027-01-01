@@ -1,0 +1,169 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Vector3} from 'three'
+import {shotPattern,trackSuspect,playerVolley,suspectVolley,nearPass} from './release/incident/ballistics.mjs'
+import {shotIndoors,gunshot,incomingSound} from './release/incident/audio.mjs'
+
+function seeded(){
+  let n=1234
+  return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)
+}
+
+test('A newly spotted target gets a reaction delay, a bounded turn and smooth vertical tracking',()=>{
+  for(const fps of [20,60,144]){
+    const actor={x:0,y:0,z:0,yaw:Math.PI-.05,low:0,aimAngle:0}
+    const target={x:-12,y:5,z:1}
+    let aligned=false
+    for(let i=1;i<=2*fps;i++){
+      const previous=actor.yaw
+      actor.see=i/fps
+      aligned=trackSuspect(actor,target,{head:1.63},1/fps)
+      const delta=actor.yaw-previous
+      assert.ok(delta>=-1e-9&&delta<=2.3/fps+1e-9)
+      if(actor.see<=.16)assert.equal(delta,0)
+      if(actor.see<.8)assert.equal(aligned,false)
+    }
+    assert.ok(aligned&&actor.yaw>Math.PI&&actor.aimAngle<-.2)
+  }
+})
+
+test('Only shotguns spread, with eight unit rays around the actual aim at any heading',()=>{
+  for(const aim of [new Vector3(0,0,-1),new Vector3(-1,.4,.1).normalize(),new Vector3(0,1,0)]){
+    assert.deepEqual(shotPattern(aim,false),[aim])
+    const rays=shotPattern(aim,true,seeded())
+    assert.equal(rays.length,8)
+    for(const dir of rays){
+      assert.ok(Math.abs(dir.length()-1)<1e-10)
+      assert.ok(dir.angleTo(aim)<.044)
+    }
+    assert.ok(rays[7].angleTo(aim)>.039)
+    assert.ok(rays.some(r=>r.angleTo(rays[7])>.06))
+  }
+})
+
+test('Pellets deal partial damage even on a critical hit, without duplicate hits or resolutions',()=>{
+  function fire(id,contacts,critical){
+    const enemy={hp:2,x:0,y:0,z:0,height:1.83,root:{visible:true,updateMatrixWorld(){}},cool:0}
+    let casts=0,resolutions=0
+    const s={p:{x:0,z:6,hits:0},actors:[enemy],enemy,
+      space:{ray:()=>160},
+      raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>++casts<=contacts?[{distance:6}]:[]},
+      resolve(){resolutions++}}
+    playerVolley(s,{gun:{id}},new Vector3(0,1.3,6),new Vector3(0,0,-1),()=>critical,()=>false)
+    return [casts,enemy.hp,s.p.hits,resolutions]
+  }
+  assert.deepEqual(fire('g17',1,false),[1,1,1,0])
+  assert.deepEqual(fire('g17',1,true),[1,0,1,1])
+  assert.deepEqual(fire('benelli',1,false),[8,1.625,1,0])
+  assert.deepEqual(fire('benelli',1,true),[8,1.25,1,0])
+  assert.deepEqual(fire('benelli',8,false),[8,0,1,1])
+})
+
+test('A shell traces each impact against cover and credits one hit on paper',()=>{
+  let casts=0,poses=0
+  const marks=[]
+  const enemy={hp:2,x:0,y:0,z:-6,height:1.8,root:{visible:true,updateMatrixWorld(){poses++}},cool:0}
+  const s={p:{x:0,z:0,hits:0},actors:[enemy],enemy,
+    space:{ray(){casts++;return 5}},
+    raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>[{distance:6}]},
+    impacts:{count:0,instanceMatrix:{count:12},setMatrixAt(i,xyz){marks[i]=xyz}},
+    impactMatrix:{makeTranslation:(...xyz)=>xyz},impactIndex:0,
+    sandbox:{targets:{positions:[[0,-5]]},hits:0}}
+  playerVolley(s,{gun:{id:'benelli'}},new Vector3(0,1.48,0),new Vector3(0,0,-1),()=>false,()=>false)
+  assert.deepEqual([casts,poses,enemy.hp,s.p.hits,s.sandbox.hits],[8,1,2,0,1])
+  assert.equal(marks.length,8)
+  assert.equal(new Set(marks.map(xyz=>xyz.join(','))).size,8)
+})
+
+function encounter(metres,gunId='usp'){
+  const eye=new Vector3(0,1.63,metres),heard=[]
+  const enemy={x:0,y:0,z:0,gunId,aimAngle:0,low:0,see:2,yaw:0}
+  const p={x:0,y:0,z:metres,head:1.63,run:0,hp:100,yaw:0,pitch:0}
+  for(let i=0;i<30;i++)trackSuspect(enemy,eye,p,.04)
+  return {camera:{position:eye},p,enemy,heard,timer:1,settings:{difficulty:'Tactical'},
+    sound:{sound:(...args)=>heard.push(args)},space:{ray:()=>160}}
+}
+
+test('Actual dispersed shots can miss, including first shots, and cover stops damage and close-pass audio',()=>{
+  const sample=(range,burst)=>{
+    const s=encounter(range),random=seeded()
+    let hits=0
+    for(let i=0;i<1000;i++){
+      s.p.hp=100
+      hits+=suspectVolley(s,s.camera.position,true,burst,23,random)
+    }
+    return hits
+  }
+  const close=sample(4,0),far=sample(20,0)
+  assert.ok(close<850&&close>450&&far>50&&far<close)
+  assert.ok(sample(20,3)<far)
+  const s=encounter(10)
+  s.space.ray=()=>5
+  for(let i=0;i<10;i++)assert.equal(suspectVolley(s,s.camera.position,true,0,23,seeded()),0)
+  assert.equal(s.p.hp,100)
+  assert.deepEqual(s.heard,[])
+})
+
+test('Incoming shotgun damage scales with pellet contacts, cover and difficulty',()=>{
+  for(const [mode,loss] of [['Tactical',12],['Assisted',7]]){
+    const s=encounter(2,'m1897')
+    s.settings.difficulty=mode
+    let casts=0
+    s.space.ray=()=>++casts<=3?160:1
+    assert.equal(suspectVolley(s,s.camera.position,true,0,32,()=>0),3)
+    assert.equal(casts,8)
+    assert.equal(s.p.hp,100-loss)
+    assert.equal(s.heard.length,0)
+  }
+})
+
+test('The closest pass determines stereo direction and rapid fire rings softly without stacking',()=>{
+  const s=encounter(8)
+  const origin=new Vector3(.5,1.6,0),dir=new Vector3(0,0,1),ear=s.camera.position
+  const pass=nearPass(origin,dir,10,ear,0)
+  assert.equal(pass.pan,1)
+  assert.equal(nearPass(origin,dir,10,ear,Math.PI).pan,-1)
+  assert.equal(nearPass(origin,dir,7,ear,0),null)
+  assert.equal(nearPass(new Vector3(3,1.6,0),dir,10,ear,0),null)
+  const rings=()=>s.heard.filter(([type,,freq])=>type==='sine'&&freq>3000)
+  incomingSound(s,pass,false)
+  assert.equal(rings().length,0)
+  assert.ok(s.heard.some(([type,,,,,pan])=>type==='whiz'&&pan===1))
+  s.timer+=1
+  incomingSound(s,pass,false)
+  assert.equal(rings().length,0)
+  for(let i=0;i<7;i++){s.timer+=.12;incomingSound(s,pass,false)}
+  assert.equal(rings().length,1)
+  assert.ok(rings()[0][1]<.03)
+})
+
+test('Gunfire changes for all four barrels and for indoor and outdoor sources',()=>{
+  assert.equal(shotIndoors({lot:null},{}),true)
+  assert.equal(shotIndoors({lot:{}},{}),false)
+  const location={lot:{restaurant:true},space:{indoors:p=>p.x>0}}
+  assert.equal(shotIndoors(location,{x:-3}),false)
+  assert.equal(shotIndoors(location,{x:3}),true)
+  const variants=new Set()
+  for(const barrel of [undefined,'comp','shortcan','longcan','shroud']){
+    for(const inside of [true,false]){
+      const events=[]
+      gunshot({sound:(...args)=>events.push(args)},0,.6,inside,barrel)
+      assert.equal(events[0][5],.6)
+      assert.equal(events[0][7]>.3,inside)
+      assert.equal(events[0][1]<.6,!!barrel&&barrel!=='comp')
+      variants.add(JSON.stringify(events))
+    }
+  }
+  assert.equal(variants.size,10)
+})
+
+test('Across a window, early reflections follow the gun and reverb follows the listener',()=>{
+  for(const inside of [false,true]){
+    for(const listener of [false,true]){
+      const events=[]
+      gunshot({sound:(...args)=>events.push(args)},8,.5,inside,undefined,listener)
+      assert.equal(events.length,inside?4:3)
+      assert.equal(events[0][7]>.3,listener)
+    }
+  }
+})

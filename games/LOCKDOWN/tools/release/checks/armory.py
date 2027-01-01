@@ -64,7 +64,9 @@ with sync_playwright() as p:
     page.keyboard.down('f')
     page.wait_for_function('!!window.session?.enemy')
     page.keyboard.up('f')
-    page.wait_for_selector('#responseClock:not(:empty)')
+    page.wait_for_function('!session.lot && !document.querySelector("#hud").hidden && session.timer>session.enteredAt')
+    assert page.locator('#location,#area,#objective,#responseClock,#stance,#reticle,#compass,#soundMark').count()==0
+    assert page.locator('#aimDot').is_hidden()
     # A clean 61-second containment scores 89. An extra minute for the
     # handoff must leave the B payment intact, and replay must not double it.
     page.evaluate("""()=>{

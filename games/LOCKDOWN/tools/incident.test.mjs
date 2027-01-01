@@ -85,6 +85,9 @@ test('Scores reward safe outcomes and both optional tasks regardless of evacuees
   assert.equal(scoreMission(s).total,100)
   s.evacuated=37
   assert.equal(scoreMission(s).total,100)
+  s.result='Suspect downed'
+  const downed=scoreMission(s)
+  assert.deepEqual([downed.success,downed.grade,downed.restraint,downed.care],[true,'A',0,10])
   s.result='Threat stopped'
   assert.equal(scoreMission(s).total,90)
   s.losses=1

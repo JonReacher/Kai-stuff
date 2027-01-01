@@ -30,7 +30,7 @@ function medicalHUD() {
       @media(max-height:450px){#aidPanel{top:2vh;padding:.28em .5em;font-size:14px}
         #aidPanel.touch button:enabled{min-height:38px;margin-top:.18em}}
     </style>
-    <header><span><svg viewBox="0 0 12 16"><path d="M6 0C5 4 0 7 0 10a6 6 0 0 0 12 0C12 7 7 4 6 0Z"/></svg>Bleeding</span><small id="aidHint"></small></header>`+
+    <header><span><svg viewBox="0 0 12 16"><path d="M6 0C5 4 0 7 0 10a6 6 0 0 0 12 0C12 7 7 4 6 0Z"/></svg><b id="injury">Bleeding</b></span><small id="aidHint"></small></header>`+
     row('bandage','Bandage')+row('tourniquet','Tourniquet')+'<footer id="aidCost"></footer>'
   jn.append(panel)
   const header=panel.querySelector('header')
@@ -45,8 +45,9 @@ function medicalHUD() {
     panel.classList.toggle('touch',dA&&!$e.using)
     panel.classList.toggle('bound',!bleed)
     header.hidden=!bleed
+    fn('injury',p.downed?'Downed':'Bleeding')
     fn('aidHint',aid.active?Math.floor(aid.progress*100+1e-7)+'%':aid.bandage||aid.tourniquet?'Hold to treat':'No supplies')
-    fn('aidCost',aid.tourniquet?'Tourniquet slows movement':'Tourniquet on · Movement slowed')
+    fn('aidCost',p.downed?'Crawl to cover · Treat to get up':aid.tourniquet?'Tourniquet slows movement':'Tourniquet on · Movement slowed')
     for(const {button,key,code,count} of rows){
       button.hidden=!bleed
       button.disabled=!aid[key]

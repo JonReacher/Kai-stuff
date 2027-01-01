@@ -35,6 +35,7 @@ export function armoryMenu(detail,tr,back) {
   const items=[...guns,...attachments]
   const find=id=>items.find(item=>item.id===id)
   let selected=career.state.equipped, viewed=selected, showingSave=false, justRemoved=false
+  const owns=(state,item)=>(item.slot?state.attachments[viewed]:state.guns)?.includes(item.id)
   const root=document.createElement('div')
   root.id='bench'
   root.setAttribute('role','region')
@@ -62,7 +63,7 @@ export function armoryMenu(detail,tr,back) {
   function inventory(state) {
     const row=item=>{
       const part=!!item.slot
-      const owned=(part?state.attachments:state.guns).includes(item.id)
+      const owned=owns(state,item)
       const active=part?state.builds[viewed]?.includes(item.id):item.id===state.equipped
       const label=active?(part?tr('Fitted','Montado'):tr('Equipped','Equipada')):
         owned?tr('Owned','En propiedad'):money(item.price)
@@ -90,7 +91,7 @@ export function armoryMenu(detail,tr,back) {
       const fitted=state.builds[viewed]?.includes(item.id)
       const label=button.querySelector('span')
       label.classList.toggle('fitted',!!fitted)
-      label.textContent=fitted?tr('Fitted','Montado'):state.attachments.includes(item.id)?
+      label.textContent=fitted?tr('Fitted','Montado'):owns(state,item)?
         tr('Owned','En propiedad'):money(item.price)
     }
     const count=allowed?.length??attachments.length
@@ -102,7 +103,7 @@ export function armoryMenu(detail,tr,back) {
     const item=find(selected),part=!!item.slot
     const needsSwitch=part&&viewed!==state.equipped
     const gun=viewed
-    const owned=(part?state.attachments:state.guns).includes(item.id)
+    const owned=owns(state,item)
     let mods=[...(state.builds[gun]||[])]
     const fitted=part?mods.includes(selected):state.equipped===gun
     const preview=part&&!fitted&&!justRemoved
@@ -131,11 +132,12 @@ export function armoryMenu(detail,tr,back) {
       </div>
       <div class="itemInfo">
         <div class="itemTitle"><h2>${title(item)}</h2>
-          <span>${owned?(item===guns[0]?tr('Issued','Reglamentaria'):tr('Owned','En propiedad')):money(cost)}</span></div>
+          <span>${owned?(item===guns[0]?tr('Issued','Reglamentaria'):tr('Owned','En propiedad')):money(cost)+(part?tr(' / gun',' / arma'):'')}</span></div>
         <p>${tr(...item.note)}</p>
         <div class="specs">
           ${stat(tr('Caliber','Calibre'),kit.gun.caliber)}
           ${stat(tr('Mag / reserve','Carga / reserva'),kit.mag+' / '+kit.reserve)}
+          ${stat(tr('Damage','Daño'),kit.gun.damage+(gun==='benelli'?' × 8':''))}
           ${stat(tr('Max rate','Cadencia'),Math.round(60/kit.delay)+' rpm')}
           ${stat(kit.gun.shellTime?tr('Per shell','Por cartucho'):tr('Reload','Recarga'),kit.reload.toFixed(2)+' s')}
           ${stat(tr('Aim to 95%','Mira al 95%'),Math.round(-Math.log(.05)/kit.aimRate*1000)+' ms')}
@@ -151,7 +153,7 @@ export function armoryMenu(detail,tr,back) {
     get('buy').onclick=()=>{
       const updated=career.state
       if(updated.equipped!==state.equipped || updated.balance!==state.balance ||
-         (part && updated.builds[gun].includes(selected)!==fitted)){
+         owns(updated,item)!==owned || (part && updated.builds[gun]?.includes(selected)!==fitted)){
         render(tr('Loadout updated in another tab.','Equipo actualizado en otra pestaña.'))
         return
       }

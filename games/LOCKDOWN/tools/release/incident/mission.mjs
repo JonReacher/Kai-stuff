@@ -45,7 +45,7 @@ export function scoreMissionPay(grade) {
 
 export function scoreMission(s) {
   const peaceful=s.result==='Suspect surrendered'
-  const success=peaceful || s.result==='Threat stopped'
+  const success=peaceful || s.result==='Suspect downed' || s.result==='Threat stopped'
   const seconds=responseSeconds(s)
   const speed=success ? responsePoints(seconds) : 0
   const safety=Math.max(0,40-15*s.losses)
@@ -60,14 +60,15 @@ export function scoreMission(s) {
 
 function beginHandoff(s, surrendered, weapon) {
   s.post={
-    time:s.timer, surrendered, weapon, secured:false, reported:false, medical:false,
-    needsAid:!surrendered || s.losses>0 || s.enemy.hp<2 || s.p.hp<100,
+    time:s.timer, surrendered, downed:!!s.enemy.downed, weapon, secured:false, reported:false, medical:false,
+    needsAid:!surrendered || s.losses>0 || s.enemy.hp<100 || s.p.hp<100,
     waiting:true, held:0, pending:'', objective:'Scene contained'
   }
   s.command=0
   s.prompt=''
   s.witness=null
   s.radio('Control',surrendered ? 'Weapon down. Confirm custody and report in.' :
+    s.post.downed ? 'Suspect down, still alive. Secure the weapon and call medical.' :
     'Threat stopped. Secure the weapon and call medical.',2.6)
 }
 
@@ -222,7 +223,7 @@ export function patchMission(source) {
   replace('this.finished=!0,this.result=e,this.finish(this)', 'this.finished=!0,this.result=e,incidentReplay.record(this),this.finish(this)')
   replace('this.scene.add(i),this.effects.push(i)}end(e)', 'this.scene.add(i),this.effects.push(i);if(!this.sandbox)beginHandoff(this,e,i)}end(e)')
   replace('this.radio("Control",e?"Weapon down. Suspect in custody.":"Threat stopped. Medical teams moving in.",2.7)',
-    'this.sandbox&&this.radio("Control",e?"Weapon down. Suspect in custody.":"Threat stopped. Medical teams moving in.",2.7)')
+    'this.sandbox&&this.radio("Control",e?"Weapon down. Suspect in custody.":n.downed?"Suspect downed. Medical teams moving in.":"Threat stopped. Medical teams moving in.",2.7)')
   replace('if(this.move(e,t),this.ending>0){',`if(!this.sandbox&&!this.paPlayed&&!this.ending&&this.timer-this.enteredAt>=1.2){
         this.paPlayed=true;this.sound.say("pa")
       }

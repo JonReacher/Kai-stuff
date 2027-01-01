@@ -4,7 +4,7 @@ import {test} from 'node:test'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {unzipSync} from 'fflate'
-import {playerModel,prepareGear,disposePlayerModel,mergeWeaponBatches} from './release/armory/view.mjs'
+import {playerModel,prepareGear,disposePlayerModel,mergeWeaponBatches,kickback} from './release/armory/view.mjs'
 import {catalog,loadout} from './release/armory/catalog.mjs'
 import {withFastIndices} from './release/armory/detail.mjs'
 
@@ -17,6 +17,21 @@ globalThis.fetch=async url=>{
 globalThis.createImageBitmap=async blob=>({size:blob.size,close(){this.closed=true}})
 const files=unzipSync(readFileSync(new URL('./release/armory/gear.bin',import.meta.url)))
 const attachments=catalog.attachments.map(m=>m.id)
+
+test('Rearward stroke follows weapon and barrel recoil, braces in ADS and settles without drift',()=>{
+  for(const gun of catalog.guns){
+    const stock=loadout(catalog,{},gun.id,[]),comp=loadout(catalog,{},gun.id,['comp'])
+    const peak=kickback(stock,0,0)
+    assert.ok(peak>.06&&peak<.16)
+    assert.ok(kickback(stock,0,1)<peak)
+    assert.ok(Math.abs(kickback(comp,0,0)-peak*.8)<1e-8)
+    assert.ok(kickback(stock,1/30,0)>peak*.7)
+    assert.ok(kickback(stock,stock.delay,0)<peak*.2)
+    assert.equal(kickback(stock,.38,0),0)
+  }
+  const kick=id=>kickback(loadout(catalog,{},id,[]),0,0)
+  assert.ok(kick('deagle')>kick('g17')&&kick('benelli')>kick('ar15'))
+})
 
 function configurations(gun){
   if(process.env.ALL_LOADOUTS==='1'){

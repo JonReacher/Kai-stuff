@@ -70,9 +70,9 @@
 #bench h2{font:normal clamp(25px,4.1vh,46px)/1 Anton;color:white;text-transform:uppercase;margin:0}
 #bench .itemTitle span{font:clamp(15px,2.2vh,24px) Mono;color:var(--accent)}
 #bench p{font:500 clamp(14px,1.23vw,21px)/1.32 Barlow;color:#cdd6dd;margin:.5em 0 0}
-#bench .specs{display:grid;grid-template-columns:1.15fr 1.35fr 1fr 1.2fr 1.05fr .8fr;gap:6px;margin:clamp(10px,2vh,24px) 0;border-top:1px solid var(--rule);padding-top:clamp(8px,1.45vh,16px);letter-spacing:0;align-items:end}
+#bench .specs{display:grid;grid-template-columns:1.15fr 1.35fr .8fr 1fr 1.2fr 1.05fr .9fr;gap:6px;margin:clamp(10px,2vh,24px) 0;border-top:1px solid var(--rule);padding-top:clamp(8px,1.45vh,16px);letter-spacing:0;align-items:end}
 #bench #inspect{container-type:inline-size}
-@container (max-width:620px){#bench .specs{grid-template-columns:repeat(3,1fr)}}
+@container (max-width:720px){#bench .specs{grid-template-columns:repeat(4,1fr)}}
 #bench .specs b{display:block;font:700 clamp(17px,2.6vh,28px) Cond;letter-spacing:.025em;color:white;text-transform:none}
 #bench #buy{height:clamp(38px,6.4vh,65px);width:100%;background:var(--accent);color:#07121e;text-transform:uppercase;font-weight:700;letter-spacing:.08em}
 #bench #buy:disabled{background:#24313e;color:#b0bfce;cursor:default}

@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {PerspectiveCamera,Vector3} from 'three'
+import {PerspectiveCamera,Vector3,Raycaster,Mesh,BoxGeometry} from 'three'
+import {laserTrace} from './release/aim/laser.mjs'
 import {aimSettings,newAim,recoverRecoil,lookInput,constrainAim,aimDirection,projectAim} from './release/aim/input.mjs'
 
 const rad=Math.PI/180
@@ -192,4 +193,24 @@ test('Screen projection agrees with the shot through zoom, lean, recoil and narr
       assert.ok(p.pitch+a.pitch<=1.35+1e-10&&p.pitch+a.pitch>=-1.35-1e-10)
     }
   }
+})
+
+test('The rail laser stops at the first visible surface along the actual sight line',()=>{
+  const s=player()
+  const model=new Mesh(new BoxGeometry(1,2,1))
+  model.position.z=-6
+  model.updateMatrixWorld()
+  const actor={x:0,y:-1,z:-6,height:2,root:model,model}
+  let wall=11
+  Object.assign(s,{raycaster:new Raycaster(),actors:[actor],space:{ray:()=>wall}})
+  const trace=()=>laserTrace(s,aimDirection(s,new Vector3()),new Vector3())
+  assert.equal(trace(),5.5)
+  wall=4
+  assert.equal(trace(),4)
+  wall=160
+  model.visible=false
+  assert.equal(trace(),160)
+  model.visible=true
+  s.freeAim.yaw=.26
+  assert.equal(trace(),160)
 })

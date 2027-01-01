@@ -30,19 +30,20 @@ function shotBus(ctx,impulse,effects) {
 // and the reflected sound last longer without raising the master volume.
 export function gunshot(sound,range=0,pan=0,inside=true,barrel,listenerInside=inside) {
   const distance=1/(1+range*.047)
-  let crack=1.82,cutoff=12800,body=1.36,pitch=164,length=.46
+  let crack=3.16,cutoff=12800,body=2.22,pitch=154,length=.6
   switch(barrel){
-    case 'comp': crack=2.14;cutoff=14900;body=1.24;pitch=191;length=.39;break
+    case 'comp': crack=3.6;cutoff=14900;body=2.04;pitch=184;length=.53;break
     case 'shortcan': crack=.56;cutoff=5400;body=.6;pitch=177;length=.24;break
     case 'longcan': crack=.33;cutoff=2350;body=.50;pitch=124;length=.31;break
     case 'shroud': crack=.39;cutoff=3350;body=.42;pitch=210;length=.18;break
   }
   const gain=crack*distance
+  const open=!barrel||barrel==='comp'
   // A shot through a restaurant window still has the early reflections
   // of the firing position. The final reverb follows the listener.
   const room=listenerInside ? .56 : .065
-  sound.sound('noise',gain,cutoff*distance,285,length,pan,0,room,.0007,.012,true)
-  sound.sound('sine',body*distance,pitch,42,length*.76,pan,0,room*.8,.002,.016,true)
+  sound.sound('noise',gain,cutoff*distance,285,length,pan,0,room,.0007,open?.025:.012,true)
+  sound.sound('sine',body*distance,pitch,42,length*.76,pan,0,room*.8,.002,open?.029:.016,true)
   if(inside){
     // Early wall reflections and a diffuse, longer room return.
     sound.sound('noise',gain*.43,cutoff*.46,190,length*1.75,-pan*.6,.032,room*1.16,.003,.006,true)

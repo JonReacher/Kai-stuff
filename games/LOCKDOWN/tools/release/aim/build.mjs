@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {edit} from '../laptop/edit.mjs'
 import {aimSettings,newAim,recoverRecoil,constrainAim,lookInput,aimDirection,projectAim} from './input.mjs'
+import {laserTrace,railLaser} from './laser.mjs'
 import {aimFields,bindAim} from './menu.mjs'
 
 // Individual CSS translation preserves the rotation on the hit indicator.
@@ -14,11 +15,10 @@ function placeReticle(aim) {
 
 function aimMarkers(p) {
   const ready=!p.loading&&!p.aid.active&&p.kick<.21
-  const laser=playerKit.mods.includes('laser')?1-Math.max(p.ads,p.run):0
+  const laser=playerKit.mods.includes('laser')&&p.run<.55
   const sight=RA.optic?(p.ads-.87)/.13:0
-  const light=Math.max(0,laser,sight)
-  Ye('dot').style.opacity=ready?light:0
-  Ye('aimDot').hidden=!It.tinyDot||light>.1||p.run>.55||!!p.loading||!!p.aid.active
+  Ye('dot').style.opacity=ready?Math.max(0,sight):0
+  Ye('aimDot').hidden=!It.tinyDot||laser||sight>.1||p.run>.55||!!p.loading||!!p.aid.active
 }
 
 export function patchAim(source) {
@@ -26,7 +26,7 @@ export function patchAim(source) {
   const style=readFileSync(new URL('menu.css',import.meta.url),'utf8').replaceAll('\r\n','\n')
   const init='const resolution=(function resolutionControl()'
   replace(init,[
-    aimSettings,newAim,recoverRecoil,constrainAim,lookInput,aimDirection,projectAim,placeReticle,aimMarkers,aimFields,bindAim,
+    aimSettings,newAim,recoverRecoil,constrainAim,lookInput,aimDirection,projectAim,laserTrace,railLaser,placeReticle,aimMarkers,aimFields,bindAim,
     'aimSettings(It);',
     'document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(style)+';',
     init

@@ -428,6 +428,16 @@ function playerGrip(id,target){
   return grip
 }
 
+// Rearward travel in metres. Hit the shoulder immediately on the first
+// rendered frame, then settle like a critically damped spring. Aiming braces
+// the weapon, and each gun and barrel keep their own recoil multiplier.
+export function kickback(kit,age,aim) {
+  if(age<0||age>=.38)return 0
+  const t=age*27
+  const stroke=(kit.gun.long?.061:.07)*kit.kick*(1-aim*.23)
+  return stroke*(1+t)*Math.exp(-t)
+}
+
 // Alias the release's existing Three constructors. No second engine, assets
 // fetched at runtime, or changes to the NPC model/animation paths.
 function q0(){
@@ -446,8 +456,10 @@ function q0(){
     scene.add(light)
   }
   const pose=X0(rig)
-  const flash=new jc(0xffc175,0,1.15)
-  const flare=muzzleFlash()
+  let laser,emitter
+  const flash=new jc(0xffc175,0,1.6)
+  const flare=muzzleFlash(),bloom=muzzleFlash(true)
+  scene.add(bloom)
   // Use the shared sidearm case without modifying it, and a distinct
   // animated hull for loading and ejecting shotgun shells.
   const brass=Eh('9mm'),size=brass.scale.x
@@ -485,6 +497,8 @@ function q0(){
     gun=next
     current=key
     rig.add(gun)
+    emitter=gun.getObjectByName('laser')
+    if(emitter)laser??=railLaser(scene,camera)
     slide=gun.getObjectByName('Slide')
     mag=gun.getObjectByName('Magazine')
     follower=gun.getObjectByName('Follower')
@@ -543,6 +557,13 @@ function q0(){
       reach=tilt
       k=0
     }
+    // Even the longest frame (100 ms) leaves .27 recoil. Ignore an old
+    // shot when recreating the weapon after a graphics context reset.
+    if(lastShot!==p.shot){
+      age=p.kick>.25?time:-1
+      lastShot=p.shot
+    }
+    const dt=time-age
     const run=p.run*loose, bob=p.motion*loose,lower=p.aid.lower
     const kick=p.kick*playerKit.kick
     const x=aspect<1?.058:long?.121:.105
@@ -550,9 +571,9 @@ function q0(){
       x*loose+Math.sin(p.step)*.012*bob+p.swayX*loose,
       ((long?-.166:-.129)+Math.sin(time*2.2)*.002+p.swayY)*loose+Math.cos(2*p.step)*.008*bob
         -aim*a-run*.036+reload*.009+kick*.023-lower*.22,
-      (long?-.481+.052*a:-.438+.075*a)+kick*.045)
+      (long?-.481+.052*a:-.438+.075*a)+kickback(playerKit,dt,a))
     rig.rotation.set(
-      .064*loose-run*.29+.12*reload+kick*(long?.12:.24)-lower*.43,
+      .064*loose-run*.29+.12*reload+kick*(long?.105:.19)-lower*.43,
       (long?.145:.185)*loose+.29*run+reload*(long?.29:.62),
       -.059*loose-reload*.83-.19*run+Math.sin(p.step)*.013*bob,'YXZ')
     if(cylinder){
@@ -568,15 +589,11 @@ function q0(){
     }
     if(trigger)trigger.position.z=.0035*p.kick
     pose(grip,k,reach)
-    // Even the longest frame (100 ms) leaves .27 recoil. Ignore an old
-    // shot when recreating the weapon after a graphics context reset.
-    if(lastShot!==p.shot){
-      age=p.kick>.25?time:-1
-      lastShot=p.shot
-    }
-    const dt=time-age
-    const size=(long?1.18:.68)*(playerKit.suppressed?.23:gun.userData.comp?.8:1)
-    muzzlePulse(flare,flash,dt,size,playerKit.suppressed?.14:8,p.shot*2.4)
+    laser?.(emitter,De,offset)
+    // Temper the apparent diameter through the narrower aiming lens.
+    const size=(long?1.18:.68)*(1-.14*a)*(playerKit.suppressed?.23:gun.userData.comp?.8:1)
+    muzzlePulse(flare,flash,dt,size,playerKit.suppressed?.14:26,p.shot*2.4,camera.position)
+    muzzleBloom(bloom,flare,playerKit.suppressed)
     shell.visible=!cylinder&&dt>=0&&dt<.38
     if(shell.visible){
       shell.position.set(.018+dt*1.4,bore+.004+dt*.82-3.7*dt*dt,(long?-.133:-.035)+dt*.53)
@@ -600,7 +617,7 @@ export function patchView(source){
     async function sourceArchive(){
       return sourceArchive.files??=await loadGamePack('gear')
     }`
-  block('function X0(A){','function incidentPan(',[embedded,prepareGear,suppliedModel,playerModel,mergeWeaponBatches,finishWeapon,disposePlayerModel,X0,playerGrip,q0,''].join('\n'))
+  block('function X0(A){','function incidentPan(',[embedded,prepareGear,suppliedModel,playerModel,mergeWeaponBatches,finishWeapon,disposePlayerModel,X0,playerGrip,kickback,q0,''].join('\n'))
   replace('RA.reset(playerKit)','await RA.reset(playerKit);if(kt!==t)return;')
   return finish()
 }

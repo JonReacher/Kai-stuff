@@ -51,13 +51,13 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
     }
     if(victim){
       if(victim!==s.enemy){
-        casualties.set(victim,dir)
+        casualties.set(victim,{point:contact.point,dir})
         continue
       }
       const skull=headHit(victim,contact)
       head||=skull
       const critical=skull||neckHit(victim,contact)
-      damage+=(shotgun ? .5 : 1)*(critical?2:1)
+      damage+=critical ? (shotgun ? kit.gun.damage*2 : 100) : kit.gun.damage
       impactDirection??=dir
       impactPoint??=contact.point
     }else if(range<130&&!(s.lot?.restaurant&&s.space.hitDoor)){
@@ -74,7 +74,10 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
   }
   if(targetHit){s.sandbox.hits++;s.hit=.16}
   if(casualties.size){
-    for(const [actor,dir] of casualties)actor.fall(s.space,dir)
+    for(const [actor,{point,dir}] of casualties){
+      s.blood?.hit(actor,point,dir)
+      actor.fall(s.space,dir)
+    }
     s.losses+=casualties.size
     s.ending=2
     s.result='Friendly fire'
@@ -88,8 +91,8 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
     s.hit=.22
     s.firedAtHead=head
     wound(s,enemy,damage,impactPoint,impactDirection)
+    if(enemy.downed||!enemy.hp)return
     enemy.cool=Math.max(enemy.cool,.15)
-    if(!enemy.hp){s.resolve(false,impactDirection);return}
   }
   enemy.alert=5
   if(damage||Math.hypot(s.p.x-enemy.x,s.p.z-enemy.z)<26)enemy.alarmed=true
@@ -152,18 +155,22 @@ export function suspectVolley(s,target,engaged,burst,damage,random=Math.random) 
   const c=Math.cos(pitch)
   const aim=eye.clone().set(Math.sin(yaw)*c,-Math.sin(pitch),Math.cos(yaw)*c)
   const rays=shotPattern(aim,enemy.gunId==='m1897',random)
-  let hits=0,closest=null
+  let hits=0,closest=null,impact
   for(const dir of rays){
     const limit=s.space.ray(origin.x,origin.y,origin.z,dir.x,dir.y,dir.z,160,true)
     const hit=engaged?bodyHit(origin,dir,limit,eye.x,eye.z,p.y,eye.y+.14):
       bodyHit(origin,dir,limit,target.x,target.z,target.y,target.y+target.height*(1-.32*target.low))
-    if(hit)hits++
+    if(hit){hits++;impact??=dir}
     if(hit&&engaged)continue
     const end=hit?Math.min(limit,Math.hypot(target.x-origin.x,target.y+1-origin.y,target.z-origin.z)):limit
     const pass=nearPass(origin,dir,end,eye,p.yaw)
     if(pass&&(!closest||pass.distance<closest.distance))closest=pass
   }
   incomingSound(s,closest,engaged&&hits>0)
+  if(!engaged&&impact&&s.timer>=enemy.danger){
+    const distance=Math.hypot(target.x-origin.x,target.z-origin.z)/Math.hypot(impact.x,impact.z)
+    s.blood?.hit(target,origin.clone().addScaledVector(impact,distance-.15),impact)
+  }
   if(engaged&&hits){
     const scale=s.settings.difficulty==='Tactical'?1:.6
     wound(s,p,Math.round(damage*scale*hits/rays.length))

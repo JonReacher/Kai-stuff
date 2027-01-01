@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {catalog} from './release/armory/catalog.mjs'
 import {playerVolley} from './release/incident/ballistics.mjs'
 import {bloodEffects} from './release/incident/blood.mjs'
 import {firstAid,wound,woundTick} from './release/incident/wounds.mjs'
@@ -8,7 +9,7 @@ import {incidentTrack} from './release/incident/replay.mjs'
 
 function incident(){
   return {
-    p:{hp:100,bleed:0,bloodLoss:0,aid:firstAid()},enemy:{hp:2,state:'stand'},
+    p:{hp:100,bleed:0,bloodLoss:0,aid:firstAid()},enemy:{hp:100,state:'stand'},camera:new T.PerspectiveCamera(),
     ends:0,stops:0,
     end(result){this.result=result;this.finished=true;this.ends++},
     resolve(surrender){assert.equal(surrender,false);this.stops++;this.ending=2.65}
@@ -119,31 +120,31 @@ test('Blood follows the active floor, stops after treatment and reuses a bounded
     Object.assign(s,{scene,timer:0,space:{surface:()=>y},effects:[]})
     if(restaurant)s.lot={dynamics:new T.Group()}
     Object.assign(s.p,{x:0,y,z:0})
-    const blood=s.blood=bloodEffects(s,T)
+    const blood=s.blood=bloodEffects(s,T,()=>new T.Texture())
     assert.equal(s.effects.length,0)
     wound(s,s.p,12)
     const [group]=s.effects
     assert.equal(group.parent,restaurant?s.lot.dynamics:scene)
-    assert.equal(group.children.length,3)
+    assert.equal(group.children.length,1)
     for(const m of group.children)assert.equal(m.position.y,y+.006)
     s.p.z+=1
     s.timer=1.2
     blood.update()
-    assert.equal(group.children.length,6)
+    assert.equal(group.children.length,2)
     advance(s,2.2,{bandage:true})
     s.timer=10
     blood.update()
-    assert.equal(group.children.length,6)
+    assert.equal(group.children.length,2)
     Object.assign(s.enemy,{x:1,z:1,y})
     const point=new T.Vector3(1,y+1,1),aim=new T.Vector3(0,0,1)
     blood.hit(s.enemy,point,aim)
     s.timer+=.5
     blood.update()
-    assert.equal(group.children.filter(m=>m.visible).length,9)
+    assert.equal(group.children.filter(m=>m.visible).length,3)
     for(let i=0;i<100;i++)blood.hit(s.enemy,point,aim)
-    assert.equal(group.children.length,32)
+    assert.equal(group.children.length,28)
     assert.equal(new Set(group.children.map(m=>m.geometry)).size,1)
-    s.timer+=20
+    s.timer+=25
     blood.update()
     assert.ok(group.children.every(m=>!m.visible))
     blood.dispose()
@@ -160,16 +161,21 @@ test('A shooter hit leaves a brief burst and subsequent drips follow the wounded
   const point=new T.Vector3(0,1.3,.14)
   Object.assign(s,{scene:new T.Scene(),timer:0,space:{ray:()=>160},effects:[],actors:[s.enemy],
     raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>[{distance:5.86,point}]}})
-  s.blood=bloodEffects(s,T)
-  playerVolley(s,{gun:{id:'g17'}},new T.Vector3(0,1.3,6),new T.Vector3(0,0,-1),()=>false,()=>false)
+  s.blood=bloodEffects(s,T,()=>new T.Texture())
+  playerVolley(s,{gun:catalog.guns[0]},new T.Vector3(0,1.3,6),new T.Vector3(0,0,-1),()=>false,()=>false)
   assert.ok(s.enemy.bleed>0)
   const [group]=s.effects
   const airborne=()=>group.children.filter(m=>m.visible&&m.position.y>.01)
-  assert.ok(airborne().length>=5&&airborne().length<=10)
-  assert.ok(airborne().every(m=>m.position.equals(point)))
+  assert.equal(airborne().length,2)
+  assert.ok(airborne().every(m=>m.name==='mist'&&m.geometry instanceof T.PlaneGeometry&&m.material.transparent&&
+    !m.material.depthWrite&&m.position.distanceTo(point)<.03))
+  const initial=airborne()[0].scale.x,opacity=airborne()[0].material.opacity
   s.timer=.2
+  s.camera.rotation.y=.12
   s.blood.update()
-  assert.ok(airborne().some(m=>Math.abs(m.position.x)>.25&&m.scale.x>.02))
+  assert.ok(airborne().every(m=>m.scale.x>initial&&m.material.opacity<opacity))
+  assert.ok(airborne().some(m=>m.position.x>.1)&&airborne().some(m=>m.position.x<-.1))
+  assert.ok(airborne().every(m=>m.getWorldDirection(new T.Vector3()).dot(s.camera.getWorldDirection(new T.Vector3()))<-.999))
   s.timer=.5
   s.blood.update()
   assert.equal(airborne().length,0)
@@ -179,28 +185,54 @@ test('A shooter hit leaves a brief burst and subsequent drips follow the wounded
   s.timer=1
   s.blood.update()
   assert.deepEqual(airborne().map(m=>m.position.toArray()),[[1,.8,.14]])
-  wound(s,s.enemy,1,point,new T.Vector3(0,0,-1))
+  wound(s,s.enemy,40,point,new T.Vector3(0,0,-1))
   s.timer=6
   s.blood.update()
   assert.equal(airborne().length,0)
   s.blood.dispose()
 })
 
-test('A suspect has no supplies and resolves once unless already contained',()=>{
-  const s=incident()
-  assert.ok(!s.enemy.aid)
-  wound(s,s.enemy,1)
-  advance(s,23.9)
-  assert.ok(s.enemy.hp>0&&s.stops===0)
-  advance(s,.1)
-  advance(s,30)
-  assert.deepEqual([s.stops,s.enemy.hp,s.enemy.bleed],[1,0,0])
+test('At 27 HP an officer drops low until treated, including when crossing the threshold by bleeding',()=>{
+  for(const damage of [72,73,85]){
+    const s=incident()
+    wound(s,s.p,damage)
+    assert.equal(s.p.downed,damage>=73)
+    advance(s,.5)
+    assert.equal(s.p.downed,true)
+    advance(s,2.2,{bandage:true})
+    assert.equal(s.p.downed,false)
+    assert.ok(s.p.hp>0&&s.p.hp<=27&&!s.p.bleed)
+  }
+})
+
+test('Downing is inclusive, preserves remaining HP and resolves once, separately from lethal hits',()=>{
+  for(const damage of [72,73,99,100,108]){
+    const s=incident()
+    wound(s,s.enemy,damage)
+    assert.deepEqual([s.stops,!!s.enemy.downed,s.enemy.hp],
+      [+(damage>=73),damage>=73&&damage<100,Math.max(0,100-damage)])
+    advance(s,5)
+    assert.deepEqual([s.stops,s.enemy.bleed],[1,0])
+  }
+})
+
+test('Bleeding stops at incapacitation on all frame rates and preserves previous outcomes',()=>{
+  for(const fps of [15,30,60,144]){
+    const s=incident()
+    assert.ok(!s.enemy.aid)
+    wound(s,s.enemy,30)
+    advance(s,42.9,{},fps)
+    assert.ok(s.enemy.hp>27&&s.stops===0)
+    advance(s,.2,{},fps)
+    advance(s,30,{},fps)
+    assert.deepEqual([s.stops,s.enemy.hp,s.enemy.bleed,s.enemy.downed],[1,27,0,true])
+  }
   for(const state of ['safe','down']){
-    const stopped=incident()
-    wound(stopped,stopped.enemy,1)
-    stopped.enemy.state=state
-    advance(stopped,30)
-    assert.deepEqual([stopped.stops,stopped.enemy.hp],[0,1])
+    const s=incident()
+    wound(s,s.enemy,40)
+    s.enemy.state=state
+    advance(s,50)
+    assert.deepEqual([s.stops,s.enemy.hp],[0,60])
   }
 })
 

@@ -73,8 +73,8 @@ function restaurantGlass() {
   return glass
 }
 
-// Only the kitchen needs a second barrier. Close the serving hatch above
-// the worktop to block the sightline across the dining area.
+// Close the serving hatch above the worktop to block the sightline
+// across the dining area.
 export function kitchenShutter(T={BoxGeometry:Fn,BufferAttribute:Yt,MeshBasicMaterial:Mt,Mesh:pt}) {
   const panel=new T.BoxGeometry(5.84,1.96,.045,8,80,1)
   const v=panel.attributes.position
@@ -88,6 +88,36 @@ export function kitchenShutter(T={BoxGeometry:Fn,BufferAttribute:Yt,MeshBasicMat
   panel.setAttribute('color',new T.BufferAttribute(rgb,3))
   panel.translate(-7.32,1.895,4.045)
   return new T.Mesh(panel,new T.MeshBasicMaterial({vertexColors:true}))
+}
+
+// The two drive-through openings each have a recessed pane and a slider.
+// Solid timber panels overlap the frames. Adding these before the space
+// is built makes both sides block sight, movement and rounds.
+export function boardedWindows(T={BoxGeometry:Fn,BufferAttribute:Yt,MeshBasicMaterial:Mt,Mesh:pt}) {
+  const material=new T.MeshBasicMaterial({vertexColors:true})
+  const boards=[]
+  for(const [x,z] of [[1.335,3.016],[1.437,4.01],[1.335,10.768],[1.437,11.762]]){
+    const panel=new T.BoxGeometry(.105,1.58,1.01,1,64,8)
+    const v=panel.attributes.position
+    const rgb=new Float32Array(3*v.count)
+    for(let i=0;i<v.count;i++){
+      const row=Math.round((v.getY(i)/1.58+.5)*64)
+      const grain=Math.sin((v.getZ(i)+z)*4+row*7)
+      const plank=.3+.065*Math.sin(Math.floor(row/8)*8+z)+grain*.025
+      const light=plank*(row%8===0?.23:1)*(v.getX(i)<0?.52:1)
+      rgb.set([light,light*.59,light*.31],3*i)
+    }
+    panel.setAttribute('color',new T.BufferAttribute(rgb,3))
+    panel.translate(x+.026,1.841,z)
+    boards.push(new T.Mesh(panel,material))
+    const brace=new T.BoxGeometry(.04,1.68,.12)
+    const colors=new Float32Array(brace.attributes.position.count*3)
+    for(let i=0;i<colors.length;i+=3)colors.set([.43,.265,.14],i)
+    brace.setAttribute('color',new T.BufferAttribute(colors,3))
+    brace.rotateX(x<1.4?.52:-.52).translate(x+.098,1.841,z)
+    boards.push(new T.Mesh(brace,material))
+  }
+  return boards
 }
 
 async function restaurantScene(cpu,room) {
@@ -121,6 +151,11 @@ async function restaurantScene(cpu,room) {
     return mat
   })
   const swing=new Map(),floors=[]
+  if(room){
+    const boards=boardedWindows()
+    scene.add(...boards)
+    materials.push(boards[0].material)
+  }
   if(room?.door===3){
     const shutter=kitchenShutter()
     scene.add(shutter)
@@ -244,6 +279,6 @@ export function patchRestaurantScene(source) {
   const {replace,finish}=edit(source)
   const entry='function rE(cpu){'
   replace(entry,[restaurantAssets,
-    restaurantGround,canopyShade,restaurantGlass,kitchenShutter,restaurantScene,entry].join('\n'))
+    restaurantGround,canopyShade,restaurantGlass,kitchenShutter,boardedWindows,restaurantScene,entry].join('\n'))
   return finish()
 }

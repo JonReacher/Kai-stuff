@@ -2,15 +2,15 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,424,256 bytes**. Its SHA-256 is `499f86da07ad3c37f9013dfa97b4c51a8735026417f1a9f148b5f969652379eb`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,435,840 bytes**. Its SHA-256 is `413c94d6fba616c32702fbea811de126a7fae2d58c2f257b81d758bbbb858501`.
 
-The [wound simulation](tools/release/incident/wounds.mjs) applies one wound per shot after all pellet hits are counted. The [first aid controls](README.md#bleeding-and-first-aid) work during combat and handoff. The [blood effects](tools/release/incident/blood.mjs) and [muzzle flashes](tools/release/incident/flash.mjs) use the same meshes on CPU and WebGL.
+The [wound simulation](tools/release/incident/wounds.mjs) applies one wound per shot after all pellet hits are counted. [Weapon damage](tools/release/armory/catalog.mjs) uses a 100 HP scale. The [downed state](README.md#damage-and-downed-suspects) starts at 27 HP for suspects and bleeding officers. The [first aid controls](README.md#bleeding-and-first-aid) work during combat and handoff. The [blood effects](tools/release/incident/blood.mjs) and [muzzle flashes](tools/release/incident/flash.mjs) use pooled mist and trail textures and a brief bloom on CPU and WebGL. The [laser](tools/release/aim/laser.mjs) joins the projected rail emitter to the sight ray. [Recoil](tools/release/armory/view.mjs) moves the gun and hands back together.
 
 [Aim and sensitivity](README.md#aim-and-sensitivity) covers the shared title and pause menu, separate input rates, stick filtering and optional weighted aim that returns to center. The [aim code](tools/release/aim/) uses one projected point for the sights, targeting ray and HUD. The [graphics pass](tools/release/graphics/) adds the fitted lights, CPU row culling and mall finishes. Fast and CPU use alternative triangle indices generated with meshoptimizer at build time. Original retains all of the packaged geometry.
 
-Choose **Armory → Custom Glock → Try at range** to test a displayed build for free. The [Sandbox picker](tools/release/armory/sandbox.mjs) allows all nine weapons and compatible parts without a purchase. The .38 Special takes only sights and barrels. Older saves keep the other parts for use on compatible weapons. The armory uses the active weapon configuration for its stats and layered preview. Version 1 careers keep both parts of the former sight and laser bundle. See [Armory and saves](README.md#armory-and-saves).
+Choose **Armory → Custom Glock → Try at range** to test a displayed build for free. The [Sandbox picker](tools/release/armory/sandbox.mjs) allows all nine weapons and compatible parts without a purchase. The .38 Special takes only sights and barrels. Version 3 careers store ownership per gun. Existing compatible fits carry forward, and unmounted parts go to the equipped gun or the first compatible gun. The armory uses the active weapon configuration for its stats and layered preview. Version 1 careers keep both parts of the former sight and laser bundle. See [Armory and saves](README.md#armory-and-saves).
 
-Choose **Deploy → Location → McDonald’s** for the barricaded suspect mission. It has four possible rooms, no civilians and its own floor plan. **Redeploy** picks a different room. Sandbox still has an empty restaurant for practice. See [Handoff and score](README.md#handoff-and-score) for the timing rules.
+Choose **Deploy → Location → McDonald’s** for the barricaded suspect mission. The suspect patrols one of four rooms, reacts to a breach and can move to cover. Both drive-through windows are boarded in missions. **Redeploy** picks a different room. Sandbox still has an empty restaurant for practice. See [Handoff and score](README.md#handoff-and-score) for the timing rules.
 
 The production build uses [the armory](tools/release/armory/), [the restaurant](tools/release/restaurant/), [the mission logic](tools/release/incident/mission.mjs), [ballistics](tools/release/incident/ballistics.mjs) and [sound](tools/release/incident/audio.mjs). The standalone page embeds the new binary packs as text blocks outside the JavaScript module. The hosted build loads the corresponding content-hashed files in `dist/assets/` on demand. Copy the entire `dist/` directory when hosting. Both builds use the same player code. Careers use the `lockdownCareer.v1` local storage key. Export before changing the site's origin or the offline file's path.
 
@@ -20,6 +20,7 @@ The Node tests cover stock and fully fitted weapons in both detail levels, contr
 
 ```sh
 ALL_LOADOUTS=1 node --test tools/view.test.mjs  # Optional full check of 2,425 builds at both detail levels
+MODE="CPU Original" python3 tools/release/checks/combat.py
 MODE="CPU Original" python3 tools/release/checks/aim.py
 python3 tools/release/checks/armory.py
 MODE=CPU python3 tools/release/checks/restaurant.py
@@ -141,6 +142,7 @@ sha256sum Lockdown.html
 | Sandbox and gunplay | 87,408,506 | `e7302e08602f9ab69138c56ba10bcb887fcf3a53df8d09a8c865b25efab4ec2b` |
 | Gunfire and first aid | 87,420,031 | `2fc1452c38af3bea3ce80459a71256b6ed0ac1cc3cc82c796121af1bf91d85ff` |
 | Display collisions, blood and gunfire | 87,424,256 | `499f86da07ad3c37f9013dfa97b4c51a8735026417f1a9f148b5f969652379eb` |
+| Gunplay, containment and barricade | 87,435,840 | `413c94d6fba616c32702fbea811de126a7fae2d58c2f257b81d758bbbb858501` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

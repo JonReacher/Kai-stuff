@@ -119,14 +119,24 @@ with sync_playwright() as p:
         localStorage.setItem(key,JSON.stringify(data))
     }""")
     page.click('#careerFile')
+    page.click('[data-pick=benelli]')
+    assert page.locator('.specs b').nth(2).text_content() == '20 × 8'
+    page.click('[data-pick=mag]')
+    assert page.is_disabled('#buy')
+    assert page.text_content('.itemTitle span') == '$49 / gun'
     buy('g19')
     assert save()['builds']['g19'] == []
+    assert page.text_content('[data-pick=mag] span') == '$49'
     for part in ['optic','comp','mag']:
         buy(part)
     equipped = save()
-    assert equipped['balance'] == 353
+    assert equipped['balance'] == 304
+    assert equipped['attachments'] == {'g17':['mag'], 'g19':['optic','comp','mag']}
     assert equipped['builds']['g17'] == ['mag']
     assert equipped['builds']['g19'] == ['optic','comp','mag']
+    page.click('[data-pick=g17]')
+    assert page.text_content('[data-pick=mag] span') == 'Fitted'
+    assert page.text_content('[data-pick=optic] span') == '$299'
     page.keyboard.press('Escape')
     page.click('#sandbox')
     page.click('[data-demo=range]')

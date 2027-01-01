@@ -14,6 +14,11 @@ html = html.replace(hook, b'De=window.session=new lE(vn')
 frame = b'requestAnimationFrame(Fh);const A=We==='
 assert html.count(frame) == 1
 html = html.replace(frame, b'requestAnimationFrame(Fh);if(window.stoppedForTest)return;const A=We===')
+# Always exercise the kitchen sightline first. Redeployment still excludes
+# the previous room via the real room picker.
+picker = b'chooseBarricade(De.lastRoom)'
+assert html.count(picker) == 1
+html = html.replace(picker, b'chooseBarricade(De.lastRoom,()=>0)')
 
 
 def check(browser, engine):
@@ -122,20 +127,36 @@ def check(browser, engine):
         page.click('#startMission')
         page.wait_for_selector('#hud')
         page.wait_for_function('!!session.barricade && !!session.enemy')
-        # Step the same simulation on both renderers. Move to the selected
-        # doorway after verifying that the suspect stays in the room.
+        # Try to order surrender through the old drive-through sightline,
+        # then approach the barricade and track the suspect as it opens.
         door = page.evaluate("""()=>{
           window.stoppedForTest=true
           const s=session,room=s.barricade,e=s.enemy
-          if(s.sandbox||s.actors.length!==1||s.actors[0]!==e||!room)return
-          for(let i=0;i<200;i++)s.tick(.05,{})
-          if(e.x!==room.x||e.z!==room.z||s.p.hp!==100)return
-          const [x,z]=({3:[-11.3,4.84],4:[-12.23,14.8],5:[-11.72,14.8],6:[-.5,17.8]})[room.door]
-          Object.assign(s.p,{x,z,yaw:Math.atan2(x-e.x,z-e.z),pitch:-.12})
+          if(s.sandbox||s.actors.length!==1||s.actors[0]!==e||room.door!==3)return
+          const track=()=>{s.p.yaw=Math.atan2(s.p.x-e.x,s.p.z-e.z)}
           e.feint=false
+          Object.assign(s.p,{x:2.4,z:3.9,pitch:0})
+          let moved=false
+          for(let i=0;i<160;i++){
+            track()
+            s.tick(.05,{KeyF:true,aim:true})
+            moved||=Math.hypot(e.x-room.x,e.z-room.z)>.9
+            if(s.focus()||s.command||s.post||s.visible(e)||s.space.blocked(e.x,e.z,e.y))return
+          }
+          if(!moved||s.p.hp!==100)return
+          Object.assign(s.p,{x:-11.3,z:4.84,pitch:-.12})
+          track()
           s.tick(.02,{})
-          if(s.visible(e)||!s.prompt.includes('Force door'))return
-          for(let i=0;i<19;i++)s.tick(.05,{KeyF:true,aim:true})
+          if(s.visible(e)||s.focus()||!s.prompt.includes('Force door'))return
+          for(let i=0;i<19;i++){
+            track()
+            s.tick(.05,{KeyF:true,aim:true})
+            if(s.command)return
+          }
+          for(let i=0;i<24&&s.focus()!==e;i++){
+            track()
+            s.tick(.05,{aim:true})
+          }
           if(s.command||s.focus()!==e)return
           s.tick(.02,{aim:true})
           for(let i=0;i<26;i++)s.tick(.05,{KeyF:true,aim:true})
@@ -144,7 +165,7 @@ def check(browser, engine):
           for(let i=0;i<30&&!s.finished;i++)s.tick(.05,{KeyF:true})
           return s.finished&&room.door
         }""")
-        assert door in (3,4,5,6), door
+        assert door == 3, door
         page.wait_for_selector('#incidentResult')
         result = page.inner_text('#incidentResult').lower()
         assert 'mcdonald' in result and 'civilian' not in result and 'retry incident' not in result

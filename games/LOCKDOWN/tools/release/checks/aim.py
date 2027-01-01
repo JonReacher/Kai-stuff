@@ -162,7 +162,7 @@ def check(browser, mode, url):
             page.click('[data-pick='+item+']')
             page.click('#buy')
         assert page.locator('.specs b').all_text_contents() == [
-            '9×19 mm', '22 / 68', '400 rpm', '1.85 s', '267 ms', '2.02°']
+            '9×19 mm', '22 / 68', '38', '400 rpm', '1.85 s', '267 ms', '2.02°']
         assert page.locator('.gunArt img').count() == 6
         # Use a different point to avoid the menu's double-tap filter.
         page.click('#buy', position={'x': 20, 'y': 14})

@@ -1,25 +1,25 @@
-// Door indices match the hinges in the packed scene. Each position has
-// space for the door to swing inward, and faces its approach.
+// Each route passes through the guard position (x,z) between its ends.
+// This keeps the walk clear of counters, partitions and the door swing.
 export function chooseBarricade(previous,random=Math.random) {
   const rooms=[
-    {door:3,x:-7.96,z:4.84},    // kitchen
-    {door:4,x:-14.81,z:15.14},  // west restroom
-    {door:5,x:-9.21,z:15.14},   // east restroom
-    {door:6,x:-.42,z:14.43}     // rear service room
+    {door:3,x:-8.92,z:5.21,cover:{x:-9.35,z:6.35},flank:{x:-6.48,z:4.72}},  // kitchen
+    {door:4,x:-14.81,z:15.14,cover:{x:-14.17,z:16.77},flank:{x:-14.97,z:14.55}},
+    {door:5,x:-9.21,z:15.14,cover:{x:-9.73,z:16.76},flank:{x:-8.91,z:14.55}},
+    {door:6,x:-.42,z:14.43,cover:{x:-2.67,z:15.23},flank:{x:.79,z:15.7}}    // rear
   ].filter(room=>room.door!==previous)
   return rooms[Math.floor(random()*rooms.length)]
 }
 
 function restaurantBrief(tr,use) {
-  return '<p>'+tr('One armed suspect is barricaded in a room. The restaurant has been evacuated. Locate and contain the suspect.',
-    'Un sospechoso armado se ha atrincherado en una sala. El restaurante está evacuado. Localiza y detén al sospechoso.')+
+  return '<p>'+tr('One armed suspect is barricaded inside the evacuated restaurant. The drive-through windows are boarded up. Listen for footsteps.',
+    'Un sospechoso armado se ha atrincherado en el restaurante evacuado. Las ventanillas de autoservicio están tapiadas. Escucha sus pasos.')+
     '</p><p>'+tr('Press '+use+' to open or force doors. Aim at the suspect within 15 m and hold '+use+' to order surrender.',
     'Pulsa '+use+' para abrir o forzar puertas. Apunta al sospechoso a menos de 15 m y mantén '+use+' para exigir su rendición.')+'</p>'
 }
 
 // The same health, ammunition and reaction timers are used on both maps.
 function armSuspect(session,suspect) {
-  Object.assign(suspect,{hp:2,cool:0,rounds:sa[suspect.gunId].capacity,burst:0,reloadTime:0,
+  Object.assign(suspect,{hp:100,cool:0,rounds:sa[suspect.gunId].capacity,burst:0,reloadTime:0,
     ambientWait:Nt(.45,.95),target:null,see:0,timer:0,danger:session.timer+26,rest:0,
     route:'',coverCooldown:0,exposed:0,alarmed:false})
 }
@@ -45,6 +45,60 @@ function startBarricade(s) {
   incidentReplay.reset(s)
 }
 
+// The normal hostile tick owns perception, aim, bursts and reloads. This
+// local route replaces mall navigation in the four confined rooms.
+export function patrolBarricade(s,dt,random=Math.random) {
+  const {enemy:a,barricade:room,p}=s
+  if(dt<=0||s.post||s.ending||s.finished||a.state==='down'||a.state==='safe')return
+  a.speed=0
+  a.state='stand'
+  if(s.command||s.timer<a.raiseUntil)return
+  const door=s.lot.doors[room.door]
+  const patrol=room.patrol??={side:random()<.5?'cover':'flank',out:true,wait:0}
+  patrol.wait-=dt
+  if(!patrol.breached&&door.rotation.y){
+    patrol.breached=true
+    patrol.out=false
+    patrol.wait=0
+    a.alert=4
+  }
+  // Pause to acquire a new target. Incoming fire takes priority and
+  // sends the suspect toward cover even if the officer is out of sight.
+  if(a.target&&a.see<=dt)patrol.wait=.8+random()*.4
+  if(a.alarmed){
+    a.alarmed=false
+    patrol.wait=0
+    patrol.out=patrol.side==='cover'
+  }
+  const alert=patrol.breached||a.alert>0
+  const goal=patrol.out?room[patrol.side]:room
+  const dx=goal.x-a.x,dz=goal.z-a.z,distance=Math.hypot(dx,dz)
+  if(!a.target){
+    const watch=alert||patrol.wait>0?door.position:goal
+    const turn=Math.atan2(watch.x-a.x,watch.z-a.z)-a.yaw
+    a.yaw+=Math.max(-3*dt,Math.min(3*dt,Math.atan2(Math.sin(turn),Math.cos(turn))))
+  }
+  if(patrol.wait>0){
+    if(alert&&!a.target&&!patrol.out&&patrol.side==='cover')a.state='cover'
+    return
+  }
+  const step=Math.min(distance,(alert?1.8:1.05)*dt)
+  const x=a.x+dx*step/(distance||1),z=a.z+dz*step/(distance||1)
+  const range=Math.hypot(x-p.x,z-p.z)
+  if(range<.68&&range<Math.hypot(a.x-p.x,a.z-p.z))return
+  s.space.move(a,x-a.x,z-a.z)
+  a.speed=step/dt
+  if(distance>step)return
+  if(patrol.out){
+    patrol.wait=.45+random()*.75
+    if(patrol.side==='cover')patrol.wait=Math.max(patrol.wait,a.reloadTime)
+  }else{
+    patrol.side=patrol.side==='cover'?'flank':'cover'
+    if(alert)patrol.wait=.75+random()*.55
+  }
+  patrol.out=!patrol.out
+}
+
 // Give an aimed order priority over closing a nearby door. A press that
 // opened a door stays with the door until release, even if sight opens up.
 function barricadeTick(s,dt,input) {
@@ -65,12 +119,15 @@ function barricadeTick(s,dt,input) {
   }
   if(!s.surrender(focus,use&&!space.usingDoor,'F',dt))
     s.prompt=door||(p.loading?'Reloading':p.mag?'':p.reserve?'[R]  Reload':'Out of ammunition')
-  if(!s.ending)s.hostile(dt)
+  if(!s.ending){
+    s.hostile(dt)
+    patrolBarricade(s,dt)
+  }
 }
 
 export function patchBarricade({replace}) {
   const menu='function F0(A,e,t,n,i,s,r){'
-  replace(menu,[restaurantBrief,chooseBarricade,armSuspect,startBarricade,barricadeTick,
+  replace(menu,[restaurantBrief,chooseBarricade,armSuspect,startBarricade,patrolBarricade,barricadeTick,
     menu+'let missionMap="mall";'].join('\n'))
   replace('return H([["Westbridge Mall",C("17:42 local","17:42 hora local")]])+ie(',
     `const site=X(C("Location · 17:42","Lugar · 17:42"),

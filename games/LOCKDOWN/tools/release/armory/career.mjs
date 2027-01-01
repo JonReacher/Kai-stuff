@@ -7,8 +7,8 @@ export function createCareer(catalog, storage) {
   const part=id=>catalog.attachments.find(item=>item.id===id)
   const compatible=(weapon,id)=>!weapon.compatible || weapon.compatible.includes(id)
   const fresh=()=>({
-    version:2, balance:0, completed:0, bestGrade:null,
-    guns:[starter], attachments:[], equipped:starter, builds:{[starter]:[]}
+    version:3, balance:0, completed:0, bestGrade:null,
+    guns:[starter], attachments:{[starter]:[]}, equipped:starter, builds:{[starter]:[]}
   })
 
   // Browser storage and imported backups use exactly the same format. Validate
@@ -17,31 +17,46 @@ export function createCareer(catalog, storage) {
     if(typeof text!=='string' || text.length>65536)return null
     let data
     try{data=JSON.parse(text)}catch{return null}
-    if(data?.version!==1&&data?.version!==2)return null
-    const {balance,completed,bestGrade,guns,attachments,equipped,builds}=data
+    if(![1,2,3].includes(data?.version))return null
+    const {version,balance,completed,bestGrade,guns,equipped,builds}=data
     const count=n=>Number.isSafeInteger(n) && n>=0
     const unique=ids=>Array.isArray(ids) && new Set(ids).size===ids.length
+    const perGun=items=>items && typeof items==='object' && !Array.isArray(items) &&
+      Object.keys(items).length===guns.length && guns.every(id=>Array.isArray(items[id]))
     if(!count(balance) || !count(completed) || (completed ? !grades.includes(bestGrade) : bestGrade!==null) ||
        !unique(guns) || !guns.every(gun) || !guns.includes(starter) || !guns.includes(equipped) ||
-       !unique(attachments) || !attachments.every(part) ||
-       !builds || typeof builds!=='object' || Array.isArray(builds) || Object.keys(builds).length!==guns.length)return null
+       !perGun(builds))return null
+    let attachments=data.attachments
+    if(version<3){
+      // Keep all existing fits. Assign each unused shared part to the active
+      // weapon, falling back to the first compatible gun (e.g. for the .38).
+      const shared=attachments
+      if(!unique(shared) || !shared.every(part))return null
+      for(const id of guns){
+        if(!builds[id].every(a=>shared.includes(a)) || !unique(builds[id].map(a=>part(a).slot)))return null
+        if(id==='revolver')builds[id]=builds[id].filter(a=>compatible(gun(id),a))
+      }
+      // Version 1 sold the bridge sight and side laser as a single part.
+      if(version===1&&shared.includes('bridge')&&part('laser')){
+        if(shared.includes('laser'))return null
+        shared.push('laser')
+        for(const id of guns)if(builds[id].includes('bridge')&&compatible(gun(id),'laser'))builds[id].push('laser')
+      }
+      attachments=Object.fromEntries(guns.map(id=>[id,[...builds[id]]]))
+      for(const a of shared){
+        if(guns.some(id=>builds[id].includes(a)))continue
+        const owner=[equipped,...guns].find(id=>compatible(gun(id),a))
+        if(!owner)return null
+        attachments[owner].push(a)
+      }
+    }
+    if(!perGun(attachments))return null
     for(const id of guns){
-      const fitted=builds[id]
-      if(!Array.isArray(fitted) || !fitted.every(a=>attachments.includes(a)) ||
-         !unique(fitted.map(a=>part(a).slot)))return null
-      // Older saves could fit all five slots to the .38. Keep purchases
-      // available for other guns without invalidating the entire career.
-      if(id==='revolver')builds[id]=fitted.filter(a=>compatible(gun(id),a))
-      else if(!fitted.every(a=>compatible(gun(id),a)))return null
+      const owned=attachments[id], fitted=builds[id]
+      if(!unique(owned) || !owned.every(a=>part(a)&&compatible(gun(id),a)) ||
+         !fitted.every(a=>owned.includes(a)) || !unique(fitted.map(a=>part(a).slot)))return null
     }
-    // Version 1 sold the bridge sight and side laser as a single part.
-    // Split both ownership and mounts once, without refitting a removed laser.
-    if(data.version===1&&attachments.includes('bridge')&&part('laser')){
-      if(attachments.includes('laser'))return null
-      attachments.push('laser')
-      for(const id of guns)if(builds[id].includes('bridge')&&compatible(gun(id),'laser'))builds[id].push('laser')
-    }
-    return {version:2,balance,completed,bestGrade,guns,attachments,equipped,builds}
+    return {version:3,balance,completed,bestGrade,guns,attachments,equipped,builds}
   }
 
   let state=fresh(), saved=true, previous=null
@@ -111,6 +126,7 @@ export function createCareer(catalog, storage) {
       state.balance-=item.price
       state.guns.push(id)
       state.equipped=id
+      state.attachments[id]=[]
       state.builds[id]=[]
       return commit()
     },
@@ -122,17 +138,17 @@ export function createCareer(catalog, storage) {
     },
     buyAttachment(id){
       refresh()
-      const item=part(id)
-      if(!item || state.attachments.includes(id) || state.balance<item.price ||
+      const item=part(id), owned=state.attachments[state.equipped]
+      if(!item || owned.includes(id) || state.balance<item.price ||
          !compatible(gun(state.equipped),id))return false
       state.balance-=item.price
-      state.attachments.push(id)
+      owned.push(id)
       fit(id)
       return commit()
     },
     toggle(id){
       refresh()
-      if(!state.attachments.includes(id) || !compatible(gun(state.equipped),id))return false
+      if(!state.attachments[state.equipped].includes(id))return false
       fit(id)
       return commit()
     }

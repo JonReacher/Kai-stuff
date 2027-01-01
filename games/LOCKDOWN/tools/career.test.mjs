@@ -67,6 +67,12 @@ test('Purchases check affordability, ownership and compatibility. A new gun is s
   assert.equal(career.state.equipped,'new')
   assert.deepEqual(career.state.builds.new,[])
   assert.equal(career.buyAttachment('scope'),false)
+  assert.equal(career.toggle('dot'),false)
+  assert.equal(career.buyAttachment('dot'),true)
+  assert.equal(career.state.balance,460)
+  assert.deepEqual(career.state.attachments,{issued:['dot','light'],new:['dot']})
+  assert.equal(career.toggle('dot'),true)
+  assert.equal(career.buyAttachment('dot'),false)
   assert.equal(career.toggle('dot'),true)
   assert.equal(career.equip('issued'),true)
   assert.equal(career.buyAttachment('scope'),true)
@@ -76,7 +82,7 @@ test('Purchases check affordability, ownership and compatibility. A new gun is s
   assert.equal(career.toggle('scope'),false)
   const reopened=createCareer(catalog,store)
   assert.deepEqual(reopened.state,career.state)
-  assert.equal(reopened.state.balance,260)
+  assert.equal(reopened.state.balance,160)
   assert.deepEqual(reopened.state.builds,{issued:['scope'],new:['dot']})
 })
 
@@ -88,10 +94,10 @@ test('Open tabs see the latest balance before a transaction and respect a cleare
   assert.equal(first.buyAttachment('light'),false)
   assert.equal(first.buyAttachment('dot'),true)
   assert.equal(second.state.balance,60)
-  assert.deepEqual(second.state.attachments,['light','dot'])
+  assert.deepEqual(second.state.attachments.issued,['light','dot'])
   store.removeItem(first.key)
   assert.equal(first.settle({post:{}},S),300)
-  assert.deepEqual(second.state.attachments,[])
+  assert.deepEqual(second.state.attachments.issued,[])
 })
 
 test('Temporary saves survive storage failures in memory and transfer to a fresh browser',()=>{
@@ -121,11 +127,14 @@ test('Corrupt browser data starts cleanly. Invalid backup files never overwrite 
   career.buyAttachment('dot')
   const original=career.backup()
   for(const invalid of [
-    {version:3},{balance:-10},{balance:1.5},{bestGrade:'X'},{completed:null},
+    {version:4},{balance:-10},{balance:1.5},{bestGrade:'X'},{completed:null},
     {equipped:'new'},{guns:['issued','fake']},{guns:['new']},{attachments:['missing']},
     {builds:{issued:['light']}},{builds:null},{builds:{issued:['dot'],new:[]}},
-    {builds:{issued:['dot','scope']},attachments:['dot','scope']},
-    {guns:['issued','new'],attachments:['scope'],builds:{issued:[],new:['scope']}}
+    {attachments:null},{attachments:{issued:['dot','dot']}},{attachments:{issued:['dot','missing']}},
+    {builds:{issued:['dot','scope']},attachments:{issued:['dot','scope']}},
+    {guns:['issued','new'],attachments:{issued:['dot'],new:[]},builds:{issued:[],new:['dot']}},
+    {guns:['issued','new'],attachments:{issued:[],new:['scope']},builds:{issued:[],new:[]}},
+    {version:2,attachments:['dot'],builds:{issued:['light']}}
   ]){
     assert.equal(career.restore(JSON.stringify({...career.state,...invalid})),false)
   }
@@ -134,27 +143,26 @@ test('Corrupt browser data starts cleanly. Invalid backup files never overwrite 
   assert.equal(store.getItem(key),original)
 })
 
-test('All nine weapons share compatible parts, keep separate builds and replace only the matching slot',async()=>{
+test('All nine weapons buy their own compatible parts and replace only the matching slot',async()=>{
   const {catalog,loadout}=await import('./release/armory/catalog.mjs')
   const store=storage()
   const c=createCareer(catalog,store)
-  for(let i=0;i<50;i++)c.settle({post:{}},S)
+  for(let i=0;i<120;i++)c.settle({post:{}},S)
   const slots=new Set(['magazine','sight','laser','flashlight','barrel'])
   assert.deepEqual(new Set(catalog.attachments.map(a=>a.slot)),slots)
-  for(const part of catalog.attachments){
-    const balance=c.state.balance
-    assert.ok(c.buyAttachment(part.id))
-    assert.equal(balance-c.state.balance,part.price)
-    assert.ok(!c.buyAttachment(part.id))
-  }
   const complete=['mag','bridge','laser','flood','shroud']
   for(const gun of catalog.guns){
     const revolver=gun.id==='revolver'
-    if(gun.id!=='g17'){
-      assert.ok(c.buyGun(gun.id))
-      assert.deepEqual(c.state.builds[gun.id],[])
-      for(const part of catalog.attachments)
-        assert.equal(c.toggle(part.id),!revolver||['sight','barrel'].includes(part.slot))
+    if(gun.id!=='g17')assert.ok(c.buyGun(gun.id))
+    assert.deepEqual(c.state.builds[gun.id],[])
+    assert.deepEqual(c.state.attachments[gun.id],[])
+    for(const part of catalog.attachments){
+      const allowed=!revolver||['sight','barrel'].includes(part.slot)
+      const balance=c.state.balance
+      assert.equal(c.toggle(part.id),false)
+      assert.equal(c.buyAttachment(part.id),allowed)
+      assert.equal(balance-c.state.balance,allowed?part.price:0)
+      assert.equal(c.buyAttachment(part.id),false)
     }
     assert.deepEqual(c.state.builds[gun.id],revolver?['bridge','shroud']:complete)
     const kit=loadout(catalog,c.state)
@@ -217,7 +225,7 @@ test('The .38 only takes sights and barrels, including old imported builds and b
     const save={...c.state,version,attachments:old,builds:{g17:[],revolver:old}}
     assert.ok(c.restore(JSON.stringify(save)))
     assert.deepEqual(c.state.builds.revolver,['bridge','comp'])
-    assert.deepEqual(c.state.attachments,['mag','bridge','compact','comp','laser'])
+    assert.deepEqual(c.state.attachments,{g17:['mag','compact','laser'],revolver:['bridge','comp']})
     assert.equal(c.state.completed,3)
     assert.equal(c.state.balance,441)
     assert.ok(c.equip('g17')&&c.toggle('laser')&&c.equip('revolver'))
@@ -234,12 +242,30 @@ test('Old bridge owners keep the laser on migration, including when the sight is
   store.setItem(initial.key,JSON.stringify(old))
   const c=createCareer(catalog,store)
   assert.equal(c.state.balance,174)
-  assert.deepEqual(c.state.attachments,['bridge','flood','laser'])
+  assert.deepEqual(c.state.attachments,{g17:[],custom9:['bridge','flood','laser']})
   assert.deepEqual(c.state.builds.custom9,['bridge','flood','laser'])
   assert.ok(c.toggle('laser'))
   assert.deepEqual(createCareer(catalog,store).state.builds.custom9,['bridge','flood'])
   old.builds.custom9=['flood']
   assert.ok(c.restore(JSON.stringify(old)))
-  assert.deepEqual(c.state.attachments,['bridge','flood','laser'])
+  assert.deepEqual(c.state.attachments,{g17:[],custom9:['flood','bridge','laser']})
   assert.deepEqual(c.state.builds,old.builds)
+})
+
+test('Shared legacy parts preserve installed copies and assign loose parts only to the equipped gun',()=>{
+  const store=storage()
+  const c=createCareer(catalog,store)
+  const old={...c.state,version:2,balance:840,guns:['issued','new'],equipped:'new',
+    attachments:['dot','light','scope'],builds:{issued:['dot'],new:['dot']}}
+  assert.ok(c.restore(JSON.stringify(old)))
+  assert.equal(c.state.version,3)
+  assert.deepEqual(c.state.attachments,{issued:['dot','scope'],new:['dot','light']})
+  assert.deepEqual(c.state.builds,old.builds)
+  assert.ok(c.toggle('light'))
+  assert.ok(c.equip('issued'))
+  assert.equal(c.toggle('light'),false)
+  assert.ok(c.buyAttachment('light'))
+  const reopened=createCareer(catalog,store)
+  assert.equal(reopened.state.balance,700)
+  assert.deepEqual(reopened.state.builds,{issued:['dot','light'],new:['dot','light']})
 })

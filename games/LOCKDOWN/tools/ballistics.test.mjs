@@ -1,9 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
+import {Vector3,Mesh,Group} from 'three'
+import {catalog} from './release/armory/catalog.mjs'
 import {shotPattern,trackSuspect,playerVolley,suspectVolley,nearPass} from './release/incident/ballistics.mjs'
 import {shotIndoors,gunshot,incomingSound} from './release/incident/audio.mjs'
-import {muzzlePulse} from './release/incident/flash.mjs'
+import {muzzlePulse,muzzleBloom} from './release/incident/flash.mjs'
 
 function seeded(){
   let n=1234
@@ -44,37 +45,39 @@ test('Only shotguns spread, with eight unit rays around the actual aim at any he
 
 test('Pellets deal partial damage even on a critical hit, without duplicate hits or resolutions',()=>{
   function fire(id,contacts,critical){
-    const enemy={hp:2,x:0,y:0,z:0,height:1.83,root:{visible:true,updateMatrixWorld(){}},cool:0}
+    const enemy={hp:100,x:0,y:0,z:0,height:1.83,root:{visible:true,updateMatrixWorld(){}},cool:0}
     let casts=0,resolutions=0
     const s={p:{x:0,z:6,hits:0},actors:[enemy],enemy,
       space:{ray:()=>160},
       raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>++casts<=contacts?[{distance:6}]:[]},
       resolve(){resolutions++}}
-    playerVolley(s,{gun:{id}},new Vector3(0,1.3,6),new Vector3(0,0,-1),()=>critical,()=>false)
+    playerVolley(s,{gun:catalog.guns.find(g=>g.id===id)},new Vector3(0,1.3,6),new Vector3(0,0,-1),()=>critical,()=>false)
     return [casts,enemy.hp,s.p.hits,resolutions]
   }
-  assert.deepEqual(fire('g17',1,false),[1,1,1,0])
-  assert.deepEqual(fire('g17',1,true),[1,0,1,1])
-  assert.deepEqual(fire('benelli',1,false),[8,1.5,1,0])
-  assert.deepEqual(fire('benelli',1,true),[8,1,1,0])
-  assert.deepEqual(fire('benelli',3,false),[8,.5,1,0])
-  assert.deepEqual(fire('benelli',4,false),[8,0,1,1])
-  assert.deepEqual(fire('benelli',2,true),[8,0,1,1])
+  for(const [gun,hp] of Object.entries({g17:60,g19:65,fn509:56,custom9:62,ar15:43,ak74:37,deagle:10,revolver:25})){
+    assert.deepEqual(fire(gun,1,false),[1,hp,1,+(hp<=27)],gun)
+    assert.deepEqual(fire(gun,1,true),[1,0,1,1],gun)
+  }
+  assert.deepEqual(fire('benelli',1,false),[8,80,1,0])
+  assert.deepEqual(fire('benelli',1,true),[8,60,1,0])
+  assert.deepEqual(fire('benelli',3,false),[8,40,1,0])
+  assert.deepEqual(fire('benelli',4,false),[8,20,1,1])
+  assert.deepEqual(fire('benelli',2,true),[8,20,1,1])
   assert.deepEqual(fire('benelli',8,false),[8,0,1,1])
 })
 
 test('A shell traces each impact against cover and credits one hit on paper',()=>{
   let casts=0,poses=0
   const marks=[]
-  const enemy={hp:2,x:0,y:0,z:-6,height:1.8,root:{visible:true,updateMatrixWorld(){poses++}},cool:0}
+  const enemy={hp:100,x:0,y:0,z:-6,height:1.8,root:{visible:true,updateMatrixWorld(){poses++}},cool:0}
   const s={p:{x:0,z:0,hits:0},actors:[enemy],enemy,
     space:{ray(){casts++;return 5}},
     raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>[{distance:6}]},
     impacts:{count:0,instanceMatrix:{count:12},setMatrixAt(i,xyz){marks[i]=xyz}},
     impactMatrix:{makeTranslation:(...xyz)=>xyz},impactIndex:0,
     sandbox:{targets:{positions:[[0,-5]]},hits:0}}
-  playerVolley(s,{gun:{id:'benelli'}},new Vector3(0,1.48,0),new Vector3(0,0,-1),()=>false,()=>false)
-  assert.deepEqual([casts,poses,enemy.hp,s.p.hits,s.sandbox.hits],[8,1,2,0,1])
+  playerVolley(s,{gun:catalog.guns.find(g=>g.id==='benelli')},new Vector3(0,1.48,0),new Vector3(0,0,-1),()=>false,()=>false)
+  assert.deepEqual([casts,poses,enemy.hp,s.p.hits,s.sandbox.hits],[8,1,100,0,1])
   assert.equal(marks.length,8)
   assert.equal(new Set(marks.map(xyz=>xyz.join(','))).size,8)
 })
@@ -109,6 +112,21 @@ test('Actual dispersed shots can miss, including first shots, and cover stops da
   assert.deepEqual(s.heard,[])
 })
 
+test('A burst leaves one mist effect per actual civilian injury and none during the grace period',()=>{
+  const s=encounter(4)
+  const target={x:0,y:0,z:4,height:1.8,low:0}
+  s.enemy.danger=2
+  const impacts=[]
+  s.blood={hit:(...args)=>impacts.push(args)}
+  for(const time of [1,3]){
+    s.timer=time
+    assert.equal(suspectVolley(s,target,false,1,23,()=>0),1)
+  }
+  assert.equal(impacts.length,1)
+  assert.equal(impacts[0][0],target)
+  assert.ok(impacts[0][1].z<4&&impacts[0][1].z>3.8)
+})
+
 test('Incoming shotgun damage scales with pellet contacts, cover and difficulty',()=>{
   for(const [mode,loss] of [['Tactical',21],['Assisted',13]]){
     const s=encounter(2,'m1897')
@@ -135,16 +153,37 @@ test('An unobstructed M1897 shell is survivable at full health on either difficu
   }
 })
 
-test('Muzzle light and flare peak together, decay and switch off within 62 ms',()=>{
+test('Muzzle light and flare hold through a second 30 Hz frame, fade and clear before the next shot',()=>{
   const mesh={scale:new Vector3(),rotation:{},material:{}},light={}
   muzzlePulse(mesh,light,0,.4,3,1)
   assert.ok(mesh.visible&&mesh.material.opacity===1&&light.intensity===3)
   assert.equal(mesh.rotation.z,1)
-  muzzlePulse(mesh,light,.04,.4,3,1)
+  muzzlePulse(mesh,light,1/30,.4,3,1)
+  assert.equal(light.intensity,3)
+  muzzlePulse(mesh,light,2/30,.4,3,1)
   assert.ok(mesh.visible&&light.intensity>0&&light.intensity<3&&mesh.scale.x<.4)
-  muzzlePulse(mesh,light,.062,.4,3,1)
+  muzzlePulse(mesh,light,.086,.4,3,1)
   assert.equal(mesh.visible,false)
   assert.equal(light.intensity,0)
+})
+
+test('Warm spill stays centred on the lifted muzzle and disappears with suppression or fade',()=>{
+  const rig=new Group(),flare=new Mesh(),bloom=new Mesh()
+  rig.add(flare)
+  rig.position.set(.11,-.12,-.3)
+  rig.rotation.set(.16,.2,-.05)
+  flare.position.set(0,.04,-.17)
+  muzzlePulse(flare,{},.04,.68,26,1,new Vector3())
+  muzzleBloom(bloom,flare,false)
+  const point=flare.getWorldPosition(new Vector3())
+  assert.ok(bloom.visible&&bloom.position.z>point.z&&bloom.position.z<-.008)
+  assert.ok(bloom.position.clone().normalize().distanceTo(point.normalize())<1e-6)
+  assert.ok(bloom.material.opacity>0&&bloom.material.opacity<flare.material.opacity)
+  muzzleBloom(bloom,flare,true)
+  assert.ok(!bloom.visible)
+  muzzlePulse(flare,{},.09,.68,26,1)
+  muzzleBloom(bloom,flare,false)
+  assert.ok(!bloom.visible)
 })
 
 test('The closest pass determines stereo direction and rapid fire rings softly without stacking',()=>{
@@ -183,7 +222,10 @@ test('Gunfire changes for all four barrels and for indoor and outdoor sources',(
       assert.equal(events[0][1]<.6,!!barrel&&barrel!=='comp')
       assert.ok(events[0][8]<.001&&events[0][9]>=.01)
       assert.ok(events.every(event=>event[10]===true))
-      if(!barrel)assert.ok(events[0][1]>1.5&&events[1][1]>1)
+      if(!barrel||barrel==='comp'){
+        assert.ok(events[0][1]>3&&events[1][1]>2)
+        assert.ok(events[0][9]>=.02&&events[1][9]>=.02)
+      }
       variants.add(JSON.stringify(events))
     }
   }

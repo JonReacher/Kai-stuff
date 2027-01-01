@@ -5,8 +5,8 @@ import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified display collisions, blood and gunfire build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'499f86da07ad3c37f9013dfa97b4c51a8735026417f1a9f148b5f969652379eb')
+test('The offline release matches the verified gunplay, containment and barricade build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'413c94d6fba616c32702fbea811de126a7fae2d58c2f257b81d758bbbb858501')
 })
 test('The HUD has no compass, location strip, stance indicator or crosshair, and the tiny dot starts hidden',()=>{
  const hud=html.slice(html.indexOf('<section id="hud"'),html.indexOf('</section>'))

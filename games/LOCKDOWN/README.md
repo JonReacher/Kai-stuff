@@ -67,21 +67,23 @@ Adjust **Mouse**, **Right stick** and **Touch** independently. **Aim down sights
 
 ## Armory and saves
 
-The free **Glock 17 Gen 5** is your starting sidearm. Open **Armory** to inspect equipment, spend mission pay and change your loadout. Prices are estimates in game USD. Every new gun starts with iron sights. A purchase equips the gun or fits the part shown in the preview. Switch between guns to recall their individual setups. Buying a part once unlocks it for every compatible gun.
+The free **Glock 17 Gen 5** is your starting sidearm. Open **Armory** to inspect equipment, spend mission pay and change your loadout. Prices are estimates in game USD. Every new gun starts with iron sights. A purchase equips the gun or fits the part shown in the preview. Switch between guns to recall their individual setups. **Each attachment purchase belongs to the equipped gun.** You can remove and refit that part for free on the same gun.
 
-| Weapon | Price | Stock load / reserve | Caliber |
-| --- | ---: | ---: | --- |
-| Glock 17 Gen 5 | Issued | 17 / 68 | 9×19 mm |
-| .38 Special | $459 | 6 / 24 | .38 SPL |
-| Glock 19 Gen 6 | $539 | 15 / 60 | 9×19 mm |
-| FN 509 | $629 | 17 / 68 | 9×19 mm |
-| Custom Glock | $749 | 17 / 68 | 9×19 mm |
-| Desert Eagle | $1,899 | 7 / 28 | .50 AE |
-| AR-15 SLR | $1,599 | 30 / 120 | 5.56×45 mm |
-| AK-74M | $1,799 | 30 / 120 | 5.45×39 mm |
-| Benelli M4 | $2,049 | 7 / 28 | 12 ga |
+Older saves keep every compatible part already fitted. A loose part goes to the equipped gun or, if it cannot take that part, to the first compatible gun you own. The old sight and laser bundle still includes both pieces.
 
-Select a gun to see its loadout. The preview shows capacity, reserve, maximum firing rate, reload time, time to reach 95% aim and recoil per shot. The Benelli shows time per shell. Fire to interrupt its reload once a shell is loaded.
+| Weapon | Price | Stock load / reserve | Caliber | Body damage (HP) |
+| --- | ---: | ---: | --- | ---: |
+| Glock 17 Gen 5 | Issued | 17 / 68 | 9×19 mm | 40 |
+| .38 Special | $459 | 6 / 24 | .38 SPL | 75 |
+| Glock 19 Gen 6 | $539 | 15 / 60 | 9×19 mm | 35 |
+| FN 509 | $629 | 17 / 68 | 9×19 mm | 44 |
+| Custom Glock | $749 | 17 / 68 | 9×19 mm | 38 |
+| Desert Eagle | $1,899 | 7 / 28 | .50 AE | 90 |
+| AR-15 SLR | $1,599 | 30 / 120 | 5.56×45 mm | 57 |
+| AK-74M | $1,799 | 30 / 120 | 5.45×39 mm | 63 |
+| Benelli M4 | $2,049 | 7 / 28 | 12 ga | 20 × 8 pellets |
+
+Select a gun to see its loadout. The preview shows capacity, reserve, damage, maximum firing rate, reload time, time to reach 95% aim and recoil per shot. The Benelli shows time per shell. Fire to interrupt its reload once a shell is loaded.
 
 Choose **Try at range** to test the displayed build for free. Equip the gun to buy or fit parts. The **.38 Special** takes only sights and barrel attachments. The other eight guns can use all five slots at once. Choosing a new part replaces only the part in that slot. **Remove** clears just that slot.
 
@@ -89,7 +91,7 @@ Choose **Try at range** to test the displayed build for free. Equip the gun to b
 | --- | --- | --- |
 | Magazine | Magazine +5 ($49) | Adds five rounds without changing the reserve. |
 | Sight | Dot sight ($299), SCAR reflex ($189), Micro dot ($219), Bridge dot ($249) | Adds an illuminated point when aiming. |
-| Laser | Laser ($100) | Marks hip fire with any sight, including irons. Older Dot + laser purchases retain both parts. |
+| Laser | Laser ($100) | Projects a red beam from the rail to the point of aim. It fades during sprints and switches off while reloading or treating a wound. |
 | Flashlight | Spot light ($99), Flood light ($139) | A narrow or wide beam follows the sights. It fades while sprinting and switches off during a reload. |
 | Barrel | Compensator ($109), Short ($269), Long ($379) or Rail suppressor ($449) | The compensator reduces muzzle rise by 20%. Suppressors reduce flash, sound and recoil at the cost of aim speed. |
 
@@ -103,11 +105,11 @@ Open **Sandbox mode → Interactive tutorial** for six practical lessons. Enter 
 
 **Sandbox mode → McDonald’s** opens the supplied restaurant as a free exploration map. Approach the doors and press **F**, **X** or **USE** to open or close them. The glazed windows block movement and allow sight and shots through. Use **M** for the floor plan. Sandbox exercises and replays award no money.
 
-**Settings → Sound** has separate controls for voices and radio, effects and ambience. Gunfire is loud and produces brief, bright flashes. Use **Effects** to adjust its volume. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn. Listen for a sharp whiz on the side a bullet passes and a faint ring under sustained fire. Shots echo indoors, and each barrel attachment changes the sound.
+**Settings → Sound** has separate controls for voices and radio, effects and ambience. Gunfire produces a louder report and a bright, brief flash that lights the hands and sights. The weapon kicks back and rises, with less backward travel when aiming down sights. Use **Effects** to adjust its volume. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn. Listen for a sharp whiz on the side a bullet passes and a faint ring under sustained fire. Shots echo indoors, and each barrel attachment changes the sound.
 
 ## Mission
 
-Select **Deploy → Location → McDonald’s** to search the evacuated restaurant. One armed suspect stays behind a closed door in one of four rooms. Use **F**, **X** or **USE** to open doors. At the barricade, force the door and release the button. Aim at the suspect within 15 m and hold it again to order surrender. Use the same button for handoff. The next deployment picks a different room.
+Select **Deploy → Location → McDonald’s** to search the evacuated restaurant. One armed suspect patrols one of four rooms. Listen for footsteps. The suspect watches the door when you force it and moves between firing positions and cover. Boards block sight, shots and surrender orders through both drive-through windows. Use **F**, **X** or **USE** to open doors. At the barricade, force the door and release the button. Aim at the suspect within 15 m and hold it again to order surrender. Use the same button for handoff. The next deployment picks a different room.
 
 ### Bleeding and first aid
 
@@ -116,7 +118,15 @@ On both missions, gunshot wounds drain health until you stop the bleeding or fin
 - **Two bandages** stop bleeding in 2.2 seconds each.
 - **One tourniquet** stops bleeding in 0.4 seconds. For the rest of the mission you move at 28% speed and cannot sprint.
 
-Neither treatment restores health. A new hit can start bleeding again. Suspects have no medical supplies and can bleed out while still armed. A confirmed surrender ends that risk. Sandbox keeps its automatic player health recovery.
+**If you’re bleeding at 27 HP or below, you go down.** You can crawl to cover and fire, but you can’t sprint or lean. Finish either treatment to get back up. Neither treatment restores health. You can go down again after another hit. At zero HP the mission ends. Sandbox keeps its automatic player health recovery.
+
+### Damage and downed suspects
+
+Suspects start at **100 HP**. At **1–27 HP** they fall, drop their weapon and stay down until handoff. Secure the weapon and request medical assistance. This counts as containment. The 10 surrender points still require a confirmed surrender.
+
+A single body hit from the Desert Eagle leaves 10 HP, and a .38 Special hit leaves 25 HP. Lighter weapons can wound a suspect who continues to fight until blood loss brings them down. A confirmed surrender stops bleeding. A hit that takes all remaining HP is fatal. Try **Sandbox mode → Hit reactions** to see how much health remains after a hit.
+
+The [Armory table](#armory-and-saves) lists damage for each weapon. A pistol or rifle hit to the head or neck deals 100 damage. Both shotguns fire eight pellets in a pattern about 30 cm across at 10 m. Only pellets that connect count. The Benelli deals 20 damage per body hit and 40 per head or neck hit. Each M1897 pellet deals 7 damage on Tactical. Assisted difficulty reduces incoming damage. Reloads use the reserve you deploy with. There are no refills.
 
 ### Westbridge Mall
 
@@ -125,8 +135,6 @@ The mall is 120 m long. You and the NPCs can use the central escalators to trave
 The suspect starts at a reachable random position on either floor. Redeploying in the same session changes the location, character model and firearm. The suspect can roam, change floors and run to cover. After spotting you, the suspect turns gradually and takes at least 0.45 seconds to line up the first shot. Distance, sprinting and sustained fire reduce accuracy. Automatic weapons fire short bursts. Breaking the line of sight interrupts a burst. Civilians look for solid cover, abandon exposed hiding places, and choose escape routes that take them away from danger. They will evacuate on their own.
 
 Shots can pass through glass storefronts and balcony panes in either direction. Glass still blocks movement. Solid walls and metal handrails still stop shots.
-
-Deploy with the weapon equipped in the Armory. Reloads draw only from that reserve. There are no refills. With a pistol or rifle, one head or neck hit or two body hits stop the suspect immediately. Both shotguns fire eight pellets in a pattern about 30 cm across at 10 m. Only pellets that connect count toward damage. Four Benelli body hits in one shell stop the suspect. Each M1897 pellet deals 7 damage on Tactical. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
 
 An evacuee who recently saw the suspect may call out a location in passing. Keep moving. There are at most three short reports per incident and the suspect may have moved since the sighting.
 
@@ -189,7 +197,7 @@ The older source tree includes **src/fast.wasm**. To rebuild it after editing **
 - **src/space.js** and **src/routes.js** handle collisions, sightlines and navigation across floors.
 - **src/actors.js** retargets movement and controls character poses.
 - **src/ragdoll.js** takes the current skeletal pose into a 23-point physics simulation.
-- **src/session.js** manages the encounter, crowd behavior, hit detection and mission results.
+- **src/session.js** contains the original encounter simulation. The release adds [gunplay and injuries](tools/release/incident/), [weapon builds](tools/release/armory/), [laser projection](tools/release/aim/laser.mjs) and [restaurant patrols](tools/release/restaurant/mission.mjs).
 - **src/equipment.js** and **src/weapon.js** handle the nine suspect weapons, Glock 17 and first-person arms.
 - **src/encounter.js** defines reaction timing, turn speed and firing patterns.
 - **src/bindings.js** handles key and button assignments and the Controls editor.

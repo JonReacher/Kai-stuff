@@ -4,12 +4,12 @@ import {readFileSync} from 'node:fs'
 import {unzipSync} from 'fflate'
 import * as T from 'three'
 import {restaurantSpace} from './release/restaurant/space.mjs'
-import {chooseBarricade} from './release/restaurant/mission.mjs'
-import {kitchenShutter} from './release/restaurant/scene.mjs'
+import {chooseBarricade,patrolBarricade} from './release/restaurant/mission.mjs'
+import {boardedWindows,kitchenShutter} from './release/restaurant/scene.mjs'
 
 // Test the actual scene triangles and hinges without decoding textures or
 // requiring a GPU. The browser loads the same buffer views on deployment.
-function loadRestaurant() {
+function loadRestaurant(room) {
   const data=readFileSync(new URL('./release/restaurant/restaurant.bin',import.meta.url))
   const files=unzipSync(data,{filter:file=>['scene.json','mesh.bin'].includes(file.name)})
   const {pivots,meshes}=JSON.parse(new TextDecoder().decode(files['scene.json']))
@@ -33,6 +33,8 @@ function loadRestaurant() {
       doors[part].add(mesh)
     }
   }
+  if(room)scene.add(...boardedWindows(T))
+  if(room?.door===3)scene.add(kitchenShutter(T))
   return {scene,doors}
 }
 function interact(space,p) {
@@ -50,8 +52,7 @@ test('The barricade can be in any of four rooms and never repeats on the next de
 
 test('Each suspect is behind a working door, out of sight until the room is breached',()=>{
   for(const [i,[x,z]] of [[-11.3,4.84],[-12.23,14.8],[-11.72,14.8],[-.5,17.8]].entries()){
-    const lot=loadRestaurant(),room=chooseBarricade(null,()=>i/4)
-    if(room.door===3)lot.scene.add(kitchenShutter(T))
+    const room=chooseBarricade(null,()=>i/4),lot=loadRestaurant(room)
     const space=restaurantSpace(lot,T.Raycaster,room)
     const suspect={...room,y:.005},p={x,y:0,z}
     assert.ok(space.indoors(suspect))
@@ -73,6 +74,73 @@ test('Each suspect is behind a working door, out of sight until the room is brea
     assert.ok(Math.hypot(p.x-x,p.z-z)>1.2)
     assert.ok(Math.hypot(p.x-room.x,p.z-room.z)<2.8)
     assert.ok(space.clear(p,suspect,1.63,.8))
+  }
+})
+
+test('Drive-through boards block the old sightline and shots in missions only',()=>{
+  const room=chooseBarricade(null,()=>0)
+  const sandbox=restaurantSpace(loadRestaurant(),T.Raycaster)
+  const mission=restaurantSpace(loadRestaurant(room),T.Raycaster,room)
+  const officer={x:2.4,y:0,z:3.9},suspect={...room,y:.005}
+  assert.ok(sandbox.clear(officer,suspect,1.61,1.39))
+  assert.ok(!mission.clear(officer,suspect,1.61,1.39))
+  assert.ok(!mission.clear(suspect,officer,1.39,1.61))
+  for(const z of [3.016,4.01,10.768,11.762]){
+    assert.ok(sandbox.ray(2.4,1.52,z,-1,0,0,2,true)>1.2)
+    assert.ok(mission.ray(2.4,1.52,z,-1,0,0,2,true)<1.1)
+    const p={...officer,z}
+    mission.move(p,-2,0)
+    assert.ok(p.x>1.7)
+  }
+})
+
+test('Patrol paths clear the door sweep, react to a breach and pause for orders or handoff',()=>{
+  for(let i=0;i<4;i++){
+    const room=chooseBarricade(null,()=>i/4),lot=loadRestaurant(room)
+    const space=restaurantSpace(lot,T.Raycaster,room)
+    const a={x:room.x,z:room.z,y:.005,yaw:0,reloadTime:0}
+    const s={lot,space,barricade:room,enemy:a,p:{...space.spawn}}
+    const door=lot.doors[room.door].position
+    const distance=p=>Math.hypot(a.x-p.x,a.z-p.z)
+    const step=()=>{
+      patrolBarricade(s,.05,()=>.2)
+      assert.ok(space.indoors(a)&&!space.blocked(a.x,a.z,a.y))
+      assert.ok(distance(door)>1.249+.052+.31)
+    }
+    let cover=false,flank=false
+    for(let tick=0;tick<250;tick++){
+      step()
+      cover||=distance(room.cover)<.01
+      flank||=distance(room.flank)<.01
+    }
+    assert.ok(cover&&flank)
+    const [x,z]=[[-11.3,4.84],[-12.23,14.8],[-11.72,14.8],[-.5,17.8]][i]
+    s.p={x,z,y:0}
+    assert.ok(!space.clear(s.p,a,1.61,1.39))
+    space.update(s.p,.05,true)
+    step()
+    assert.ok(a.alert>0)
+    for(let tick=0;tick<32;tick++){
+      space.update(s.p,.05,false)
+      step()
+    }
+    assert.ok(space.clear(s.p,a,1.61,1.39))
+    a.target=s.p
+    a.see=.05
+    step()
+    const sighted={x:a.x,z:a.z}
+    a.see=1
+    s.command=.5
+    for(let tick=0;tick<30;tick++)step()
+    assert.equal(distance(sighted),0)
+    s.command=0
+    a.alarmed=true
+    for(let tick=0;tick<28;tick++)step()
+    assert.ok(distance(sighted)>.3)
+    s.post={downed:true}
+    const downed={x:a.x,z:a.z}
+    for(let tick=0;tick<40;tick++)step()
+    assert.equal(distance(downed),0)
   }
 })
 

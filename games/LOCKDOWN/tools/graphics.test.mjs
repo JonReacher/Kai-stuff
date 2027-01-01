@@ -45,6 +45,9 @@ test('Fitted beams track free aim, zoom, sprint and reload with different cone w
     updateBeam(beam,kit,s,canvas)
     assert.equal(beam[3],0)
   }
+  Object.assign(s.p,{loading:0,aid:{active:'bandage'}})
+  updateBeam(beam,{light:'compact'},s,canvas)
+  assert.equal(beam[3],0)
 })
 
 test('Software cone attenuates by depth, skips sky and is identical with multiple bands',()=>{

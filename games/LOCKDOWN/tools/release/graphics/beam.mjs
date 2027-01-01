@@ -10,7 +10,7 @@ export function updateBeam(beam,kit,session,canvas){
   beam[0]=canvas.width*.5+freeAim.x*half
   beam[1]=half*(1+freeAim.y)
   beam[2]=half*camera.projectionMatrix.elements[5]*(flood?.36:.19)
-  beam[3]=p.loading?0:Math.max(0,1-1.7*p.run)*(flood?.86:1.44)
+  beam[3]=p.loading||p.aid?.active?0:Math.max(0,1-1.7*p.run)*(flood?.86:1.44)
 }
 
 // Preserve the lighting, instancing, depth and color transforms of each

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {shotPattern,trackSuspect,playerVolley,suspectVolley,nearPass} from './release/incident/ballistics.mjs'
 import {shotIndoors,gunshot,incomingSound} from './release/incident/audio.mjs'
+import {muzzlePulse} from './release/incident/flash.mjs'
 
 function seeded(){
   let n=1234
@@ -34,10 +35,10 @@ test('Only shotguns spread, with eight unit rays around the actual aim at any he
     assert.equal(rays.length,8)
     for(const dir of rays){
       assert.ok(Math.abs(dir.length()-1)<1e-10)
-      assert.ok(dir.angleTo(aim)<.044)
+      assert.ok(dir.angleTo(aim)<.015)
     }
-    assert.ok(rays[7].angleTo(aim)>.039)
-    assert.ok(rays.some(r=>r.angleTo(rays[7])>.06))
+    assert.ok(rays[7].angleTo(aim)>.014)
+    assert.ok(rays.some(r=>r.angleTo(rays[7])>.02))
   }
 })
 
@@ -54,8 +55,11 @@ test('Pellets deal partial damage even on a critical hit, without duplicate hits
   }
   assert.deepEqual(fire('g17',1,false),[1,1,1,0])
   assert.deepEqual(fire('g17',1,true),[1,0,1,1])
-  assert.deepEqual(fire('benelli',1,false),[8,1.625,1,0])
-  assert.deepEqual(fire('benelli',1,true),[8,1.25,1,0])
+  assert.deepEqual(fire('benelli',1,false),[8,1.5,1,0])
+  assert.deepEqual(fire('benelli',1,true),[8,1,1,0])
+  assert.deepEqual(fire('benelli',3,false),[8,.5,1,0])
+  assert.deepEqual(fire('benelli',4,false),[8,0,1,1])
+  assert.deepEqual(fire('benelli',2,true),[8,0,1,1])
   assert.deepEqual(fire('benelli',8,false),[8,0,1,1])
 })
 
@@ -101,20 +105,46 @@ test('Actual dispersed shots can miss, including first shots, and cover stops da
   s.space.ray=()=>5
   for(let i=0;i<10;i++)assert.equal(suspectVolley(s,s.camera.position,true,0,23,seeded()),0)
   assert.equal(s.p.hp,100)
+  assert.ok(!s.p.bleed)
   assert.deepEqual(s.heard,[])
 })
 
 test('Incoming shotgun damage scales with pellet contacts, cover and difficulty',()=>{
-  for(const [mode,loss] of [['Tactical',12],['Assisted',7]]){
+  for(const [mode,loss] of [['Tactical',21],['Assisted',13]]){
     const s=encounter(2,'m1897')
     s.settings.difficulty=mode
+    let wounds=0
+    s.blood={hit:()=>wounds++}
     let casts=0
     s.space.ray=()=>++casts<=3?160:1
-    assert.equal(suspectVolley(s,s.camera.position,true,0,32,()=>0),3)
+    assert.equal(suspectVolley(s,s.camera.position,true,0,56,()=>0),3)
     assert.equal(casts,8)
     assert.equal(s.p.hp,100-loss)
+    assert.equal(wounds,1)
+    assert.ok(s.p.bleed>0)
     assert.equal(s.heard.length,0)
   }
+})
+
+test('An unobstructed M1897 shell is survivable at full health on either difficulty',()=>{
+  for(const [mode,hp] of [['Tactical',44],['Assisted',66]]){
+    const s=encounter(2,'m1897')
+    s.settings.difficulty=mode
+    assert.equal(suspectVolley(s,s.camera.position,true,0,56,()=>0),8)
+    assert.equal(s.p.hp,hp)
+  }
+})
+
+test('Muzzle light and flare peak together, decay and switch off within 62 ms',()=>{
+  const mesh={scale:new Vector3(),rotation:{},material:{}},light={}
+  muzzlePulse(mesh,light,0,.4,3,1)
+  assert.ok(mesh.visible&&mesh.material.opacity===1&&light.intensity===3)
+  assert.equal(mesh.rotation.z,1)
+  muzzlePulse(mesh,light,.04,.4,3,1)
+  assert.ok(mesh.visible&&light.intensity>0&&light.intensity<3&&mesh.scale.x<.4)
+  muzzlePulse(mesh,light,.062,.4,3,1)
+  assert.equal(mesh.visible,false)
+  assert.equal(light.intensity,0)
 })
 
 test('The closest pass determines stereo direction and rapid fire rings softly without stacking',()=>{
@@ -151,6 +181,9 @@ test('Gunfire changes for all four barrels and for indoor and outdoor sources',(
       assert.equal(events[0][5],.6)
       assert.equal(events[0][7]>.3,inside)
       assert.equal(events[0][1]<.6,!!barrel&&barrel!=='comp')
+      assert.ok(events[0][8]<.001&&events[0][9]>=.01)
+      assert.ok(events.every(event=>event[10]===true))
+      if(!barrel)assert.ok(events[0][1]>1.5&&events[1][1]>1)
       variants.add(JSON.stringify(events))
     }
   }

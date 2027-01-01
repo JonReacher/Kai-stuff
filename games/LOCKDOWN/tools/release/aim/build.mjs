@@ -13,12 +13,12 @@ function placeReticle(aim) {
 }
 
 function aimMarkers(p) {
-  const ready=!p.loading&&p.kick<.21
+  const ready=!p.loading&&!p.aid.active&&p.kick<.21
   const laser=playerKit.mods.includes('laser')?1-Math.max(p.ads,p.run):0
   const sight=RA.optic?(p.ads-.87)/.13:0
   const light=Math.max(0,laser,sight)
   Ye('dot').style.opacity=ready?light:0
-  Ye('aimDot').hidden=!It.tinyDot||light>.1||p.run>.55||!!p.loading
+  Ye('aimDot').hidden=!It.tinyDot||light>.1||p.run>.55||!!p.loading||!!p.aid.active
 }
 
 export function patchAim(source) {

@@ -35,6 +35,8 @@ For a standard browser gamepad, press a button to let the browser detect it. Use
 | Crouch | C toggles, Ctrl holds | B toggles |
 | Lean | Hold Q / E | Toggle L5 / R5 (see GameSir setup) |
 | Reload | R | X when no interaction is available |
+| Bandage | Hold B for 2.2 s | Hold LB for 2.2 s |
+| Tourniquet | Hold T for 0.4 s | Hold RB for 0.4 s |
 | Open doors, direct civilians or complete a handoff task | F | X |
 | Request surrender within 15 m | Hold F | Hold X |
 | Hand over after containing the scene | Hold F for 1.2 s | Hold X for 1.2 s |
@@ -101,11 +103,20 @@ Open **Sandbox mode → Interactive tutorial** for six practical lessons. Enter 
 
 **Sandbox mode → McDonald’s** opens the supplied restaurant as a free exploration map. Approach the doors and press **F**, **X** or **USE** to open or close them. The glazed windows block movement and allow sight and shots through. Use **M** for the floor plan. Sandbox exercises and replays award no money.
 
-**Settings → Sound** has separate controls for voices and radio, effects and ambience. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn. Listen for a sharp whiz on the side a bullet passes and a faint ring under sustained fire. Shots echo indoors, and each barrel attachment changes the sound.
+**Settings → Sound** has separate controls for voices and radio, effects and ambience. Gunfire is loud and produces brief, bright flashes. Use **Effects** to adjust its volume. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn. Listen for a sharp whiz on the side a bullet passes and a faint ring under sustained fire. Shots echo indoors, and each barrel attachment changes the sound.
 
 ## Mission
 
 Select **Deploy → Location → McDonald’s** to search the evacuated restaurant. One armed suspect stays behind a closed door in one of four rooms. Use **F**, **X** or **USE** to open doors. At the barricade, force the door and release the button. Aim at the suspect within 15 m and hold it again to order surrender. Use the same button for handoff. The next deployment picks a different room.
+
+### Bleeding and first aid
+
+On both missions, gunshot wounds drain health until you stop the bleeding or finish the handoff. Get behind cover and hold the indicated control, or press and hold the treatment on the touchscreen. You lower your weapon during treatment. Releasing early cancels it without using supplies.
+
+- **Two bandages** stop bleeding in 2.2 seconds each.
+- **One tourniquet** stops bleeding in 0.4 seconds. For the rest of the mission you move at 28% speed and cannot sprint.
+
+Neither treatment restores health. A new hit can start bleeding again. Suspects have no medical supplies and can bleed out while still armed. A confirmed surrender ends that risk. Sandbox keeps its automatic player health recovery.
 
 ### Westbridge Mall
 
@@ -115,7 +126,7 @@ The suspect starts at a reachable random position on either floor. Redeploying i
 
 Shots can pass through glass storefronts and balcony panes in either direction. Glass still blocks movement. Solid walls and metal handrails still stop shots.
 
-Deploy with the weapon equipped in the Armory. Reloads draw only from that reserve. There are no refills. With a pistol or rifle, one head or neck hit or two body hits stop the suspect. Both shotguns fire eight pellets in a spreading pattern. Each pellet does less damage than a bullet, and only pellets that connect count toward damage. The player uses a health meter. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
+Deploy with the weapon equipped in the Armory. Reloads draw only from that reserve. There are no refills. With a pistol or rifle, one head or neck hit or two body hits stop the suspect immediately. Both shotguns fire eight pellets in a pattern about 30 cm across at 10 m. Only pellets that connect count toward damage. Four Benelli body hits in one shell stop the suspect. Each M1897 pellet deals 7 damage on Tactical. Assisted difficulty reduces incoming damage. The suspect can also surrender without a shot being fired.
 
 An evacuee who recently saw the suspect may call out a location in passing. Keep moving. There are at most three short reports per incident and the suspect may have moved since the sighting.
 

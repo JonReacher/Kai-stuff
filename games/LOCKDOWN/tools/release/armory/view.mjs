@@ -446,8 +446,8 @@ function q0(){
     scene.add(light)
   }
   const pose=X0(rig)
-  const flash=new jc(0xffa75b,0,.85)
-  const flare=new pt(new nr(.046),new Mt({color:0xffedb2}))
+  const flash=new jc(0xffc175,0,1.15)
+  const flare=muzzleFlash()
   // Use the shared sidearm case without modifying it, and a distinct
   // animated hull for loading and ejecting shotgun shells.
   const brass=Eh('9mm'),size=brass.scale.x
@@ -495,7 +495,6 @@ function q0(){
     grip=playerGrip(kit.gun.id,support)
     flare.position.set(0,bore,tip-.026)
     flash.position.set(0,bore+.063,tip-.044)
-    flare.scale.setScalar(kit.suppressed?.29:gun.userData.comp?.72:1)
   }
   function update(p,time,aspect,offset){
     // Smooth hand alignment independently of the world FOV. At full aim
@@ -544,16 +543,16 @@ function q0(){
       reach=tilt
       k=0
     }
-    const run=p.run*loose, bob=p.motion*loose
+    const run=p.run*loose, bob=p.motion*loose,lower=p.aid.lower
     const kick=p.kick*playerKit.kick
     const x=aspect<1?.058:long?.121:.105
     rig.position.set(
       x*loose+Math.sin(p.step)*.012*bob+p.swayX*loose,
       ((long?-.166:-.129)+Math.sin(time*2.2)*.002+p.swayY)*loose+Math.cos(2*p.step)*.008*bob
-        -aim*a-run*.036+reload*.009+kick*.023,
+        -aim*a-run*.036+reload*.009+kick*.023-lower*.22,
       (long?-.481+.052*a:-.438+.075*a)+kick*.045)
     rig.rotation.set(
-      .064*loose-run*.29+.12*reload+kick*(long?.12:.24),
+      .064*loose-run*.29+.12*reload+kick*(long?.12:.24)-lower*.43,
       (long?.145:.185)*loose+.29*run+reload*(long?.29:.62),
       -.059*loose-reload*.83-.19*run+Math.sin(p.step)*.013*bob,'YXZ')
     if(cylinder){
@@ -569,13 +568,15 @@ function q0(){
     }
     if(trigger)trigger.position.z=.0035*p.kick
     pose(grip,k,reach)
-    flare.visible=p.kick>.55
-    flash.intensity=flare.visible?(playerKit.suppressed?.07:.43):0
+    // Even the longest frame (100 ms) leaves .27 recoil. Ignore an old
+    // shot when recreating the weapon after a graphics context reset.
     if(lastShot!==p.shot){
-      age=lastShot<0?-1:time
+      age=p.kick>.25?time:-1
       lastShot=p.shot
     }
     const dt=time-age
+    const size=(long?.65:.37)*(playerKit.suppressed?.23:gun.userData.comp?.8:1)
+    muzzlePulse(flare,flash,dt,size,playerKit.suppressed?.07:3.2,p.shot*2.4)
     shell.visible=!cylinder&&dt>=0&&dt<.38
     if(shell.visible){
       shell.position.set(.018+dt*1.4,bore+.004+dt*.82-3.7*dt*dt,(long?-.133:-.035)+dt*.53)

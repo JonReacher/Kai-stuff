@@ -61,7 +61,8 @@ export function scoreMission(s) {
 function beginHandoff(s, surrendered, weapon) {
   s.post={
     time:s.timer, surrendered, weapon, secured:false, reported:false, medical:false,
-    needsAid:!surrendered || s.losses>0, waiting:true, held:0, pending:'', objective:'Scene contained'
+    needsAid:!surrendered || s.losses>0 || s.enemy.hp<2 || s.p.hp<100,
+    waiting:true, held:0, pending:'', objective:'Scene contained'
   }
   s.command=0
   s.prompt=''
@@ -131,6 +132,8 @@ function debrief(s) {
   const summary=score.success ? secured+' · '+report :
     s.result==='Friendly fire' ? 'A civilian was hit by your shot.' :
     s.result==='Civilians lost' ? 'Three civilians were lost.' :
+    !p.hp&&p.bleed ? (p.aid.bandage||p.aid.tourniquet ?
+      'You bled out. Get behind cover and stop the bleeding.' : 'You bled out with no medical supplies left.') :
     'Use cover to break sightlines. Hold <span id="surrenderButton">'+Zt.name('use',$e.using)+'</span> within 15 m to request surrender.'
   const part=(label,value,max)=>'<div>'+label+'<b>'+value+' / '+max+'</b></div>'
   const stats=s.barricade?[

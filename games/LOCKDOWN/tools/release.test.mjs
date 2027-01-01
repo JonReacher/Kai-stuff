@@ -5,8 +5,8 @@ import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified Sandbox and gunplay build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'e7302e08602f9ab69138c56ba10bcb887fcf3a53df8d09a8c865b25efab4ec2b')
+test('The offline release matches the verified gunfire and first aid build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'2fc1452c38af3bea3ce80459a71256b6ed0ac1cc3cc82c796121af1bf91d85ff')
 })
 test('The HUD has no compass, location strip, stance indicator or crosshair, and the tiny dot starts hidden',()=>{
  const hud=html.slice(html.indexOf('<section id="hud"'),html.indexOf('</section>'))
@@ -19,15 +19,15 @@ test('The debrief offers one deployment action',()=>{
  assert.ok(!html.includes('Retry incident'))
  assert.ok(!html.includes('retrySame'))
 })
-test('Suspect gun profiles, model construction and firing patterns match the incident release',()=>{
+test('Suspect profiles retain the new M1897 damage and original models and firing patterns',()=>{
  const section=(a,b)=>{
    const first=html.indexOf(a),end=html.indexOf(b,first)
    assert.ok(first>=0 && end>first)
    return createHash('sha256').update(html.slice(first,end)).digest('hex')
  }
  assert.equal(section('const ts={akm:','function Eh(A){'),'19f98e2bda5f71004763160402c7b911b4211efecaf6960c19b3b3d6aff28746')
- // The reaction delay and turn function between these two blocks changed.
- assert.equal(section('const ti={burst:',',Bc='),'ea06bf5881f33b0b4cdcd491cbfc3e5df45c2a67843b97c49cfcb97fdb4467e5')
+ assert.ok(html.includes('capacity:6,reload:1.85,damage:56'))
+ assert.equal(section('const ti={burst:',',Bc='),'d009f594e4320b0a431eec2360c51deb8a6b2f85f1fc2c73a98326ba3bd205d3')
  assert.equal(section('function tE(A){','const Tn=or*4'),'f6a442649751309a8dfd9885e24f0b3d284469c7f7746343b48fd8ce8a69f6d0')
 })
 test('Each selectable pack is embedded offline and loads independently on a host',()=>{

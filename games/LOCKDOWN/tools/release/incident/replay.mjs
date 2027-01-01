@@ -60,11 +60,11 @@ export function incidentTrack() {
     if (s.command > 0 && !prior.command) log('Surrender ordered', true)
     if (Number.isFinite(s.enemy?.feintedAt) && !prior.feint) log('False surrender')
     if (s.evacuated === 37 && prior.evacuated !== 37) log('All civilians evacuated')
-    if (s.result && !prior.result) log(s.result)
+    if (s.result && s.result !== prior.result) log(s.result)
     if (post?.secured && !prior.secured) log('Scene secured')
     if (post?.medical && !prior.medical) log('Medical assistance requested')
     if (post?.reported && !post.medical && !prior.reported) log('All clear reported')
-    if (post && s.finished) log('Handed over')
+    if (post && s.finished && p.hp>0) log('Handed over')
 
     const transition = prior.lot !== lot || s.result !== prior.result
     prior.lot = lot

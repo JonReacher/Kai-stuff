@@ -2,7 +2,9 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,408,506 bytes**. Its SHA-256 is `e7302e08602f9ab69138c56ba10bcb887fcf3a53df8d09a8c865b25efab4ec2b`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,420,031 bytes**. Its SHA-256 is `2fc1452c38af3bea3ce80459a71256b6ed0ac1cc3cc82c796121af1bf91d85ff`.
+
+The [wound simulation](tools/release/incident/wounds.mjs) applies one wound per shot after all pellet hits are counted. The [first aid controls](README.md#bleeding-and-first-aid) work during combat and handoff. The [blood effects](tools/release/incident/blood.mjs) and [muzzle flashes](tools/release/incident/flash.mjs) use the same meshes on CPU and WebGL.
 
 [Aim and sensitivity](README.md#aim-and-sensitivity) covers the shared title and pause menu, separate input rates, stick filtering and optional weighted aim that returns to center. The [aim code](tools/release/aim/) uses one projected point for the sights, targeting ray and HUD. The [graphics pass](tools/release/graphics/) adds the fitted lights, CPU row culling and mall finishes. Fast and CPU use alternative triangle indices generated with meshoptimizer at build time. Original retains all of the packaged geometry.
 
@@ -137,6 +139,7 @@ sha256sum Lockdown.html
 | Aim and graphics | 86,718,940 | `65aa7c2474ee77eb3afcb013f7bb0d5cd451a37f7bed6e14a2a83bc8af768ef7` |
 | Loadouts and barricade mission | 87,451,206 | `a4fd28e2346b852df746e1f375b24c6208d59a27ad36d23cba5c7e63d2b5921d` |
 | Sandbox and gunplay | 87,408,506 | `e7302e08602f9ab69138c56ba10bcb887fcf3a53df8d09a8c865b25efab4ec2b` |
+| Gunfire and first aid | 87,420,031 | `2fc1452c38af3bea3ce80459a71256b6ed0ac1cc3cc82c796121af1bf91d85ff` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

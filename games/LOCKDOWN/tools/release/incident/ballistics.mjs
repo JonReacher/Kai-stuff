@@ -1,9 +1,10 @@
 import {edit} from '../laptop/edit.mjs'
 import {incomingSound} from './audio.mjs'
+import {wound} from './wounds.mjs'
 
 // Scatter in a plane perpendicular to the barrel, including when aiming
 // up or sideways. Rotate and jitter the pattern for every shell. One pellet
-// in each equal-area ring keeps the pattern open even on a steady ADS shot.
+// in each equal-area ring, within a 30 cm pattern at 10 m.
 export function shotPattern(aim,shotgun,random=Math.random) {
   if(!shotgun)return [aim]
   const right=aim.clone().set(-aim.z,0,aim.x)
@@ -12,7 +13,7 @@ export function shotPattern(aim,shotgun,random=Math.random) {
   const up=right.clone().cross(aim)
   const phase=random()*2*Math.PI
   return Array.from({length:8},(_,i)=>{
-    const radius=.043*Math.sqrt((i+random())/8)
+    const radius=.015*Math.sqrt((i+random())/8)
     const angle=phase+i*2.39996+(random()-.5)*.7
     return aim.clone().addScaledVector(right,radius*Math.cos(angle))
       .addScaledVector(up,radius*Math.sin(angle)).normalize()
@@ -27,7 +28,7 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
   const rays=shotPattern(aim,shotgun)
   const caster=s.raycaster
   const center=origin.clone(),posed=shotgun?new Set():null
-  let damage=0,head=false,targetHit=false,impactDirection
+  let damage=0,head=false,targetHit=false,impactDirection,impactPoint
   const casualties=new Map()
   for(const dir of rays){
     caster.set(origin,dir)
@@ -56,8 +57,9 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
       const skull=headHit(victim,contact)
       head||=skull
       const critical=skull||neckHit(victim,contact)
-      damage+=(shotgun ? .375 : 1)*(critical?2:1)
+      damage+=(shotgun ? .5 : 1)*(critical?2:1)
       impactDirection??=dir
+      impactPoint??=contact.point
     }else if(range<130&&!(s.lot?.restaurant&&s.space.hitDoor)){
       const mark=origin.clone().addScaledVector(dir,range-.016)
       const pool=s.impacts
@@ -85,7 +87,7 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
     s.p.hits++
     s.hit=.22
     s.firedAtHead=head
-    enemy.hp=Math.max(0,enemy.hp-damage)
+    wound(s,enemy,damage,impactPoint,impactDirection)
     enemy.cool=Math.max(enemy.cool,.15)
     if(!enemy.hp){s.resolve(false,impactDirection);return}
   }
@@ -164,7 +166,7 @@ export function suspectVolley(s,target,engaged,burst,damage,random=Math.random) 
   incomingSound(s,closest,engaged&&hits>0)
   if(engaged&&hits){
     const scale=s.settings.difficulty==='Tactical'?1:.6
-    p.hp=Math.max(0,p.hp-Math.round(damage*scale*hits/rays.length))
+    wound(s,p,Math.round(damage*scale*hits/rays.length))
     p.damage=1
     p.pitch+=.032
     if(!p.hp)s.end('Officer down')
@@ -186,6 +188,8 @@ export function patchBallistics(source) {
 
   // Retain burst lengths, rate, capacity, pauses and reload timers. Clear
   // line of sight and the surrender animation still gate every round.
+  // The M1897 profile stores the total shell damage. Each hit deals 7.
+  replace('capacity:6,reload:1.85,damage:32','capacity:6,reload:1.85,damage:56')
   block('Bc=.23;function Cc(', 'function tE(A){', 'Bc=.45;')
   replace('e.role==="subject"?4.8:8','e.role==="subject"?2.3:8')
   replace('this.flashTime>0?.108:0','this.flashTime>0?.146:0')

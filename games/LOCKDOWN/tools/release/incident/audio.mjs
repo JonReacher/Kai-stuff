@@ -12,30 +12,44 @@ export function shotIndoors(session,shooter) {
   return !!session.lot.restaurant&&session.space.indoors(shooter)
 }
 
-// The sharp transient, low body and reflected tail have independent
-// envelopes. Use the same effects bus and room impulse as other game sounds.
+// Sum gunfire and its reflections before a soft peak limit. This keeps
+// overlapping bursts under control without compressing voices or footsteps.
+function shotBus(ctx,impulse,effects) {
+  const dry=ctx.createGain(),room=ctx.createConvolver(),limit=ctx.createWaveShaper()
+  room.buffer=impulse
+  room.connect(dry)
+  dry.gain.value=.25
+  const ceiling=1.06
+  limit.curve=Float32Array.from({length:2049},(_,i)=>ceiling*Math.tanh((i/1024-1)*4/ceiling))
+  limit.oversample='2x'
+  dry.connect(limit).connect(effects)
+  return {dry,room}
+}
+
+// Give the crack a fast attack and a short plateau. Let the lower body
+// and the reflected sound last longer without raising the master volume.
 export function gunshot(sound,range=0,pan=0,inside=true,barrel,listenerInside=inside) {
   const distance=1/(1+range*.047)
-  let crack=1.14,cutoff=11100,body=.97,pitch=164,length=.39
+  let crack=1.82,cutoff=12800,body=1.36,pitch=164,length=.46
   switch(barrel){
-    case 'comp': crack=1.38;cutoff=14900;body=.88;pitch=191;length=.32;break
-    case 'shortcan': crack=.46;cutoff=5400;body=.49;pitch=177;length=.22;break
-    case 'longcan': crack=.27;cutoff=2350;body=.41;pitch=124;length=.29;break
-    case 'shroud': crack=.32;cutoff=3350;body=.34;pitch=210;length=.16;break
+    case 'comp': crack=2.14;cutoff=14900;body=1.24;pitch=191;length=.39;break
+    case 'shortcan': crack=.56;cutoff=5400;body=.6;pitch=177;length=.24;break
+    case 'longcan': crack=.33;cutoff=2350;body=.50;pitch=124;length=.31;break
+    case 'shroud': crack=.39;cutoff=3350;body=.42;pitch=210;length=.18;break
   }
   const gain=crack*distance
   // A shot through a restaurant window still has the early reflections
   // of the firing position. The final reverb follows the listener.
   const room=listenerInside ? .56 : .065
-  sound.sound('noise',gain,cutoff*distance,285,length,pan,0,room)
-  sound.sound('sine',body*distance,pitch,42,length*.76,pan,0,room*.8)
+  sound.sound('noise',gain,cutoff*distance,285,length,pan,0,room,.0007,.012,true)
+  sound.sound('sine',body*distance,pitch,42,length*.76,pan,0,room*.8,.002,.016,true)
   if(inside){
     // Early wall reflections and a diffuse, longer room return.
-    sound.sound('noise',gain*.43,cutoff*.46,190,length*1.75,-pan*.6,.032,room*1.16)
-    sound.sound('noise',gain*.25,2300,105,length*2.1,pan*.4,.083,room*.86)
+    sound.sound('noise',gain*.43,cutoff*.46,190,length*1.75,-pan*.6,.032,room*1.16,.003,.006,true)
+    sound.sound('noise',gain*.25,2300,105,length*2.1,pan*.4,.083,room*.86,.007,0,true)
   }else{
     // A quieter, distant reflection leaves the outdoor report dry.
-    sound.sound('noise',gain*.14,2600,180,length,-pan*.4,.17,.045)
+    sound.sound('noise',gain*.14,2600,180,length,-pan*.4,.17,.045,.007,0,true)
   }
 }
 
@@ -157,7 +171,7 @@ export function patchAudio(source) {
   const clips=JSON.parse(readFileSync(new URL('dialogue.json',import.meta.url)))
   const mp3=readFileSync(new URL('dialogue.mp3',import.meta.url),'base64')
   replace('class j0{constructor()', [
-    incidentPan, shotIndoors, gunshot, incomingSound, incidentFootfall, incidentStride, incidentStep, incidentVoice, incidentMix,
+    incidentPan, shotIndoors, shotBus, gunshot, incomingSound, incidentFootfall, incidentStride, incidentStep, incidentVoice, incidentMix,
     'const incidentLines = '+JSON.stringify(clips)+';',
     'class j0{say(key,pan){incidentVoice.call(this,key,pan)}constructor()'
   ].join('\n'))
@@ -167,7 +181,7 @@ export function patchAudio(source) {
     for(const node of Object.values(this.buses))node.connect(this.master)
     this.echo=e.createConvolver();this.voiceRoom=e.createConvolver();`)
   replace('this.echo.buffer=t,this.echo.connect(this.master)',
-    'this.voiceRoom.buffer=t,this.voiceRoom.connect(this.buses.voiceLevel),this.echo.buffer=t,this.echo.connect(this.buses.effectLevel)')
+    'this.shots=shotBus(e,t,this.buses.effectLevel),this.voiceRoom.buffer=t,this.voiceRoom.connect(this.buses.voiceLevel),this.echo.buffer=t,this.echo.connect(this.buses.effectLevel)')
   replace('i.connect(s).connect(r).connect(this.master)','i.connect(s).connect(r).connect(this.buses.ambientLevel)')
   replace('async decode(){await Promise.all(Object.entries(uh)',`async decode(){
     try {
@@ -182,7 +196,7 @@ export function patchAudio(source) {
     }reset(){for(const e of this.voices)`)
   block('step(e,t,n=0){const i=e+', 'shot(e=0,t=0){', 'step(e,t,n=0){incidentFootfall(this,e,t,n)}')
   block('shot(e=0,t=0){','click(e=0){','shot(...args){gunshot(this,...args)}')
-  replace('sound(e,t,n,i,s,r=0,o=0,l=.11){','sound(e,t,n,i,s,r=0,o=0,l=.11,attack=.007,hold=0){')
+  replace('sound(e,t,n,i,s,r=0,o=0,l=.11){','sound(e,t,n,i,s,r=0,o=0,l=.11,attack=.007,hold=0,shot=false){')
   replace('h=e==="noise",f=this.buffers[e]','h=e==="noise"||e==="whiz",f=this.buffers[e]')
   replace('p.type="lowpass",d.connect(p)', 'p.type=e==="whiz"?"bandpass":"lowpass",d.connect(p)')
   replace('g.gain.linearRampToValueAtTime(t,c+.007),','g.gain.linearRampToValueAtTime(t,c+attack),hold&&g.gain.setValueAtTime(t,c+attack+hold),')
@@ -192,7 +206,7 @@ export function patchAudio(source) {
     'incidentStride(n,stepX,stepZ,c)&&this.sound.step')
   replace('set(e){this.enabled=e,this.ctx&&this.master','set(e){incidentMix(this);this.enabled=e,this.ctx&&this.master')
   replace('m.connect(this.master),m.connect(u).connect(this.echo)',
-    'm.connect(this.radioTone?this.buses.voiceLevel:this.buses.effectLevel),m.connect(u).connect(this.radioTone?this.voiceRoom:this.echo)')
+    'm.connect(shot?this.shots.dry:this.radioTone?this.buses.voiceLevel:this.buses.effectLevel),m.connect(u).connect(shot?this.shots.room:this.radioTone?this.voiceRoom:this.echo)')
   replace('radio(){this.sound("noise",.09','radio(){this.radioTone=true;this.sound("noise",.09')
   replace('this.sound("sine",.06,890,889,.14,0,.14)','this.sound("sine",.06,890,889,.14,0,.14);this.radioTone=false')
   replace('sound:!0,difficulty:"Tactical"','sound:!0,voiceLevel:100,effectLevel:84,ambientLevel:80,difficulty:"Tactical"')

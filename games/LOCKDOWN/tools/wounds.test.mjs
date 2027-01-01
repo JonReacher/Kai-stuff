@@ -1,0 +1,194 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {bloodEffects} from './release/incident/blood.mjs'
+import {firstAid,wound,woundTick} from './release/incident/wounds.mjs'
+import {incidentTrack} from './release/incident/replay.mjs'
+
+function incident(){
+  return {
+    p:{hp:100,bleed:0,bloodLoss:0,aid:firstAid()},enemy:{hp:2,state:'stand'},
+    ends:0,stops:0,
+    end(result){this.result=result;this.finished=true;this.ends++},
+    resolve(surrender){assert.equal(surrender,false);this.stops++;this.ending=2.65}
+  }
+}
+
+function advance(s,seconds,input={},fps=60){
+  for(let i=0;i<Math.round(seconds*fps);i++)woundTick(s,1/fps,input)
+}
+
+test('Damage accumulates in whole HP at the same rate across frame rates',()=>{
+  for(const fps of [15,30,60,144]){
+    const s=incident(),p=s.p
+    wound(s,p,15)
+    advance(s,4,{},fps)
+    assert.equal(p.hp,82)
+    wound(s,p,23)
+    advance(s,10,{},fps)
+    assert.equal(p.hp,40)
+    advance(s,40,{},fps)
+    assert.deepEqual([p.hp,s.result,s.ends],[0,'Officer down',1])
+  }
+})
+
+test('Only a completed hold spends a bandage, with no free reload or health',()=>{
+  const s=incident(),p=s.p,hold={bandage:true}
+  const kit=p.aid
+  advance(s,3,hold)
+  assert.deepEqual([kit.bandage,kit.tourniquet],[2,1])
+  wound(s,p,20)
+  advance(s,3,hold)
+  assert.equal(kit.bandage,2,'a key already held is not a new treatment')
+  advance(s,.1)
+  Object.assign(p,{loading:.3,mag:3,reserve:8})
+  advance(s,2,hold)
+  assert.deepEqual([p.loading,p.mag,p.reserve,kit.active],[0,3,8,'bandage'])
+  advance(s,.1)
+  assert.deepEqual([kit.bandage,kit.progress,kit.active],[2,0,''])
+  advance(s,2.2,hold)
+  assert.equal(kit.bandage,1)
+  assert.deepEqual([p.bleed,p.bloodLoss,p.hp],[0,0,73])
+  advance(s,20,hold)
+  assert.equal(p.hp,73)
+  wound(s,p,20)
+  advance(s,3,hold)
+  assert.equal(kit.bandage,1)
+  advance(s,.1)
+  advance(s,2.2,hold)
+  assert.equal(kit.bandage,0)
+  advance(s,.1)
+  wound(s,p,15)
+  advance(s,3,hold)
+  assert.ok(p.bleed>0)
+  assert.equal(kit.tourniquet,1)
+  assert.deepEqual(incident().p.aid,firstAid())
+})
+
+test('The tourniquet can save a last HP but does not prevent new bleeding',()=>{
+  const s=incident(),p=s.p
+  p.hp=21
+  wound(s,p,20)
+  advance(s,.3,{tourniquet:true})
+  assert.equal(p.aid.tourniquet,1)
+  advance(s,.1,{tourniquet:true})
+  advance(s,10)
+  assert.deepEqual([p.hp,p.bleed,p.aid.tourniquet,p.aid.bandage],[1,0,0,2])
+  assert.equal(s.ends,0)
+
+  const fresh=incident()
+  wound(fresh,fresh.p,56)
+  advance(fresh,.4,{tourniquet:true})
+  advance(fresh,.2)
+  wound(fresh,fresh.p,15)
+  advance(fresh,4,{tourniquet:true})
+  assert.equal(fresh.p.bleed,.75)
+  assert.equal(fresh.p.hp,25)
+  advance(fresh,2.2,{bandage:true})
+  assert.deepEqual([fresh.p.bleed,fresh.p.aid.tourniquet,fresh.p.aid.bandage],[0,0,1])
+})
+
+test('A lethal wound cannot be undone by finishing a hold late',()=>{
+  const s=incident()
+  s.p.hp=23
+  wound(s,s.p,22)
+  advance(s,3,{bandage:true})
+  assert.deepEqual([s.p.hp,s.p.aid.bandage,s.ends],[0,2,1])
+})
+
+test('A full shotgun hit gives time to get to cover and treat the wound',()=>{
+  for(const fps of [15,30,60,144]){
+    const s=incident(),p=s.p
+    wound(s,p,56)
+    advance(s,10,{},fps)
+    assert.equal(p.hp,16)
+    advance(s,2.2,{bandage:true},fps)
+    assert.deepEqual([p.hp,p.bleed,p.aid.bandage],[10,0,1])
+    wound(s,p,7)
+    assert.ok(p.bleed>0)
+    advance(s,6,{},fps)
+    assert.equal(s.result,'Officer down')
+  }
+})
+
+test('Blood follows the active floor, stops after treatment and reuses a bounded pool',()=>{
+  for(const restaurant of [false,true]){
+    const s=incident(),scene=new T.Scene()
+    const y=restaurant?0:5.6
+    Object.assign(s,{scene,timer:0,space:{surface:()=>y},effects:[]})
+    if(restaurant)s.lot={dynamics:new T.Group()}
+    Object.assign(s.p,{x:0,y,z:0})
+    const blood=s.blood=bloodEffects(s,T)
+    assert.equal(s.effects.length,0)
+    wound(s,s.p,12)
+    const [group]=s.effects
+    assert.equal(group.parent,restaurant?s.lot.dynamics:scene)
+    assert.equal(group.children.length,3)
+    for(const m of group.children)assert.equal(m.position.y,y+.006)
+    s.p.z+=1
+    s.timer=1.2
+    blood.update()
+    assert.equal(group.children.length,6)
+    advance(s,2.2,{bandage:true})
+    s.timer=10
+    blood.update()
+    assert.equal(group.children.length,6)
+    Object.assign(s.enemy,{x:1,z:1,y})
+    const point=new T.Vector3(1,y+1,1),aim=new T.Vector3(0,0,1)
+    blood.hit(s.enemy,point,aim)
+    s.timer+=.3
+    blood.update()
+    assert.equal(group.children.filter(m=>m.visible).length,9)
+    for(let i=0;i<100;i++)blood.hit(s.enemy,point,aim)
+    assert.equal(group.children.length,32)
+    assert.equal(new Set(group.children.map(m=>m.geometry)).size,1)
+    s.timer+=20
+    blood.update()
+    assert.ok(group.children.every(m=>!m.visible))
+    blood.dispose()
+    assert.equal(group.parent,null)
+  }
+})
+
+test('A suspect has no supplies and resolves once unless already contained',()=>{
+  const s=incident()
+  assert.ok(!s.enemy.aid)
+  wound(s,s.enemy,1)
+  advance(s,23.9)
+  assert.ok(s.enemy.hp>0&&s.stops===0)
+  advance(s,.1)
+  advance(s,30)
+  assert.deepEqual([s.stops,s.enemy.hp,s.enemy.bleed],[1,0,0])
+  for(const state of ['safe','down']){
+    const stopped=incident()
+    wound(stopped,stopped.enemy,1)
+    stopped.enemy.state=state
+    advance(stopped,30)
+    assert.deepEqual([stopped.stops,stopped.enemy.hp],[0,1])
+  }
+})
+
+test('A failed handoff after bleeding out is never replayed as a successful transfer',()=>{
+  const s=incident(),track=incidentTrack()
+  Object.assign(s,{timer:0,actors:[s.enemy],post:{},ending:2.65,result:'Threat stopped'})
+  track.reset(s)
+  wound(s,s.p,56)
+  advance(s,16)
+  s.timer=16
+  track.record(s)
+  assert.equal(s.ends,1)
+  assert.equal(track.events.at(-1).text,'Officer down')
+  assert.ok(!track.events.some(e=>e.text==='Handed over'))
+})
+
+test('Sandbox health recovery never starts a second source of incoming hits',()=>{
+  const s=incident()
+  s.sandbox={id:'free'}
+  wound(s,s.p,56)
+  assert.equal(s.p.hp,44)
+  s.p.hp=100
+  advance(s,20)
+  assert.equal(s.p.hp,100)
+  assert.equal(s.p.bleed,0)
+  assert.deepEqual(s.p.aid,firstAid())
+})

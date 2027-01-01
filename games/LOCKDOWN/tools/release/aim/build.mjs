@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {edit} from '../laptop/edit.mjs'
-import {aimSettings,newAim,constrainAim,lookInput,aimDirection,projectAim} from './input.mjs'
+import {aimSettings,newAim,recoverRecoil,constrainAim,lookInput,aimDirection,projectAim} from './input.mjs'
 import {aimFields,bindAim} from './menu.mjs'
 
 // Individual CSS translation preserves the rotation on the hit indicator.
@@ -26,7 +26,7 @@ export function patchAim(source) {
   const style=readFileSync(new URL('menu.css',import.meta.url),'utf8').replaceAll('\r\n','\n')
   const init='const resolution=(function resolutionControl()'
   replace(init,[
-    aimSettings,newAim,constrainAim,lookInput,aimDirection,projectAim,placeReticle,aimMarkers,aimFields,bindAim,
+    aimSettings,newAim,recoverRecoil,constrainAim,lookInput,aimDirection,projectAim,placeReticle,aimMarkers,aimFields,bindAim,
     'aimSettings(It);',
     'document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(style)+';',
     init
@@ -51,6 +51,7 @@ export function patchAim(source) {
   replace('this.leaveLot(),Object.assign(this.p,','this.leaveLot(),this.freeAim=newAim(),Object.assign(this.p,')
   replace('const h=(c?5.65:a?1.72:t.aim?1.92:3.44)',
     'constrainAim(this,e);const h=(c?5.65:a?1.72:t.aim?1.92:3.44)')
+  replace('n.kick*=Math.exp(-e*13)','recoverRecoil(n,e,playerKit.recoil)')
   replace('focus(){const e=this.camera.position,t=this.camera.getWorldDirection(Te())',
     'focus(){const e=this.camera.position,t=aimDirection(this,Te())')
   replace('const t=this.camera.getWorldDirection(Te()),n=this.camera.position',

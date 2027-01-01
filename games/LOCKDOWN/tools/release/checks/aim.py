@@ -117,6 +117,31 @@ def check(browser, mode, url):
         page.click('#tryGear')
         page.wait_for_selector('#hud')
         assert page.evaluate('aimTest().s.sandbox.id==="range" && aimTest().kit.gun.id==="custom9" && aimTest().rig.optic')
+        page.evaluate("""()=>{
+          const {space,routes}=aimTest().s
+          for(const [cx,cz,yaw] of [[-2.7,-25,1.1],[3.8,-31,-.58]]){
+            const c=Math.cos(yaw),s=Math.sin(yaw)
+            const point=(u,v)=>({x:cx+c*u+s*v,z:cz-s*u+c*v,y:0})
+            const across=(v,y)=>{
+              const {x,z}=point(-2,v)
+              return space.ray(x,y,z,4*c,0,-4*s,1,true)
+            }
+            if(across(2,1.6)!==1||across(2,.9)>=.5||across(0,1.8)>=.5)throw Error('Car cover')
+            const p=point(3.4,0)
+            for(let i=0;i<20;i++)space.move(p,-.08*c,.08*s)
+            if(p.y!==.24||routes.near(p).y!==.24)throw Error('Step onto car display')
+            for(let i=0;i<20;i++)space.move(p,-.05*c+.04*s,.05*s+.04*c)
+            if((p.x-cx)*c-(p.z-cz)*s<1.3||(p.x-cx)*s+(p.z-cz)*c<.75)throw Error('Slide along car')
+          }
+          for(const [x,z] of [[-2.55,33],[1.51,-40],[-.6,-3]]){
+            const depth=(u,y)=>space.ray(x+u,y,z+2,0,0,-1,4,true)
+            if(depth(-.4,1.5)!==4||depth(0,1.55)>2.2||depth(2.1,2.5)>=2||
+               depth(2.31,1.17)>1||!space.blocked(x-2.9,z,0))throw Error('Kiosk collision')
+          }
+          if(space.ray(0,.5,45,0,0,-1,2)>1.1||space.ray(.2,.5,45,0,0,-1,2)!==2)
+            throw Error('Range stand')
+        }""")
+        status('Car platforms, kiosk gaps and range supports passed')
         page.keyboard.press('Backquote')
         page.click('#pauseList [data-item=quit]')
         page.wait_for_selector('#armory')

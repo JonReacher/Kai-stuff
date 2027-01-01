@@ -575,8 +575,8 @@ function q0(){
       lastShot=p.shot
     }
     const dt=time-age
-    const size=(long?.65:.37)*(playerKit.suppressed?.23:gun.userData.comp?.8:1)
-    muzzlePulse(flare,flash,dt,size,playerKit.suppressed?.07:3.2,p.shot*2.4)
+    const size=(long?1.18:.68)*(playerKit.suppressed?.23:gun.userData.comp?.8:1)
+    muzzlePulse(flare,flash,dt,size,playerKit.suppressed?.14:8,p.shot*2.4)
     shell.visible=!cylinder&&dt>=0&&dt<.38
     if(shell.visible){
       shell.position.set(.018+dt*1.4,bore+.004+dt*.82-3.7*dt*dt,(long?-.133:-.035)+dt*.53)

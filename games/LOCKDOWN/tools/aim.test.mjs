@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
-import {aimSettings,newAim,lookInput,constrainAim,aimDirection,projectAim} from './release/aim/input.mjs'
+import {aimSettings,newAim,recoverRecoil,lookInput,constrainAim,aimDirection,projectAim} from './release/aim/input.mjs'
 
 const rad=Math.PI/180
 const close=(x,y,tolerance=1e-10)=>assert.ok(Math.abs(x-y)<tolerance,x+' vs '+y)
@@ -143,6 +143,31 @@ test('A smaller radius preserves the ray and disabling free aim completes any pe
   close(s.p.pitch,1.35)
   lookInput(s,0,3000)
   close(s.p.pitch,-1.35)
+})
+
+test('Recoil retains the same kick and leaves a different camera offset per shot at any frame rate',()=>{
+  const recoil=.034*1.35
+  function fire(shot,hz) {
+    const {p,camera}=player()
+    p.shot=shot
+    p.kick=1
+    for(let i=0;i<=hz;i++){
+      recoverRecoil(p,i?1/hz:0,recoil)
+      camera.rotation.set(p.pitch+p.kick*recoil,p.yaw,0,'YXZ')
+      close(p.kick,Math.exp(-13*i/hz))
+      if(!i)close(camera.rotation.x,recoil)
+    }
+    assert.ok(camera.rotation.x>0&&camera.rotation.x<recoil*.2)
+    return camera.rotation
+  }
+  const first=fire(1,30),second=fire(2,30)
+  assert.ok(first.y*second.y<0)
+  assert.notEqual(first.x,second.x)
+  for(const hz of [60,144]){
+    const view=fire(1,hz)
+    close(view.x,first.x)
+    close(view.y,first.y)
+  }
 })
 
 test('Screen projection agrees with the shot through zoom, lean, recoil and narrow viewports',()=>{

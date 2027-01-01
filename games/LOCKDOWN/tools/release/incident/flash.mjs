@@ -5,8 +5,9 @@ import {edit} from '../laptop/edit.mjs'
 function muzzleFlash() {
   if(!muzzleFlash.map){
     const image=document.createElement('canvas')
-    image.width=image.height=256
+    image.width=image.height=512
     const ctx=image.getContext('2d')
+    ctx.scale(2,2)
     ctx.translate(128,128)
     ctx.globalCompositeOperation='lighter'
     function glow(x,y,width,height,colors) {
@@ -26,7 +27,7 @@ function muzzleFlash() {
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
     for(let i=0;i<7;i++){
       ctx.rotate(.56+rand()*.71)
-      const length=30+rand()*64,width=rand()*6+4
+      const length=44+rand()*72,width=rand()*6+4
       glow(length*.4,0,length*.59,width,[[0,'#fffccd'],[.4,'#ffb535b8'],[1,'#ff771700']])
       for(let j=0;j<24;j++){
         const t=rand()
@@ -71,7 +72,7 @@ export function patchFlash(source) {
   replace('function dr(){const offset=projectAim',`function dr(){
     const enemy=De.enemy
     if(enemy?.flash.visible)muzzlePulse(enemy.flash,enemy.fireLight,De.timer-De.heard.time,
-      enemy.gun.userData.short?.94:1.22,32,De.heard.time*13,De.camera.position)
+      enemy.gun.userData.short?2.2:2.85,85,De.heard.time*13,De.camera.position)
     const offset=projectAim`)
   return finish()
 }

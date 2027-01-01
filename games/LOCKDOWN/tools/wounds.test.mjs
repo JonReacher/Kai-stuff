@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {playerVolley} from './release/incident/ballistics.mjs'
 import {bloodEffects} from './release/incident/blood.mjs'
 import {firstAid,wound,woundTick} from './release/incident/wounds.mjs'
 import {incidentTrack} from './release/incident/replay.mjs'
@@ -136,7 +137,7 @@ test('Blood follows the active floor, stops after treatment and reuses a bounded
     Object.assign(s.enemy,{x:1,z:1,y})
     const point=new T.Vector3(1,y+1,1),aim=new T.Vector3(0,0,1)
     blood.hit(s.enemy,point,aim)
-    s.timer+=.3
+    s.timer+=.5
     blood.update()
     assert.equal(group.children.filter(m=>m.visible).length,9)
     for(let i=0;i<100;i++)blood.hit(s.enemy,point,aim)
@@ -148,6 +149,41 @@ test('Blood follows the active floor, stops after treatment and reuses a bounded
     blood.dispose()
     assert.equal(group.parent,null)
   }
+})
+
+test('A shooter hit leaves a brief burst and subsequent drips follow the wounded joint',()=>{
+  const s=incident(),root=new T.Group(),joint=new T.Bone()
+  root.add(joint)
+  joint.position.y=1.3
+  Object.assign(s.enemy,{root,x:0,y:0,z:0,height:1.83,cool:0,model:{skeleton:{bones:[root,joint]}}})
+  Object.assign(s.p,{x:0,z:6,hits:0})
+  const point=new T.Vector3(0,1.3,.14)
+  Object.assign(s,{scene:new T.Scene(),timer:0,space:{ray:()=>160},effects:[],actors:[s.enemy],
+    raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>[{distance:5.86,point}]}})
+  s.blood=bloodEffects(s,T)
+  playerVolley(s,{gun:{id:'g17'}},new T.Vector3(0,1.3,6),new T.Vector3(0,0,-1),()=>false,()=>false)
+  assert.ok(s.enemy.bleed>0)
+  const [group]=s.effects
+  const airborne=()=>group.children.filter(m=>m.visible&&m.position.y>.01)
+  assert.ok(airborne().length>=5&&airborne().length<=10)
+  assert.ok(airborne().every(m=>m.position.equals(point)))
+  s.timer=.2
+  s.blood.update()
+  assert.ok(airborne().some(m=>Math.abs(m.position.x)>.25&&m.scale.x>.02))
+  s.timer=.5
+  s.blood.update()
+  assert.equal(airborne().length,0)
+  assert.ok(group.children.some(m=>m.visible&&m.position.z>0))
+  root.position.x=s.enemy.x=1
+  joint.position.y=.8
+  s.timer=1
+  s.blood.update()
+  assert.deepEqual(airborne().map(m=>m.position.toArray()),[[1,.8,.14]])
+  wound(s,s.enemy,1,point,new T.Vector3(0,0,-1))
+  s.timer=6
+  s.blood.update()
+  assert.equal(airborne().length,0)
+  s.blood.dispose()
 })
 
 test('A suspect has no supplies and resolves once unless already contained',()=>{

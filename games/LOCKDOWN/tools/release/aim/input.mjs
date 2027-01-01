@@ -24,6 +24,20 @@ export function newAim() {
   return {yaw:0,pitch:0,pendingYaw:0,pendingPitch:0,x:0,y:0,recoil:0}
 }
 
+// Keep the full initial kick. As it decays, leave a small part of the
+// recovered angle in the camera so the next shot follows the new aim.
+export function recoverRecoil(p,dt,recoil) {
+  const previous=p.kick
+  p.kick*=Math.exp(-dt*13)
+  if(previous<1e-8)return
+  const recovered=(previous-p.kick)*recoil
+  // Rotate the offset once per shot without consuming spread or AI randomness.
+  const phase=p.shot*2.39996
+  if(p.pitch<1.35)p.pitch=Math.min(1.35,p.pitch+recovered*(.12+.06*Math.sin(phase)))
+  const yaw=p.yaw+recovered*.09*Math.cos(phase)
+  p.yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw))
+}
+
 // Integrate two exponential responses in radians. The gun follows input
 // first, then the view catches the gun. Transferring the offset to the view
 // as it settles keeps the last target under the sights at any frame rate.

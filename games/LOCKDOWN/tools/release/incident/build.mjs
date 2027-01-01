@@ -4,6 +4,7 @@ import {patchAudio} from './audio.mjs'
 import {patchBallistics} from './ballistics.mjs'
 import {patchWounds} from './wounds.mjs'
 import {patchFlash} from './flash.mjs'
+import {patchDisplays} from './displays.mjs'
 import {patchMission} from './mission.mjs'
 import {patchReplay,patchRetry} from './replay.mjs'
 import {patchSurrender} from './surrender.mjs'
@@ -23,7 +24,7 @@ const start=html.indexOf(opening)+opening.length
 const end=html.indexOf('</script>',start)
 if(start<opening.length || end<=start)throw Error('Missing laptop module')
 let program=html.slice(start,end)
-for(const patch of [patchAudio,patchSurrender,patchMission,patchTutorial,patchReplay,patchRetry,patchRestaurant,patchRestaurantSpace,patchArmory,patchView,patchSupplied,patchRestaurantScene,patchAim,patchBallistics,patchWounds,patchFlash,patchGraphics])program=patch(program)
+for(const patch of [patchAudio,patchSurrender,patchMission,patchTutorial,patchReplay,patchRetry,patchRestaurant,patchRestaurantSpace,patchArmory,patchView,patchSupplied,patchRestaurantScene,patchAim,patchBallistics,patchWounds,patchFlash,patchDisplays,patchGraphics])program=patch(program)
 program=program.replaceAll('\r\n','\n')
 if(/<\/script/i.test(program))throw Error('Unexpected script terminator')
 const packs=gamePacks()

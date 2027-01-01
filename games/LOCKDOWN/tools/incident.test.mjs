@@ -5,6 +5,24 @@ import {handoffTick,scoreMission,witnessReport} from './release/incident/mission
 import {incidentPan,incidentFootfall,incidentStride} from './release/incident/audio.mjs'
 import {incidentSetup} from './release/incident/replay.mjs'
 
+test('Only a revealed feint earns restraint credit for stopping an armed suspect',()=>{
+  for(const result of ['Suspect downed','Threat stopped']){
+    const s={result,losses:0,timer:25,post:{time:20,secured:true,reported:true},enemy:{feint:true}}
+    assert.equal(scoreMission(s).total,90)
+    Object.assign(s.enemy,{feint:false,feintedAt:0,reversing:false})
+    assert.equal(scoreMission(s).total,100)
+    assert.equal(scoreMission(s).grade,'S')
+    s.result='Friendly fire'
+    assert.equal(scoreMission(s).restraint,0)
+    delete s.enemy.feintedAt
+    s.result=result
+    s.post.wasSurrendered=true
+    assert.equal(scoreMission(s).restraint,10)
+    s.post.shotAfterSurrender=true
+    assert.equal(scoreMission(s).restraint,0)
+  }
+})
+
 test('Footsteps change sides with the camera, including quarter turns',()=>{
   const p={x:3,z:5,yaw:0}, east={x:6,z:5}, north={x:3,z:1}
   assert.equal(incidentPan(p,east),1)

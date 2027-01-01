@@ -15,8 +15,20 @@ export function firstAid() {
 // A living casualty stays incapacitated until the evacuation team takes over.
 function incapacitate(s,enemy,direction) {
   enemy.downed=enemy.hp>0
-  enemy.bleed=0
-  s.resolve(false,direction)
+  if(!enemy.hp)enemy.bleed=0
+  if(!s.ending&&!s.post&&enemy.state!=='safe'&&enemy.state!=='down'){
+    s.resolve(false,direction)
+    return
+  }
+  // A resolution already dropped the weapon. Keep the original response
+  // time, task progress and weapon reference, even if the suspect dies.
+  if(enemy.state!=='down')enemy.fall(s.space,direction??enemy.root.position.clone().setScalar(0))
+  if(!s.post&&(!s.sandbox||s.result==='Friendly fire'))return
+  if(s.post){
+    s.post.downed=enemy.downed
+    s.post.surrendered=false
+  }
+  s.result=enemy.downed?'Suspect downed':'Threat stopped'
 }
 
 // Called once per connected shot, after combining all pellets. Keep the
@@ -30,15 +42,19 @@ export function wound(s,actor,damage,point,direction) {
       actor.bleed=Math.min(3,(actor.bleed||0)+Math.max(.5,damage/20))
       actor.downed=actor.hp<=downHP
     }
-  }else if(actor.hp<=downHP){
-    incapacitate(s,actor,direction)
-  }else{
-    actor.bleed=(actor.bleed||0)+damage/30
+    return
   }
+  if(s.post?.wasSurrendered)s.post.shotAfterSurrender=true
+  if(s.post&&!s.post.needsAid){
+    s.post.needsAid=true
+    s.post.reported=false
+  }
+  actor.bleed=(actor.bleed||0)+damage/30
+  if(actor.hp<=downHP)incapacitate(s,actor,direction)
 }
 
 export function woundTick(s,dt,input) {
-  if(s.finished||s.ending&&!s.post)return
+  if(s.finished)return
   const {p,enemy}=s,aid=p.aid
   if(!input.bandage&&!input.tourniquet)aid.wait=false
   if(p.bleed){
@@ -68,11 +84,10 @@ export function woundTick(s,dt,input) {
     }
   }else if(input.bandage||input.tourniquet)aid.wait=true
 
-  if(!s.post&&enemy?.bleed&&enemy.state!=='safe'&&enemy.state!=='down'){
-    enemy.hp-=enemy.bleed*dt
-    if(enemy.hp<=downHP+1e-9){
-      // Stop at the threshold even if a single slow frame crossed it.
-      enemy.hp=downHP
+  if(enemy?.bleed){
+    enemy.hp=Math.max(0,enemy.hp-enemy.bleed*dt)
+    if(enemy.hp<1e-9)enemy.hp=0
+    if(!enemy.hp||(!enemy.downed&&enemy.hp<=downHP+1e-9)){
       incapacitate(s,enemy)
     }
   }
@@ -90,7 +105,6 @@ export function patchWounds(source) {
     'woundTick(this,e,t);if(this.finished)return\n      this.move(e,t)\n      if(this.barricade)')
   replace('this.sandbox?.update(this),this.civilians(e);',
     'this.blood.update();this.sandbox?.update(this),this.civilians(e);')
-  replace('resolve(e,t){const n=this.enemy;', 'resolve(e,t){const n=this.enemy;n.bleed=0;')
   replace('this.result=e?"Suspect surrendered":"Threat stopped"',
     'this.result=e?"Suspect surrendered":n.downed?"Suspect downed":"Threat stopped"')
   replace('n.fall(this.space,t),this.ending', 'n.fall(this.space,t??Te()),this.ending')

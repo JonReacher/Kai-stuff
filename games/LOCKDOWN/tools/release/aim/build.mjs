@@ -51,7 +51,7 @@ export function patchAim(source) {
   replace('this.leaveLot(),Object.assign(this.p,','this.leaveLot(),this.freeAim=newAim(),Object.assign(this.p,')
   replace('const h=(c?5.65:a?1.72:t.aim?1.92:3.44)',
     'constrainAim(this,e);const h=(c?5.65:a?1.72:t.aim?1.92:3.44)')
-  replace('n.kick*=Math.exp(-e*13)','recoverRecoil(n,e,playerKit.recoil)')
+  replace('n.kick*=Math.exp(-e*13)','recoverRecoil(n,e,playerKit.recoil,playerKit.gun.recovery)')
   replace('focus(){const e=this.camera.position,t=this.camera.getWorldDirection(Te())',
     'focus(){const e=this.camera.position,t=aimDirection(this,Te())')
   replace('const t=this.camera.getWorldDirection(Te()),n=this.camera.position',

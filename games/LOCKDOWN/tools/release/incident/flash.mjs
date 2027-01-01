@@ -63,15 +63,13 @@ export function muzzleBloom(bloom,flare,suppressed) {
   bloom.material.opacity=.36*flare.material.opacity
 }
 
-const flashDuration=.086
-
+// Both shot clocks start at zero on the first frame. Keep the recoil animation independent.
 export function muzzlePulse(mesh,light,age,diameter,power,angle,eye) {
-  const intensity=Math.max(0,Math.min(1,(flashDuration-age)/.052))
-  light.intensity=power*intensity
-  mesh.visible=intensity>0
+  mesh.visible=age===0
+  light.intensity=mesh.visible?power:0
   if(!mesh.visible)return
-  mesh.material.opacity=intensity
-  mesh.scale.setScalar(diameter*(.65+.35*intensity))
+  mesh.material.opacity=1
+  mesh.scale.setScalar(diameter*.65)
   if(eye){
     mesh.lookAt(eye)
     mesh.rotateZ(angle)
@@ -82,8 +80,7 @@ export function muzzlePulse(mesh,light,age,diameter,power,angle,eye) {
 export function patchFlash(source) {
   const {replace,finish}=edit(source)
   const actor='class Z0{constructor('
-  replace(actor,[muzzleFlash,muzzleBloom,'const flashDuration='+flashDuration+';',muzzlePulse,actor].join('\n'))
-  replace('t.flashTime=.062,this.heard=', 't.flashTime=flashDuration,this.heard=')
+  replace(actor,[muzzleFlash,muzzleBloom,muzzlePulse,actor].join('\n'))
   replace('this.flash=new pt(new nr(.17),new Mt({color:16763991}))','this.flash=muzzleFlash()')
   replace('this.fireLight=new jc(16751176,0,3)','this.fireLight=new jc(0xffbf74,0,6)')
   replace('this.fireLight.intensity=this.flash.visible?2.3:0','this.fireLight.intensity=0')

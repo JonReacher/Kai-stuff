@@ -153,16 +153,16 @@ test('An unobstructed M1897 shell is survivable at full health on either difficu
   }
 })
 
-test('Muzzle light and flare hold through a second 30 Hz frame, fade and clear before the next shot',()=>{
+test('Muzzle light and flare appear only on the shot frame at any frame rate',()=>{
   const mesh={scale:new Vector3(),rotation:{},material:{}},light={}
   muzzlePulse(mesh,light,0,.4,3,1)
   assert.ok(mesh.visible&&mesh.material.opacity===1&&light.intensity===3)
   assert.equal(mesh.rotation.z,1)
-  muzzlePulse(mesh,light,1/30,.4,3,1)
-  assert.equal(light.intensity,3)
-  muzzlePulse(mesh,light,2/30,.4,3,1)
-  assert.ok(mesh.visible&&light.intensity>0&&light.intensity<3&&mesh.scale.x<.4)
-  muzzlePulse(mesh,light,.086,.4,3,1)
+  for(const hz of [240,144,60,30,15]){
+    muzzlePulse(mesh,light,1/hz,.4,3,1)
+    assert.equal(light.intensity,0)
+    assert.equal(mesh.visible,false)
+  }
   assert.equal(mesh.visible,false)
   assert.equal(light.intensity,0)
 })
@@ -173,7 +173,7 @@ test('Warm spill stays centred on the lifted muzzle and disappears with suppress
   rig.position.set(.11,-.12,-.3)
   rig.rotation.set(.16,.2,-.05)
   flare.position.set(0,.04,-.17)
-  muzzlePulse(flare,{},.04,.68,26,1,new Vector3())
+  muzzlePulse(flare,{},0,.68,26,1,new Vector3())
   muzzleBloom(bloom,flare,false)
   const point=flare.getWorldPosition(new Vector3())
   assert.ok(bloom.visible&&bloom.position.z>point.z&&bloom.position.z<-.008)
@@ -241,4 +241,25 @@ test('Across a window, early reflections follow the gun and reverb follows the l
       assert.equal(events[0][7]>.3,listener)
     }
   }
+})
+
+test('Follow-up shots hit the fallen pose and leave the same weapon and handoff in place',()=>{
+  const hips=new Vector3(0,.2,-4)
+  const enemy={state:'down',hp:25,downed:true,bleed:2.5,root:{visible:true,updateMatrixWorld(){}},
+    ragdoll:{points:{Hips:{p:hips}}}}
+  const post={time:14,weapon:{},needsAid:true,downed:true,secured:true}
+  const s={p:{hits:1},actors:[enemy],enemy,post,ending:2.65,result:'Suspect downed',space:{ray:()=>12},
+    raycaster:{set(){},ray:{distanceSqToPoint:p=>p.distanceToSquared(hips)},
+      intersectObject:()=>[{distance:4,point:hips}]}}
+  playerVolley(s,{gun:catalog.guns[0]},new Vector3(0,1.6,0),new Vector3(0,-.35,-1),()=>false,()=>false)
+  assert.equal(s.post,post)
+  assert.deepEqual([post.downed,post.secured,s.p.hits,enemy.hp,enemy.bleed,s.result],[false,true,2,0,0,'Threat stopped'])
+})
+
+test('Shooting a civilian during handoff fails the mission and cannot count them twice',()=>{
+  const actor={x:0,y:0,z:-4,height:1.6,root:{visible:true,updateMatrixWorld(){}},fall(){this.state='down'}}
+  const s={p:{hits:0},actors:[actor],post:{},ending:2.65,losses:0,radio(){},space:{ray:()=>10},
+    raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>[{distance:4}]}}
+  for(let i=0;i<2;i++)playerVolley(s,{gun:catalog.guns[0]},new Vector3(),new Vector3(0,0,-1),()=>false,()=>false)
+  assert.deepEqual([s.post,s.losses,s.result],[null,1,'Friendly fire'])
 })

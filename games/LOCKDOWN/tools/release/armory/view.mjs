@@ -434,7 +434,9 @@ function playerGrip(id,target){
 export function kickback(kit,age,aim) {
   if(age<0||age>=.38)return 0
   const t=age*27
-  const stroke=(kit.gun.long?.061:.07)*kit.kick*(1-aim*.23)
+  // Limit travel toward the camera independently of angular rise.
+  const travel=Math.min(kit.gun.long?.061:.07,.158/(kit.gun.kick*1.35))
+  const stroke=travel*kit.kick*(1-aim*.23)
   return stroke*(1+t)*Math.exp(-t)
 }
 

@@ -37,10 +37,14 @@ test('Armory figures come from the firing, reload, aim and recoil settings on th
   }
 })
 
-test('A magazine reload transfers only missing rounds and cannot be interrupted',()=>{
+test('During handoff a loaded gun can interrupt a reload without gaining rounds',()=>{
   const session=scene(10,25),gun=kit('g17',['mag'])
+  session.post={}
   startPlayerReload(session,gun)
-  assert.equal(readyToFire(session.p,gun),false)
+  assert.equal(session.p.loading,gun.reload)
+  assert.equal(readyToFire(session.p,gun),true)
+  assert.deepEqual(session.p,{mag:10,reserve:25,loading:0})
+  startPlayerReload(session,gun)
   finishOne(session,gun)
   assert.deepEqual(session.p,{mag:22,reserve:13,loading:0})
   assert.equal(readyToFire(session.p,gun),true)
@@ -64,4 +68,13 @@ test('Tube reload transfers one shell at a time and fire cancels it once loaded'
   startPlayerReload(session,gun)
   finishOne(session,gun)
   assert.deepEqual(session.p,{mag:7,reserve:7,loading:0})
+})
+
+test('Heavy handgun recoil is more than doubled and settles slower than the duty pistol',()=>{
+  for(const [id,oldKick] of [['deagle',1.65],['revolver',1.24]]){
+    const gun=kit(id)
+    assert.ok(gun.recoil>2*.034*1.35*oldKick)
+    assert.ok(gun.gun.recovery<13)
+    assert.ok(gun.recoil*Math.exp(-gun.delay*gun.gun.recovery)>.01)
+  }
 })

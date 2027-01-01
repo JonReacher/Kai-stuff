@@ -35,9 +35,10 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
     let range=s.space.ray(origin.x,origin.y,origin.z,dir.x,dir.y,dir.z,160,true)
     let victim,contact
     for(const actor of s.actors){
-      if(!actor.root.visible||actor.state==='down')continue
-      center.set(actor.x,actor.y+actor.height*.5,actor.z)
-      if(caster.ray.distanceSqToPoint(center)>1.8)continue
+      if(!actor.root.visible)continue
+      const hips=actor.ragdoll?.points?.Hips.p
+      if(!hips)center.set(actor.x,actor.y+actor.height*.5,actor.z)
+      if(caster.ray.distanceSqToPoint(hips??center)>(hips?3.24:1.8))continue
       if(!posed?.has(actor)){
         actor.root.updateMatrixWorld(true)
         posed?.add(actor)
@@ -73,12 +74,16 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
     }
   }
   if(targetHit){s.sandbox.hits++;s.hit=.16}
-  if(casualties.size){
-    for(const [actor,{point,dir}] of casualties){
-      s.blood?.hit(actor,point,dir)
-      actor.fall(s.space,dir)
-    }
-    s.losses+=casualties.size
+  let losses=0
+  for(const [actor,{point,dir}] of casualties){
+    s.blood?.hit(actor,point,dir)
+    if(actor.state==='down')continue
+    actor.fall(s.space,dir)
+    losses++
+  }
+  if(losses){
+    s.losses+=losses
+    s.post=null
     s.ending=2
     s.result='Friendly fire'
     s.radio('Control','Cease fire. A civilian was hit.',2)
@@ -94,6 +99,7 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
     if(enemy.downed||!enemy.hp)return
     enemy.cool=Math.max(enemy.cool,.15)
   }
+  if(s.ending||s.post)return
   enemy.alert=5
   if(damage||Math.hypot(s.p.x-enemy.x,s.p.z-enemy.z)<26)enemy.alarmed=true
 }
@@ -186,7 +192,11 @@ export function patchBallistics(source) {
   const session='class lE{constructor('
   replace(session,[shotPattern,playerVolley,trackSuspect,bodyHit,nearPass,suspectVolley,session].join('\n'))
 
-  // Keep the original trigger, reload, ammo and shot sound once per shell.
+  // The report closes the simulation. Containment alone does not.
+  replace('shoot(){if(this.finished||this.ending||this.transition)return;', 'shoot(){if(this.finished)return;')
+  replace('e.p.run>.55||e.p.delay>0?', 'e.p.delay>0?')
+  replace('&&!t.aim&&o>.5&&!l;', '&&!t.aim&&o>.5&&!l&&n.delay<=0;')
+  replace('e.mag--,e.shot++','e.run=0,e.mag--,e.shot++')
   block('const s=this.raycaster;s.set(n,t);let r=this.space.ray(', 'resolve(e,t){const n=this.enemy;',
     'playerVolley(this,playerKit,n,t)}')
   replace('this.hits=0,this.marks=0,this.incoming=0','this.hits=0,this.incoming=0')

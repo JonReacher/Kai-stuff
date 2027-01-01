@@ -83,7 +83,7 @@ Older saves keep every compatible part already fitted. A loose part goes to the 
 | AK-74M | $1,799 | 30 / 120 | 5.45×39 mm | 63 |
 | Benelli M4 | $2,049 | 7 / 28 | 12 ga | 20 × 8 pellets |
 
-Select a gun to see its loadout. The preview shows capacity, reserve, damage, maximum firing rate, reload time, time to reach 95% aim and recoil per shot. The Benelli shows time per shell. Fire to interrupt its reload once a shell is loaded.
+Select a gun to see its loadout. The preview shows capacity, reserve, damage, maximum firing rate, reload time, time to reach 95% aim and recoil per shot. The Benelli shows time per shell. With any gun, firing interrupts a reload if you still have a round loaded.
 
 Choose **Try at range** to test the displayed build for free. Equip the gun to buy or fit parts. The **.38 Special** takes only sights and barrel attachments. The other eight guns can use all five slots at once. Choosing a new part replaces only the part in that slot. **Remove** clears just that slot.
 
@@ -105,7 +105,7 @@ Open **Sandbox mode → Interactive tutorial** for six practical lessons. Enter 
 
 **Sandbox mode → McDonald’s** opens the supplied restaurant as a free exploration map. Approach the doors and press **F**, **X** or **USE** to open or close them. The glazed windows block movement and allow sight and shots through. Use **M** for the floor plan. Sandbox exercises and replays award no money.
 
-**Settings → Sound** has separate controls for voices and radio, effects and ambience. Gunfire produces a louder report and a bright, brief flash that lights the hands and sights. The weapon kicks back and rises, with less backward travel when aiming down sights. Use **Effects** to adjust its volume. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn. Listen for a sharp whiz on the side a bullet passes and a faint ring under sustained fire. Shots echo indoors, and each barrel attachment changes the sound.
+**Settings → Sound** has separate controls for voices and radio, effects and ambience. Gunfire produces a louder report and a one-frame flash that lights the hands and sights. The weapon kicks back and rises, with less backward travel when aiming down sights. The Desert Eagle and .38 Special rise much farther and take longer to settle between shots. Use **Effects** to adjust gunfire volume. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn. Listen for a sharp whiz on the side a bullet passes and a faint ring under sustained fire. Shots echo indoors, and each barrel attachment changes the sound.
 
 ## Mission
 
@@ -122,9 +122,9 @@ On both missions, gunshot wounds drain health until you stop the bleeding or fin
 
 ### Damage and downed suspects
 
-Suspects start at **100 HP**. At **1–27 HP** they fall, drop their weapon and stay down until handoff. Secure the weapon and request medical assistance. This counts as containment. The 10 surrender points still require a confirmed surrender.
+Suspects start at **100 HP**. At **1–27 HP** they fall, drop their weapon and stay down until handoff. Secure the weapon and request medical assistance. This counts as containment.
 
-A single body hit from the Desert Eagle leaves 10 HP, and a .38 Special hit leaves 25 HP. Lighter weapons can wound a suspect who continues to fight until blood loss brings them down. A confirmed surrender stops bleeding. A hit that takes all remaining HP is fatal. Try **Sandbox mode → Hit reactions** to see how much health remains after a hit.
+A single body hit from the Desert Eagle leaves 10 HP, and a .38 Special hit leaves 25 HP. Lighter weapons can wound a suspect who continues to fight until blood loss brings them down. Bleeding continues after surrender or collapse, including during handoff. At zero HP the suspect dies. Try **Sandbox mode → Hit reactions** to see how much health remains after a hit.
 
 The [Armory table](#armory-and-saves) lists damage for each weapon. A pistol or rifle hit to the head or neck deals 100 damage. Both shotguns fire eight pellets in a pattern about 30 cm across at 10 m. Only pellets that connect count. The Benelli deals 20 damage per body hit and 40 per head or neck hit. Each M1897 pellet deals 7 damage on Tactical. Assisted difficulty reduces incoming damage. Reloads use the reserve you deploy with. There are no refills.
 
@@ -144,9 +144,9 @@ A civilian hit by the player, three civilian casualties, or losing all your heal
 
 ### Handoff and score
 
-After the situation is contained, release the interaction button. Approach the suspect and tap **F**, **X** or **CALL** when prompted to confirm custody or secure the weapon. Tap again to report all clear or request medical assistance. You can also request medical assistance before approaching. Hold the same button for 1.2 seconds to hand over at any time. The evacuation team takes responsibility for civilians still inside.
+You can still fire and reload after containment until you finish the handoff. Release the interaction button after containment. Approach the suspect and tap **F**, **X** or **CALL** when prompted to confirm custody or secure the weapon. Tap again to report all clear or request medical assistance. You can also request medical assistance before approaching. Hold the same button for 1.2 seconds to hand over at any time. The evacuation team takes responsibility for civilians still inside.
 
-Containment earns 20 points. Civilian safety is worth up to 40, with 15 deducted per casualty. A surrender adds 10. The two handoff tasks add 5 each.
+Containment earns 20 points. Civilian safety is worth up to 40, with 15 deducted per casualty. A confirmed surrender or stopping a suspect who raised their weapon in a false surrender earns 10 restraint points. Shooting a suspect after a genuine surrender forfeits those points. Earlier wounds do not. The two handoff tasks add 5 each.
 
 The debrief shows response time from mall entry or restaurant deployment to containment. Parking, pauses and handoff time are excluded. You keep all 20 response points through 00:30. At 00:31 you lose one point, then one more every three seconds until the time bonus reaches zero at 01:28. Each successful mission pays once at debrief.
 

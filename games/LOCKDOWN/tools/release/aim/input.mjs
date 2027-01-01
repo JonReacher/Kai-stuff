@@ -26,9 +26,9 @@ export function newAim() {
 
 // Keep the full initial kick. As it decays, leave a small part of the
 // recovered angle in the camera so the next shot follows the new aim.
-export function recoverRecoil(p,dt,recoil) {
+export function recoverRecoil(p,dt,recoil,rate=13) {
   const previous=p.kick
-  p.kick*=Math.exp(-dt*13)
+  p.kick*=Math.exp(-dt*rate)
   if(previous<1e-8)return
   const recovered=(previous-p.kick)*recoil
   // Rotate the offset once per shot without consuming spread or AI randomness.

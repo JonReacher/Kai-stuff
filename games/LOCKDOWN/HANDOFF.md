@@ -2,7 +2,7 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,435,840 bytes**. Its SHA-256 is `413c94d6fba616c32702fbea811de126a7fae2d58c2f257b81d758bbbb858501`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,436,780 bytes**. Its SHA-256 is `aad7baa3cb3657984070828d16262441bfca267a8a8bf1e0c2b72fe97f2dc742`.
 
 The [wound simulation](tools/release/incident/wounds.mjs) applies one wound per shot after all pellet hits are counted. [Weapon damage](tools/release/armory/catalog.mjs) uses a 100 HP scale. The [downed state](README.md#damage-and-downed-suspects) starts at 27 HP for suspects and bleeding officers. The [first aid controls](README.md#bleeding-and-first-aid) work during combat and handoff. The [blood effects](tools/release/incident/blood.mjs) and [muzzle flashes](tools/release/incident/flash.mjs) use pooled mist and trail textures and a brief bloom on CPU and WebGL. The [laser](tools/release/aim/laser.mjs) joins the projected rail emitter to the sight ray. [Recoil](tools/release/armory/view.mjs) moves the gun and hands back together.
 
@@ -143,6 +143,7 @@ sha256sum Lockdown.html
 | Gunfire and first aid | 87,420,031 | `2fc1452c38af3bea3ce80459a71256b6ed0ac1cc3cc82c796121af1bf91d85ff` |
 | Display collisions, blood and gunfire | 87,424,256 | `499f86da07ad3c37f9013dfa97b4c51a8735026417f1a9f148b5f969652379eb` |
 | Gunplay, containment and barricade | 87,435,840 | `413c94d6fba616c32702fbea811de126a7fae2d58c2f257b81d758bbbb858501` |
+| Handoff, bleeding and recoil | 87,436,780 | `aad7baa3cb3657984070828d16262441bfca267a8a8bf1e0c2b72fe97f2dc742` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

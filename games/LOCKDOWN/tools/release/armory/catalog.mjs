@@ -3,7 +3,7 @@ export const catalog={
   guns:[
     {id:'g17',name:'Glock 17 Gen 5',caliber:'9×19 mm',price:0,mag:17,damage:40,kick:1,ads:1,
       type:['Duty','Servicio'],note:['The issued full-size sidearm. Balanced handling and recoil.','Arma reglamentaria de tamaño completo. Manejo y retroceso equilibrados.']},
-    {id:'revolver',name:'.38 Special',caliber:'.38 SPL',price:459,mag:6,damage:75,kick:1.24,ads:1.09,delay:.32,
+    {id:'revolver',name:'.38 Special',caliber:'.38 SPL',price:459,mag:6,damage:75,kick:2.7,recovery:7.5,ads:1.09,delay:.32,
       type:['Revolver','Revólver'],note:['Six-round cylinder. Only sight and barrel attachments fit.','Tambor de seis balas. Solo admite miras y accesorios de cañón.']},
     {id:'g19',name:'Glock 19 Gen 6',caliber:'9×19 mm',price:539,mag:15,damage:35,kick:1.08,ads:1.18,
       type:['Compact','Compacta'],note:['Faster to aim, with a smaller magazine and more recoil.','Apunta más rápido, con menos capacidad y mayor retroceso.']},
@@ -11,7 +11,7 @@ export const catalog={
       type:['Duty','Servicio'],note:['A full-size sidearm with a light, quick sight picture.','Pistola de servicio con encare rápido y poco retroceso.']},
     {id:'custom9',name:'Custom Glock',caliber:'9×19 mm',price:749,mag:17,damage:38,kick:.96,ads:1.08,delay:.15,
       type:['Modular','Modular'],note:['A rail-equipped pistol with a faster trigger and lighter recoil than the issued Glock.','Pistola con riel, gatillo más rápido y menos retroceso que la Glock reglamentaria.']},
-    {id:'deagle',name:'Desert Eagle',caliber:'.50 AE',price:1899,mag:7,damage:90,kick:1.65,ads:.79,delay:.29,
+    {id:'deagle',name:'Desert Eagle',caliber:'.50 AE',price:1899,mag:7,damage:90,kick:3.4,recovery:6.8,ads:.79,delay:.29,
       type:['Pistol','Pistola'],note:['A heavy pistol with strong recoil and a seven-round stock magazine.','Pistola pesada de retroceso intenso con cargador de siete cartuchos de serie.']},
     {id:'ar15',name:'AR-15 SLR',caliber:'5.56×45 mm',price:1599,mag:30,damage:57,kick:.76,ads:.82,delay:.116,long:true,
       type:['Carbine','Carabina'],note:['Low recoil and a 30-round magazine. Starts with iron sights.','Poco retroceso y cargador de 30 cartuchos. Incluye miras mecánicas.']},

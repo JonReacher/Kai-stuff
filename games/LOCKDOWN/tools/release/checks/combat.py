@@ -1,4 +1,4 @@
-"""Check an injury, treatment and nonfatal containment on the offline release."""
+"""Check an injury, treatment and containment and subsequent blood loss on the offline release."""
 import json
 import os
 from pathlib import Path
@@ -74,23 +74,28 @@ def check(browser, mode):
           s.shoot()
           s.tick(.02,{aim:true})
           draw()
-          return [e.hp,e.state,e.downed,s.post?.needsAid,s.post?.downed,s.result,
+          return [e.hp<10&&e.hp>9&&e.bleed>0,e.state,e.downed,s.post?.needsAid,s.post?.downed,s.result,
             gun.position.z-before>.08,!!e.ragdoll,!e.gun.visible,
             s.effects.some(group=>group.children.some(m=>m.name==='mist'&&m.visible))]
         }""")
-        assert shot == [10, 'down', True, True, True, 'Suspect downed', True, True, True, True], shot
+        assert shot == [True, 'down', True, True, True, 'Suspect downed', True, True, True, True], shot
         after = page.evaluate("""()=>{
-          const {s}=check(),mag=s.p.mag
+          const {s,draw}=check(),mag=s.p.mag,post=s.post
           for(let i=0;i<30;i++)s.tick(.05,{})
+          s.p.pitch=.55
+          s.move(.01,{})
           s.shoot()
           for(let i=0;i<2;i++){s.tick(.05,{KeyF:true});s.tick(.05,{})}
-          const stable=s.p.mag===mag&&s.enemy.hp===10&&!s.enemy.bleed
+          const live=s.p.mag===mag-1&&s.enemy.hp<6&&s.enemy.hp>0&&s.enemy.bleed>0
+          for(let i=0;i<40;i++)s.tick(.05,{})
+          draw()
+          const stable=live&&s.post===post&&!post.downed&&!s.enemy.hp&&!s.enemy.bleed
           for(let i=0;i<26&&!s.finished;i++)s.tick(.05,{KeyF:true})
           return [stable,s.post.medical,s.finished]
         }""")
         assert after == [True, True, True], after
         page.wait_for_selector('#incidentResult')
-        assert 'Suspect downed' in page.text_content('#incidentResult')
+        assert 'Threat stopped' in page.text_content('#incidentResult')
         assert page.text_content('#scoreLine strong') in ['A', 'B']
         assert page.evaluate('JSON.parse(localStorage["lockdownCareer.v1"]).completed===1')
         assert not errors, errors

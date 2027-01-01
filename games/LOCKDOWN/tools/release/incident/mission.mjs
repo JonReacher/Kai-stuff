@@ -50,7 +50,9 @@ export function scoreMission(s) {
   const speed=success ? responsePoints(seconds) : 0
   const safety=Math.max(0,40-15*s.losses)
   const resolution=success ? 20 : 0
-  const restraint=peaceful ? 10 : 0
+  // Only an observed reversal counts. A planned feint is still hidden.
+  const restrained=peaceful || s.post?.wasSurrendered || Number.isFinite(s.enemy?.feintedAt)
+  const restraint=success && restrained && !s.post?.shotAfterSurrender ? 10 : 0
   const care=(s.post?.secured ? 5 : 0)+(s.post?.reported ? 5 : 0)
   const total=resolution+safety+restraint+care+speed
   const grade=!success ? 'F' : total===100 ? 'S' : total>=90 ? 'A' : total>=75 ? 'B' : total>=60 ? 'C' : 'D'
@@ -60,7 +62,7 @@ export function scoreMission(s) {
 
 function beginHandoff(s, surrendered, weapon) {
   s.post={
-    time:s.timer, surrendered, downed:!!s.enemy.downed, weapon, secured:false, reported:false, medical:false,
+    time:s.timer, surrendered, wasSurrendered:surrendered, downed:!!s.enemy.downed, weapon, secured:false, reported:false, medical:false,
     needsAid:!surrendered || s.losses>0 || s.enemy.hp<100 || s.p.hp<100,
     waiting:true, held:0, pending:'', objective:'Scene contained'
   }
@@ -150,7 +152,7 @@ function debrief(s) {
     '<div id="scoreLine"><strong>'+score.grade+'</strong><div><span>Mission score</span><b>'+score.total+' / 100</b></div>'+
     '<div class="ledger">'+part('Resolved',score.resolution,20)+part(s.barricade?'Scene safety':'Civilian safety',score.safety,40)+
     part('Response '+hE(score.seconds),score.speed,20)+
-    part('Surrender',score.restraint,10)+part('Aftercare',score.care,10)+'</div></div>'+
+    part('Restraint',score.restraint,10)+part('Aftercare',score.care,10)+'</div></div>'+
     '<div id="missionPay"><span>Earned <b>$'+score.payout+'</b></span><span>Balance <b>$'+
     balance.toLocaleString('en-US')+'</b></span></div>'+
     (career.saved===false ? '<div class="saveWarning">Browser storage unavailable. Progress lasts only in this tab.</div>' : '')+

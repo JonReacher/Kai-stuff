@@ -12,7 +12,7 @@ function incident(){
     p:{hp:100,bleed:0,bloodLoss:0,aid:firstAid()},enemy:{hp:100,state:'stand'},camera:new T.PerspectiveCamera(),
     ends:0,stops:0,
     end(result){this.result=result;this.finished=true;this.ends++},
-    resolve(surrender){assert.equal(surrender,false);this.stops++;this.ending=2.65}
+    resolve(surrender){assert.equal(surrender,false);this.stops++;this.ending=2.65;this.enemy.state='down';this.post={downed:this.enemy.downed}}
   }
 }
 
@@ -188,6 +188,12 @@ test('A shooter hit leaves a brief burst and subsequent drips follow the wounded
   wound(s,s.enemy,40,point,new T.Vector3(0,0,-1))
   s.timer=6
   s.blood.update()
+  assert.equal(s.enemy.state,'down')
+  assert.deepEqual(airborne().map(m=>m.name),['drip'])
+  advance(s,9)
+  s.timer=15
+  s.blood.update()
+  assert.equal(s.enemy.hp,0)
   assert.equal(airborne().length,0)
   s.blood.dispose()
 })
@@ -211,29 +217,56 @@ test('Downing is inclusive, preserves remaining HP and resolves once, separately
     wound(s,s.enemy,damage)
     assert.deepEqual([s.stops,!!s.enemy.downed,s.enemy.hp],
       [+(damage>=73),damage>=73&&damage<100,Math.max(0,100-damage)])
-    advance(s,5)
-    assert.deepEqual([s.stops,s.enemy.bleed],[1,0])
+    advance(s,1)
+    assert.equal(s.stops,1)
+    assert.equal(s.enemy.bleed>0,s.enemy.hp>0)
+    advance(s,15)
+    assert.deepEqual([s.stops,s.enemy.hp,s.enemy.bleed,s.enemy.downed],[1,0,0,false])
   }
 })
 
-test('Bleeding stops at incapacitation on all frame rates and preserves previous outcomes',()=>{
+test('Bleeding carries through the down threshold without losing fractional damage',()=>{
   for(const fps of [15,30,60,144]){
     const s=incident()
-    assert.ok(!s.enemy.aid)
     wound(s,s.enemy,30)
     advance(s,42.9,{},fps)
     assert.ok(s.enemy.hp>27&&s.stops===0)
     advance(s,.2,{},fps)
+    assert.ok(s.enemy.hp<27&&s.enemy.downed&&s.post.downed)
     advance(s,30,{},fps)
-    assert.deepEqual([s.stops,s.enemy.hp,s.enemy.bleed,s.enemy.downed],[1,27,0,true])
+    assert.deepEqual([s.stops,s.enemy.hp,s.enemy.bleed,s.enemy.downed,s.post.downed],[1,0,0,false,false])
   }
-  for(const state of ['safe','down']){
+})
+
+test('Surrender and sandbox endings keep wounds running without repeating the weapon drop',()=>{
+  for(const sandbox of [false,true]){
     const s=incident()
     wound(s,s.enemy,40)
-    s.enemy.state=state
-    advance(s,50)
-    assert.deepEqual([s.stops,s.enemy.hp],[0,60])
+    let falls=0
+    Object.assign(s.enemy,{state:'safe',root:new T.Group(),fall(){falls++;this.state='down'}})
+    s.ending=2.65
+    s.result='Suspect surrendered'
+    const post={time:10,weapon:{},secured:true,reported:true,medical:true,wasSurrendered:true,surrendered:true}
+    if(sandbox)s.sandbox={}
+    else s.post=post
+    advance(s,26)
+    assert.deepEqual([falls,s.stops,s.enemy.downed,s.result],[1,0,true,'Suspect downed'])
+    advance(s,20)
+    assert.deepEqual([falls,s.stops,s.enemy.hp,s.result],[1,0,0,'Threat stopped'])
+    if(!sandbox){
+      assert.equal(s.post,post)
+      assert.deepEqual([post.time,post.secured,post.medical,post.surrendered,post.downed],[10,true,true,false,false])
+    }
   }
+})
+
+test('A follow-up on a downed suspect can kill without a second resolution',()=>{
+  const s=incident()
+  wound(s,s.enemy,75)
+  const post=s.post
+  wound(s,s.enemy,40)
+  assert.equal(s.post,post)
+  assert.deepEqual([s.stops,s.enemy.hp,s.enemy.bleed,s.post.downed,s.result],[1,0,0,false,'Threat stopped'])
 })
 
 test('A failed handoff after bleeding out is never replayed as a successful transfer',()=>{

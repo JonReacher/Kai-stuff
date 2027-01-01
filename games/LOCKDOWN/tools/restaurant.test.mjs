@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs'
 import {unzipSync} from 'fflate'
 import * as T from 'three'
 import {restaurantSpace} from './release/restaurant/space.mjs'
+import {chooseBarricade} from './release/restaurant/mission.mjs'
+import {kitchenShutter} from './release/restaurant/scene.mjs'
 
 // Test the actual scene triangles and hinges without decoding textures or
 // requiring a GPU. The browser loads the same buffer views on deployment.
@@ -37,6 +39,41 @@ function interact(space,p) {
   space.update(p,.01,true)
   for(let i=0;i<25;i++)space.update(p,.03,false)
 }
+
+test('The barricade can be in any of four rooms and never repeats on the next deployment',()=>{
+  const rooms=[3,4,5,6]
+  for(const last of [null,...rooms]){
+    const eligible=rooms.filter(n=>n!==last)
+    assert.deepEqual(eligible.map((_,i)=>chooseBarricade(last,()=>(i+.5)/eligible.length).door),eligible)
+  }
+})
+
+test('Each suspect is behind a working door, out of sight until the room is breached',()=>{
+  for(const [i,[x,z]] of [[-11.3,4.84],[-12.23,14.8],[-11.72,14.8],[-.5,17.8]].entries()){
+    const lot=loadRestaurant(),room=chooseBarricade(null,()=>i/4)
+    if(room.door===3)lot.scene.add(kitchenShutter(T))
+    const space=restaurantSpace(lot,T.Raycaster,room)
+    const suspect={...room,y:.005},p={x,y:0,z}
+    assert.ok(!space.blocked(x,z,0)&&!space.blocked(room.x,room.z,0))
+    for(const point of [space.spawn,{x:-14,y:0,z:.5},{x:-8,y:0,z:0},p]){
+      assert.ok(!space.clear(suspect,point,1.39,1.61))
+    }
+    assert.equal(space.update(p,.02,false),'[F]  Force door')
+    assert.equal(space.update(p,.02,true),'Forcing door…')
+    for(let j=0;j<20;j++)space.update(p,.05,true)
+    assert.ok(space.clear(suspect,p,1.39,1.61))
+    assert.equal(space.update(p,.02,false),'[F]  Close door')
+    interact(space,p)
+    assert.equal(space.update(p,.02,false),'[F]  Open door')
+    assert.ok(!space.clear(suspect,p,1.39,1.61))
+    interact(space,p)
+    const [dx,dz]=[[1.7,0],[-1.7,0],[1.7,0],[0,-1.6]][i]
+    space.move(p,dx,dz)
+    assert.ok(Math.hypot(p.x-x,p.z-z)>1.2)
+    assert.ok(Math.hypot(p.x-room.x,p.z-room.z)<2.8)
+    assert.ok(space.clear(p,suspect,1.63,.8))
+  }
+})
 
 test('The restaurant spawn faces the double doors. A held key operates both leaves once.',()=>{
   const lot=loadRestaurant(),space=restaurantSpace(lot,T.Raycaster)

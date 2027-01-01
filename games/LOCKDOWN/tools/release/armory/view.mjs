@@ -10,20 +10,30 @@ async function sourceArchive(){
 }
 
 export async function prepareGear(kit,T,cpu=false,archive=sourceArchive,fast=cpu){
-  const id=kit.gun.id==='revolver'?'revolver':kit.mods.find(id=>id==='optic'||id==='reflex')
-  const gun=kit.gun.id==='revolver'?null:await suppliedGun(kit,T,cpu,fast)
-  if(!id)return {gun}
-  const data=await archive()
-  const read=name=>data[id+'/'+name]
-  const meta=JSON.parse(new TextDecoder().decode(read('manifest')))
-  // Keep only the fitted item's color map decoded. GLB UVs start at the
-  // top edge, matching ImageBitmap and the CPU renderer's upload path.
-  const paint=new Blob([read('paint.webp')],{type:'image/webp'})
-  // Exclude only the 4K mip on CPU, saving 64 MiB in every worker.
-  const image=cpu&&id==='optic'?
-    await createImageBitmap(paint,{resizeWidth:2048,resizeHeight:2048,resizeQuality:'high'}):
-    await createImageBitmap(paint)
-  return {id,meta,image,read,gun}
+  let data
+  async function item(id){
+    data??=await archive()
+    const read=name=>data[id+'/'+name]
+    const meta=JSON.parse(new TextDecoder().decode(read('manifest')))
+    const paint=new Blob([read('paint.webp')],{type:'image/webp'})
+    // Exclude only the 4K mip on CPU, saving 64 MiB in every worker.
+    const image=cpu&&id==='optic'?
+      await createImageBitmap(paint,{resizeWidth:2048,resizeHeight:2048,resizeQuality:'high'}):
+      await createImageBitmap(paint)
+    return {id,meta,image,read}
+  }
+  const id=kit.gun.id
+  const gun=id==='revolver'?suppliedModel(await item('revolver'),T):await suppliedGun(kit,T,cpu,fast)
+  const meta=gun.userData
+  if(id==='custom9'){
+    meta.mount=[.0537,-.005]
+    meta.base=[-.0688,.023]
+  }
+  if(id==='revolver')meta.mount=[.054,-.071]
+  if(id!=='custom9'&&kit.mods.some(m=>!['optic','reflex','mag','comp'].includes(m)))
+    await suppliedGun(kit,T,cpu,fast,gun)
+  const sight=kit.mods.find(m=>m==='optic'||m==='reflex')
+  return sight?{gun,...await item(sight)}:{gun}
 }
 
 function suppliedModel(gear,T){
@@ -56,7 +66,13 @@ function suppliedModel(gear,T){
     if(name==='Cylinder'){
       const [x,y,z]=meta.axis
       g.translate(-x,-y,-z)
-      mesh.position.set(x,y,z)
+      const cylinder=new T.Group()
+      cylinder.name=name
+      cylinder.position.set(x,y,z)
+      mesh.name=''
+      cylinder.add(mesh)
+      root.add(cylinder)
+      continue
     }
     root.add(mesh)
   }
@@ -64,11 +80,9 @@ function suppliedModel(gear,T){
   return root
 }
 
-// All measurements are in the common grip frame. Only the two accessories
-// without a supplied mesh use procedural details. The extension follows the
-// animated magazine, and each optic follows the appropriate mounting surface.
+// All measurements are in the common grip frame. Extensions follow the
+// animated magazine or cylinder and sights follow the mounting surface.
 export function playerModel(kit,T,model,merge,gear){
-  if(kit.gun.id==='revolver')return suppliedModel(gear,T)
   const gun=gear.gun, meta=gun.userData
   gun.name='PlayerGun'
   const slide=gun.getObjectByName('Slide'), mag=gun.getObjectByName('Magazine')
@@ -131,9 +145,30 @@ export function playerModel(kit,T,model,merge,gear){
     mag.add(insert)
   }
   if(kit.mods.includes('mag')){
-    const ext=group('mag',mag)
-    const y=meta.base[0]*1000-8, z=meta.base[1]*1000+1
-    details(ext,(box,disc,bevel)=>{
+    const ext=group('mag',kit.gun.shellTime?gun:mag||gun.getObjectByName('Cylinder'))
+    if(meta.revolver)details(ext,(box,disc)=>{
+      disc(graphite,0,0,0,21,38)
+      for(const z of [-16,16])disc(black,0,0,z,21.5,2)
+      for(let i=0;i<kit.mag;i++){
+        const angle=i*2*Math.PI/kit.mag
+        box(black,21*Math.cos(angle),21*Math.sin(angle),-4,1.1,5,17,angle)
+      }
+    })
+    else if(kit.gun.shellTime)details(ext,(box,disc)=>{
+      disc(graphite,0,32,-702,12,91)
+      for(let i=0;i<4;i++)disc(black,0,32,-739+5*i,13.2,2.6)
+    })
+    else if(meta.long){
+      const ak=kit.gun.id==='ak74'
+      ext.position.set(0,ak?-.148:-.134,ak?-.196:-.126)
+      ext.rotation.x=ak?.52:.32
+      details(ext,(box,disc,bevel)=>{
+        bevel(body,0,0,0,32,23,74,3)
+        bevel(graphite,0,-10,0,34,5,76,1.3)
+        for(const s of [-1,1])for(let i=0;i<3;i++)box(black,s*16,4-i*4,0,1,2,65)
+      })
+    }else details(ext,(box,disc,bevel)=>{
+      const y=meta.base[0]*1000-8,z=meta.base[1]*1000+1
       bevel(body,0,y,z,32,19,43,3)
       bevel(graphite,0,y-8,z,34,4,45,1.3)
       for(const s of [-1,1])for(let i=0;i<3;i++)box(black,s*16,y+3-i*3,z,1,1.2,42)
@@ -161,14 +196,19 @@ export function playerModel(kit,T,model,merge,gear){
     const [top,z]=meta.mount
     const sight=suppliedModel(gear,T)
     sight.position.set(0,top-.054,z+.007)
-    if(kit.gun.id==='ar15')details(sight,(box,disc,bevel)=>{
-      bevel(body,0,50,7,24,8.6,62,1.8)
-      box(graphite,0,47,7,27,2,62)
-    })
-    const mount=meta.long?gun:slide
+    const mount=meta.long||meta.revolver||kit.gun.id==='custom9'?gun:slide
     mount.add(sight)
     meta.aim=gear.meta.aim+sight.position.y
     meta.optic=true
+  }
+  if(meta.optic&&kit.gun.id==='ar15'){
+    const sight=gun.getObjectByName(kit.mods.find(id=>['micro','bridge','reflex','optic'].includes(id)))
+    const riser=group('Riser',sight)
+    riser.position.set(0,.096-sight.position.y,meta.mount[1]-sight.position.z)
+    details(riser,(box,disc,bevel)=>{
+      bevel(body,0,0,0,24,8.6,62,1.8)
+      box(graphite,0,-3,0,27,2,62)
+    })
   }
   return gun
 }
@@ -483,7 +523,7 @@ function q0(){
     // Keep the support hand down between rounds. Each shell comes into
     // view beside the palm, moves to the loading port, and slides forward.
     // On interruption the hand blends back to the fore-end.
-    let reload=p.loading?Math.sin(Math.PI*p.loading/1.85):0
+    let reload=p.loading?Math.sin(Math.PI*p.loading/playerKit.reload):0
     let k=reload*reload*reload,reach=Math.min(1,reload*2.6)
     let locked=!p.mag&&reload<.3
     if(shellTime){
@@ -528,7 +568,7 @@ function q0(){
       // Swing the cylinder out to the supporting hand on reload. Spent
       // shells remain in the cylinder until it opens.
       cylinder.position.x=-.044*k
-      cylinder.rotation.z=(p.shot-p.kick)*Math.PI/3+reload*1.8
+      cylinder.rotation.z=(p.shot-p.kick)*2*Math.PI/playerKit.mag+reload*1.8
       hammer.rotation.x=-p.kick*.15
     }else{
       if(mag)mag.position.set(0,-.177*k,.043*k)

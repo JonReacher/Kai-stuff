@@ -47,7 +47,7 @@ with sync_playwright() as p:
       const {loadPack,swapTextures}=await import('./src/assets.js')
       const {mergeGeometries}=await import('three/examples/jsm/utils/BufferGeometryUtils.js')
       const {playerModel,prepareGear,disposePlayerModel}=await import('./tools/release/armory/view.mjs')
-      const {catalog}=await import('./tools/release/armory/catalog.mjs')
+      const {catalog,loadout,previewLayers}=await import('./tools/release/armory/catalog.mjs')
       await loadPack({staged:true})
       await swapTextures(null,'lot')
       const renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
@@ -60,33 +60,26 @@ with sync_playwright() as p:
         scene.add(key)
       }
       const dir=new T.Vector3(-1,.25,-.43).normalize()
-      const center=new T.Vector3(0,-.015,-.057)
-      cam.position.copy(center).addScaledVector(dir,1.1)
-      cam.lookAt(center)
+      cam.far=12
+      cam.updateProjectionMatrix()
       window.render=async(id,part)=>{
         const layers=part.split('-')
         part=layers.pop()
         const rail=layers[0]==='lower'?'shroud':layers[0]
-        const kit={gun:catalog.guns.find(g=>g.id===id),mods:[rail,part].filter(Boolean)}
+        const kit=loadout(catalog,{},id,[rail,part].filter(Boolean))
         const gear=await prepareGear(kit,T)
         const gun=playerModel(kit,T,model,mergeGeometries,gear)
         scene.add(gun)
-        if(id==='custom9'){
-          // The longest suppressor also has to fit this fixed camera. Every
-          // transparent layer shares the same projection as the stock gun.
-          const target=new T.Vector3(0,-.001,-.121)
-          cam.position.copy(target).addScaledVector(dir,1.27)
-          cam.lookAt(target)
-        }else if(kit.gun.long&&!part){
-          cam.far=12
-          cam.updateProjectionMatrix()
+        if(!part){
+          // Leave room for the longest suppressor and an extended magazine.
+          // The lens stays fixed for every overlay on this receiver.
           const bounds=new T.Box3().setFromObject(gun)
           const target=bounds.getCenter(new T.Vector3())
-          cam.position.copy(target).addScaledVector(dir,bounds.getSize(new T.Vector3()).z*2.92)
+          target.x=0
+          target.z-=.09
+          target.y=kit.gun.long?target.y:0
+          cam.position.copy(target).addScaledVector(dir,Math.max(1.29,(bounds.getSize(new T.Vector3()).z+.18)*3.22))
           cam.lookAt(target)
-        }else if(!kit.gun.long){
-          cam.position.copy(center).addScaledVector(dir,1.1)
-          cam.lookAt(center)
         }
         // For accessories, the gun participates only in the depth pass.
         if(part)gun.traverse(m=>{
@@ -104,8 +97,7 @@ with sync_playwright() as p:
         disposePlayerModel(gun)
         return renderer.domElement.toDataURL('image/webp',.96)
       }
-      return catalog.guns.flatMap(g=>['',...(g.compatible||catalog.attachments.map(p=>p.id)),
-        ...(g.compatible?.includes('shroud')?['lower-compact','lower-flood','bridge-compact','bridge-flood']:[])].map(part=>[g.id,part]))
+      return catalog.guns.flatMap(g=>previewLayers(g).map(part=>[g.id,part]))
     }""")
     for gun, part in layers:
         if os.getenv('ONLY') and gun not in os.environ['ONLY'].split():

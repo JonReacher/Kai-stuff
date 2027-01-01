@@ -18,9 +18,11 @@ export function armoryCounter(css) {
   get('funds').textContent='USD  $'+career.state.balance.toLocaleString('en-US')
 }
 
-export function armoryBrief(tr) {
+export function armoryBrief(tr,restaurant=false) {
   const kit=loadout(armoryCatalog,career.state)
-  const text=tr('Contain the threat within 30 seconds of entry for full time points.',
+  const text=restaurant?tr('Contain the threat within 30 seconds of deployment for full time points.',
+    'Controla la situación en los 30 segundos posteriores al despliegue para obtener todos los puntos de tiempo.'):
+    tr('Contain the threat within 30 seconds of entry for full time points.',
     'Controla la situación en 30 segundos desde la entrada para obtener todos los puntos de tiempo.')
   return `<div class="mrow"><span>${kit.gun.name} · ${kit.mag} / ${kit.reserve}</span>
     <strong>${tr('Mission pay','Pago')} · $${scoreMissionPay('D')} – $${scoreMissionPay('S')}</strong></div><p>${text}</p>`
@@ -32,7 +34,7 @@ export function armoryMenu(detail,tr,back) {
   const money=price=>'$'+price.toLocaleString('en-US')
   const items=[...guns,...attachments]
   const find=id=>items.find(item=>item.id===id)
-  let selected=career.state.equipped, viewed=selected, showingSave=false
+  let selected=career.state.equipped, viewed=selected, showingSave=false, justRemoved=false
   const root=document.createElement('div')
   root.id='bench'
   root.setAttribute('role','region')
@@ -45,10 +47,15 @@ export function armoryMenu(detail,tr,back) {
     element.scrollIntoView({block:'nearest'})
   }
   const status=text=>get('benchStatus').textContent=text
+  const slotName={
+    magazine:tr('Magazine','Cargador'),sight:tr('Sight','Mira'),laser:tr('Laser','Láser'),
+    flashlight:tr('Flashlight','Linterna'),barrel:tr('Barrel','Cañón')
+  }
   const glyph={
-    light:'<path d="M3 9h7l4-3v12l-4-3H3zM18 8l3-2m-3 6h4m-4 4 3 2"/>',
+    flashlight:'<path d="M3 9h7l4-3v12l-4-3H3zM18 8l3-2m-3 6h4m-4 4 3 2"/>',
+    laser:'<path d="M2 9h10v6H2zM12 12h6"/><circle cx="20" cy="12" r="1.5"/>',
     sight:'<circle cx="12" cy="12" r="7"/><path d="M12 2v4m10 6h-4m-6 10v-4M2 12h4"/><circle cx="12" cy="12" r="1"/>',
-    muzzle:'<path d="m4 9 12-4 4 2v9l-12 4-4-2zm4 11v-9m-4-2 4 2 12-4m-9 6v3m3-4v3m3-4v3"/>',
+    barrel:'<path d="m4 9 12-4 4 2v9l-12 4-4-2zm4 11v-9m-4-2 4 2 12-4m-9 6v3m3-4v3m3-4v3"/>',
     magazine:'<path d="m11 3 7 1-4 15 1 2H5l1-3zm-5 15 8 1m-1-12h.5m-1.5 4h.5m-1.5 4h.5"/>'
   }
 
@@ -98,39 +105,41 @@ export function armoryMenu(detail,tr,back) {
     const owned=(part?state.attachments:state.guns).includes(item.id)
     let mods=[...(state.builds[gun]||[])]
     const fitted=part?mods.includes(selected):state.equipped===gun
-    if(part&&!fitted)mods=mods.filter(id=>find(id).slot!==item.slot).concat(selected)
+    const preview=part&&!fitted&&!justRemoved
+    if(preview)mods=mods.filter(id=>find(id).slot!==item.slot).concat(selected)
     const kit=loadout(armoryCatalog,state,gun,mods)
     // Draw layers back-to-front regardless of the order of purchases.
-    const art=['',...mods]
-    if(gun==='custom9'){
-      const rail=mods.includes('shroud')?'lower-':mods.includes('bridge')?'bridge-':''
-      const order=['muzzle','sight','light']
-      art.length=1
-      for(const slot of order){
-        const id=mods.find(id=>find(id).slot===slot)
-        if(id)art.push(slot==='light'?rail+id:id)
-      }
+    const art=['']
+    for(const slot of ['magazine','barrel','sight','flashlight','laser']){
+      const id=mods.find(id=>find(id).slot===slot)
+      if(!id)continue
+      const rail=mods.includes('shroud')&&!kit.gun.long?'lower-':gun==='custom9'&&mods.includes('bridge')?'bridge-':''
+      art.push(slot==='flashlight'?rail+id:id)
     }
     const cost=owned?0:item.price
     const shortage=cost-state.balance
     const label=cost?(part?tr('Buy & fit','Comprar y montar'):tr('Buy & equip','Comprar y equipar')):
       part?(fitted?tr('Remove','Desmontar'):tr('Fit','Montar')):fitted?tr('Equipped','Equipada'):tr('Equip','Equipar')
-    const info=part?find(gun).name:tr(...item.type)+' / '+(item.caliber||'9 mm')
+    const sight=mods.find(id=>find(id).slot==='sight')
+    const info=part?kit.gun.name+' / '+slotName[item.slot]:
+      tr(...item.type)+' / '+(sight?title(find(sight)):tr('Iron sights','Miras abiertas'))
     const stat=(label,value)=>`<div>${label}<b>${value}</b></div>`
     get('inspect').innerHTML=`
       <div class="displayCase">
-        <div class="caseLabel">${info}<span>${part?tr('Preview','Vista previa'):mods.length?tr('Custom','Modificada'):tr('Stock','De serie')}</span></div>
-        <div class="gunArt ${gun==='custom9'&&!kit.suppressed?'closeup':''}">${art.map(layer=>`<img alt="" draggable="false" src="${armoryArt[gun+layer]}">`).join('')}</div>
+        <div class="caseLabel">${info}<span>${preview?tr('Preview','Vista previa'):mods.length?tr('Custom','Modificada'):tr('Stock','De serie')}</span></div>
+        <div class="gunArt ${!kit.gun.long&&!kit.suppressed?'closeup':''}">${art.map(layer=>`<img alt="" draggable="false" src="${armoryArt[gun+layer]}">`).join('')}</div>
       </div>
       <div class="itemInfo">
         <div class="itemTitle"><h2>${title(item)}</h2>
           <span>${owned?(item===guns[0]?tr('Issued','Reglamentaria'):tr('Owned','En propiedad')):money(cost)}</span></div>
         <p>${tr(...item.note)}</p>
         <div class="specs">
-          ${stat(tr('Rounds','Balas'),kit.mag+' / '+kit.reserve)}
-          ${stat(tr('Sights','Mira'),mods.includes('reflex')?tr('Reflex','Réflex'):mods.some(id=>find(id).slot==='sight')?tr('Red dot','Punto rojo'):tr('Iron','Abierta'))}
-          ${stat(tr('Aim speed','Apuntado'),Math.round(100*kit.ads)+'%')}
-          ${stat(tr('Recoil','Retroceso'),Math.round(100*kit.kick)+'%')}
+          ${stat(tr('Caliber','Calibre'),kit.gun.caliber)}
+          ${stat(tr('Mag / reserve','Carga / reserva'),kit.mag+' / '+kit.reserve)}
+          ${stat(tr('Max rate','Cadencia'),Math.round(60/kit.delay)+' rpm')}
+          ${stat(kit.gun.shellTime?tr('Per shell','Por cartucho'):tr('Reload','Recarga'),kit.reload.toFixed(2)+' s')}
+          ${stat(tr('Aim to 95%','Mira al 95%'),Math.round(-Math.log(.05)/kit.aimRate*1000)+' ms')}
+          ${stat(tr('Recoil','Retroceso'),(kit.recoil*180/Math.PI).toFixed(2)+'°')}
         </div>
         <div class="gearActions"><button id="buy" ${needsSwitch||shortage>0||(!part&&fitted)?'disabled':''}>
           ${needsSwitch?tr('Equip this gun first','Equipa esta arma primero'):shortage>0?tr('Need '+money(shortage)+' more','Faltan '+money(shortage)):label+(cost?' · '+money(cost):'')}
@@ -148,6 +157,7 @@ export function armoryMenu(detail,tr,back) {
       }
       const ok=owned?(part?career.toggle(selected):career.equip(gun)):
         (part?career.buyAttachment(selected):career.buyGun(gun))
+      justRemoved=ok&&part&&fitted
       const action=part?(fitted?tr('Removed','Desmontado'):tr('Fitted','Montado')):tr('Equipped','Equipada')
       render(ok?action+' · '+title(item):tr('Check your balance and selection.','Revisa el saldo y la selección.'))
     }
@@ -156,13 +166,13 @@ export function armoryMenu(detail,tr,back) {
   function records(state) {
     return `<div class="service">
        <h2>${tr('Career','Historial')}</h2>
-       <h3>Westbridge Mall</h3>
+       <h3>${tr('Mission record','Registro de misiones')}</h3>
        <div class="recordStats">${tr('Missions complete','Misiones cumplidas')} <b>${state.completed}</b>
        ${tr('Best rank','Mejor rango')} <b>${state.bestGrade||'—'}</b></div>
        <div class="payScale">${['S','A','B','C','D','F'].map(grade=>
          `<div>${grade}<b>${money(scoreMissionPay(grade))}</b></div>`).join('')}</div>
-       <p>${tr('Earn up to 20 time points. After 30 seconds inside, you lose a point every three seconds until containment. Parking, pauses and handoff do not count.',
-        'Gana hasta 20 puntos de tiempo. Después de 30 segundos dentro, pierdes un punto cada tres segundos hasta controlar la situación. El aparcamiento, las pausas y la entrega no cuentan.')}</p>
+       <p>${tr('Earn up to 20 time points. The clock starts at mall entry or restaurant deployment. After 30 seconds, lose a point every three seconds until containment. Pauses and handoff do not count.',
+        'Gana hasta 20 puntos de tiempo. El reloj empieza al entrar al centro comercial o al desplegarte en el restaurante. Tras 30 segundos, pierdes un punto cada tres segundos hasta controlar la situación. Las pausas y la entrega no cuentan.')}</p>
        <h3>${tr('Save data','Datos guardados')}</h3>
        <p>${tr('Your balance, gear and mission record save in this browser. Export a copy before moving the HTML file, changing devices or clearing site data.',
         'Este navegador guarda el saldo, el equipo y el historial. Exporta una copia antes de mover el HTML, cambiar de dispositivo o borrar datos.')}</p>
@@ -199,6 +209,7 @@ export function armoryMenu(detail,tr,back) {
 
   function select(id) {
     if(selected===id)return
+    justRemoved=false
     control().setAttribute('aria-pressed','false')
     selected=id
     control().setAttribute('aria-pressed','true')

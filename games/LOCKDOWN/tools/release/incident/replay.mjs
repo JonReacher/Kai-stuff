@@ -15,7 +15,7 @@ export function incidentTrack() {
     next = 0
     lastShots = [-Infinity, -Infinity]
     if (s.sandbox) return
-    if (s.lot) {
+    if (s.lot && !s.barricade) {
       for (const b of s.lot.space.blocks) {
         if (b.w < 10 && b.d < 10) outside.push([b.l,b.t,b.w,b.d])
       }
@@ -39,7 +39,7 @@ export function incidentTrack() {
       events.push({time:t, text, minor})
     }
 
-    if (lot && !frames.length) log('South parking')
+    if (lot && !frames.length) log(s.barricade?'McDonald’s · Barricaded suspect':'South parking')
     if (!lot && prior.lot !== false) log('Entered Westbridge Mall')
     if (!lot && prior.lot === false && prior.up !== (p.y >= 2.8))
       log(p.y >= 2.8 ? 'Reached upper gallery' : 'Returned to ground floor')
@@ -100,8 +100,9 @@ export function incidentTrack() {
     for (let i=0; i<s.actors.length; i++) point(s.actors[i], (i+1)*3)
     const last = frames[frames.length-1]
     if (last?.time === t) frames.pop()
+    const doors=s.barricade?Float32Array.from(s.lot.doors,door=>door.rotation.y):null
     frames.push({time:t, lot, dots, yaw:p.yaw, evacuated:s.evacuated, losses:s.losses,
-      shots:p.shot, heard, fired:prior.fired, called:s.called})
+      shots:p.shot, heard, fired:prior.fired, called:s.called, doors})
   }
 
   function indexAt(items, time) {
@@ -130,6 +131,7 @@ function replayViewer(track) {
     const dialog = document.createElement('dialog')
     dialog.id = 'missionReplay'
     dialog.setAttribute('aria-labelledby','replayTitle')
+    const labels=s.barricade?['Shots fired']:['Evacuated','Directed','Casualties','Shots fired']
     dialog.innerHTML = `
     <style>
     #missionReplay{width:min(820px,96vw);height:min(665px,95dvh);max-width:none;max-height:none;padding:clamp(10px,3vh,26px);overflow:auto;border:1px solid #ffffff29;border-top:3px solid var(--accent);background:#10161b;color:var(--fg);box-shadow:0 24px 60px #000b}
@@ -186,11 +188,13 @@ function replayViewer(track) {
     <header><h2 id="replayTitle">Mission replay</h2><b class="speed">5×</b><button class="return">‹ Debrief</button></header>
     <div class="body">
     <div class="plan">
-      <div class="surface"><canvas aria-label="Recorded officer, suspect and civilian positions"></canvas></div>
-      <div class="key"><span><b style="color:#69bcff">▲</b> Officer</span><span><b style="color:#ff856f">◆</b> Suspect</span><span><b style="color:#ffe1a0">●</b> Civilian</span><span><b style="color:#70ddbc">▬</b> Exit</span></div>
+      <div class="surface"><canvas aria-label="${s.barricade?'Recorded officer and suspect positions at McDonald’s':'Recorded officer, suspect and civilian positions'}"></canvas></div>
+      <div class="key"><span><b style="color:#69bcff">▲</b> Officer</span><span><b style="color:#ff856f">◆</b> Suspect</span>
+        ${s.barricade?'':'<span><b style="color:#ffe1a0">●</b> Civilian</span>'}
+        <span><b style="color:#70ddbc">▬</b> ${s.barricade?'Door':'Exit'}</span></div>
     </div>
     <aside>
-      <div class="stats"><div>Evacuated<strong></strong></div><div>Directed<strong></strong></div><div>Casualties<strong></strong></div><div>Shots fired<strong></strong></div></div>
+      <div class="stats">${labels.map(label=>'<div>'+label+'<strong></strong></div>').join('')}</div>
       <div class="logHeading">Incident log</div><div class="log"></div>
     </aside>
     </div>
@@ -231,6 +235,15 @@ function replayViewer(track) {
       pz = z => (height+top-10*dpr)/2 + (z - (lot ? 11.5 : 0))*scale
       bg.textAlign = 'center'
       bg.font = caption+'px Mono'
+      if(s.barricade){
+        const {minX,maxX,minZ,maxZ}=s.space.bounds
+        scale=Math.min((height-top-10*dpr)/(maxZ-minZ),width/(maxX-minX))
+        px=(_,x)=>width/2+(x-(minX+maxX)/2)*scale
+        pz=z=>(height+top-10*dpr)/2+(z-(minZ+maxZ)/2)*scale
+        bg.fillStyle='#d7e3ea'
+        bg.fillText('McDonald’s',width/2,caption*1.4)
+        return
+      }
       for (let floor=0; floor<(lot ? 1 : 2); floor++) {
         bg.fillStyle = '#d7e3ea'
         const name = floor ? 'GALLERY' : 'GROUND'
@@ -275,6 +288,13 @@ function replayViewer(track) {
       if (lot !== a.lot) floorplan(a.lot)
       ctx.clearRect(0,0,width,height)
       ctx.drawImage(base,0,0)
+      if(a.doors){
+        ctx.save()
+        ctx.translate(px(0,0),pz(0))
+        ctx.scale(scale,scale)
+        s.space.drawMap(ctx,a.doors)
+        ctx.restore()
+      }
       const blend = b && a.lot === b.lot ? (time-a.time)/(b.time-a.time) : 0
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
@@ -346,7 +366,7 @@ function replayViewer(track) {
         }
         logged = current
       }
-      const values = [a.evacuated+' / 37',a.called,a.losses,a.shots]
+      const values = s.barricade?[a.shots]:[a.evacuated+' / 37',a.called,a.losses,a.shots]
       stats.forEach((el,i) => { if (el.textContent !== String(values[i])) el.textContent = values[i] })
       output.value = clock(time)+' / '+clock(end)
       range.value = time
@@ -486,14 +506,5 @@ export function patchRetry(source) {
   replace('enter(){this.leaveLot(),','enter(){return incidentSetupState.build(this,()=>this.setupScene())}setupScene(){this.leaveLot(),')
   replace("    this.radio('Officer', 'Police! Drop the weapon!', 1.6)",
     "    if (this.plan) this.plan.feint = suspect.feint\n    this.radio('Officer', 'Police! Drop the weapon!', 1.6)")
-  replace("ks('replay','Replay · 5×')+ks('quit','Main menu')",
-    "ks('replay','Replay · 5×')+ks('repeat','Retry incident')+ks('quit','Main menu')")
-  replace('Ye("replay").onclick=()=>incidentReplay.open(t)',
-    `Ye("replay").onclick=()=>incidentReplay.open(t)
-     Ye("repeat").onclick=()=>{
-       const plan=t.plan
-       mE()
-       Ye("startMission").onclick=()=>Qh(undefined,undefined,undefined,plan)
-     }`)
   return finish()
 }

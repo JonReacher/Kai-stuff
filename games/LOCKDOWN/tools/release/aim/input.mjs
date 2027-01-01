@@ -1,5 +1,4 @@
-// The session owns the offset. Moving the mouse changes the direction of
-// aim immediately. Only motion beyond the chosen radius turns the player.
+// Each session and the settings preview own their own aim state.
 export function aimSettings(settings, reset=false) {
   function number(key, fallback, min, max, step=1) {
     const v=settings[key]
@@ -21,16 +20,15 @@ export function aimSettings(settings, reset=false) {
 }
 
 export function newAim() {
-  return {yaw:0,pitch:0,x:0,y:0,recoil:0}
+  return {yaw:0,pitch:0,pendingYaw:0,pendingPitch:0,x:0,y:0,recoil:0}
 }
 
-// Store yaw and pitch in radians so zoom, resolution and pixel density have
-// no effect on the point of aim. When a limit shrinks, give the excess to
-// the camera. In hip-only mode this brings the target under the sights.
-export function constrainAim(session, dx=0, dy=0) {
+// Integrate two exponential responses in radians. The gun follows input
+// first, then the view catches the gun. Transferring the offset to the view
+// as it settles keeps the last target under the sights at any frame rate.
+export function constrainAim(session, dt=0) {
   const {p,settings:s,freeAim:a,camera}=session
-  const yaw=a.yaw+dx
-  const pitch=Math.max(-1.35,Math.min(1.35,p.pitch+a.pitch+dy))-p.pitch
+  if(!a.yaw&&!a.pitch&&!a.pendingYaw&&!a.pendingPitch)return
   let radius=0
   if(s.deadzoneAim!=='off'){
     const ads=p.ads
@@ -39,18 +37,25 @@ export function constrainAim(session, dx=0, dy=0) {
     radius=Math.min(s.deadzoneRadius*Math.PI/180,safe)
     if(s.deadzoneAim==='hip')radius*=ads>.995?0:1-ads*ads*(3-2*ads)
   }
+  const gunRate=24, viewRate=8
+  const lag=radius?Math.exp(-gunRate*dt):0
+  const center=radius?Math.exp(-viewRate*dt):0
+  const travel=(center-lag)*gunRate/(gunRate-viewRate)
+  const yaw=a.yaw*center+a.pendingYaw*travel
+  const pitch=a.pitch*center+a.pendingPitch*travel
+  const targetYaw=p.yaw+a.yaw+a.pendingYaw
+  const targetPitch=Math.max(-1.35,Math.min(1.35,p.pitch+a.pitch+a.pendingPitch))
   const length=Math.hypot(yaw,pitch)
-  if(length<=radius){
-    a.yaw=yaw
-    a.pitch=pitch
-    return
-  }
-  const fraction=radius/length
+  const fraction=length>radius?radius/length:1
   a.yaw=yaw*fraction
   a.pitch=pitch*fraction
-  const turn=p.yaw+(yaw-a.yaw)
+  a.pendingYaw*=lag
+  a.pendingPitch*=lag
+  if(Math.hypot(a.pendingYaw,a.pendingPitch)<1e-6)a.pendingYaw=a.pendingPitch=0
+  if(!a.pendingYaw&&!a.pendingPitch&&length<.00003)a.yaw=a.pitch=0
+  const turn=targetYaw-a.pendingYaw-a.yaw
   p.yaw=Math.atan2(Math.sin(turn),Math.cos(turn))
-  p.pitch+=pitch-a.pitch
+  p.pitch=targetPitch-a.pendingPitch-a.pitch
 }
 
 export function lookInput(session, dx, dy, device='mouse') {
@@ -64,7 +69,12 @@ export function lookInput(session, dx, dy, device='mouse') {
     const angle=p.yaw+x
     p.yaw=Math.atan2(Math.sin(angle),Math.cos(angle))
     p.pitch=Math.max(-1.35,Math.min(1.35,p.pitch+y))
-  }else if(x||y)constrainAim(session,x,y)
+  }else if(x||y){
+    const a=session.freeAim
+    a.pendingYaw+=x
+    const pitch=p.pitch+a.pitch
+    a.pendingPitch=Math.max(-1.35,Math.min(1.35,pitch+a.pendingPitch+y))-pitch
+  }
   p.swayX=Math.max(-.023,Math.min(.023,p.swayX-dx*.000055))
   p.swayY=Math.max(-.021,Math.min(.021,p.swayY+dy*.00006))
 }

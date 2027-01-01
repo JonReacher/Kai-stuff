@@ -1,6 +1,6 @@
-# LOCKDOWN · Westbridge Mall
+# LOCKDOWN
 
-You are the only police officer in a two-level shopping mall. Your job is to stop the armed suspect and protect 37 civilians.
+Choose a location under **Deploy**. Stop the armed suspect and protect 37 civilians at Westbridge Mall, or locate one barricaded suspect in the evacuated McDonald’s.
 
 ## Play
 
@@ -18,7 +18,7 @@ Change renderer before deployment or restart the mission to apply it. Render sca
 
 See the [session handoff](HANDOFF.md) for the release checksum, test results and rebuild instructions.
 
-You start in the south parking lot. Walk straight ahead across the crosswalk and press **F** on the keyboard or **X** on the controller at the sliding doors. Entry is one-way. The game releases the parking scene, its collision data and its dedicated graphics resources. Restart to return outside.
+At Westbridge Mall, you start in the south parking lot. Walk straight ahead across the crosswalk and press **F** on the keyboard or **X** on the controller at the sliding doors. Entry is one-way. The game releases the parking scene, its collision data and its dedicated graphics resources. Restart to return outside.
 
 ## Controls
 
@@ -54,8 +54,8 @@ Open **Settings → Gameplay** from the title screen or pause menu. During play,
 | Deadzone aim | How it feels |
 | --- | --- |
 | Off (default) | The view turns immediately and the sights stay centered. |
-| Hip fire only | Aim within the circle before the view turns. Raising the sights brings your target to the center. |
-| Hip fire + sights | The weapon can also move off center while aiming down sights. Shots follow the sights. |
+| Hip fire only | The gun follows your input with a slight delay. The view catches up and centers the sights on your target. Raising the gun centers them sooner. |
+| Hip fire + sights | Weighted movement and automatic centering also apply while aiming down sights. Shots follow the sights. |
 
 **Aim radius** controls how far the weapon can move, from 1° to 12°. Start at 6°. Drag in the test grid or move the right stick to try it. The grid is separate from your paused game.
 
@@ -63,29 +63,31 @@ Adjust **Mouse**, **Right stick** and **Touch** independently. **Aim down sights
 
 ## Armory and saves
 
-The free **Glock 17 Gen 5** is your starting sidearm. Open **Armory** to inspect equipment, spend mission pay and change your loadout. Prices are estimates in game USD. Every new gun starts with iron sights. A purchase equips the gun or fits the part shown in the preview. Switch between guns to recall their individual setups. Buying an attachment once unlocks it for all compatible weapons.
+The free **Glock 17 Gen 5** is your starting sidearm. Open **Armory** to inspect equipment, spend mission pay and change your loadout. Prices are estimates in game USD. Every new gun starts with iron sights. A purchase equips the gun or fits the part shown in the preview. Switch between guns to recall their individual setups. Buying a part once unlocks it for every gun.
 
-| Weapon | Price | Loaded / reserve | Compatible parts |
+| Weapon | Price | Stock load / reserve | Caliber |
 | --- | ---: | ---: | --- |
-| Glock 17 Gen 5 | Issued | 17 / 68 | Both sights, compensator, extended magazine |
-| .38 Special | $459 | 6 / 24 | Fixed sights |
-| Glock 19 Gen 6 | $539 | 15 / 60 | Both sights, compensator, extended magazine |
-| FN 509 | $629 | 17 / 68 | Both sights |
-| Pistol 9mm Custom | $749 | 17 / 68 | Two rail sights, three suppressors and two lights |
-| Desert Eagle | $1,899 | 7 / 28 | Fixed sights |
-| AR-15 SLR | $1,599 | 30 / 120 | Both sights |
-| AK-74M | $1,799 | 30 / 120 | Both sights |
-| Benelli M4 | $2,049 | 7 / 28 | Both sights |
+| Glock 17 Gen 5 | Issued | 17 / 68 | 9×19 mm |
+| .38 Special | $459 | 6 / 24 | .38 SPL |
+| Glock 19 Gen 6 | $539 | 15 / 60 | 9×19 mm |
+| FN 509 | $629 | 17 / 68 | 9×19 mm |
+| Custom Glock | $749 | 17 / 68 | 9×19 mm |
+| Desert Eagle | $1,899 | 7 / 28 | .50 AE |
+| AR-15 SLR | $1,599 | 30 / 120 | 5.56×45 mm |
+| AK-74M | $1,799 | 30 / 120 | 5.45×39 mm |
+| Benelli M4 | $2,049 | 7 / 28 | 12 ga |
 
-The open dot sight costs $299 and the SCAR reflex sight costs $189. Fitting one replaces the other. With iron sights, line up the front post in the rear notch or aperture. An equipped optic adds an illuminated point while aiming. The $109 compensator reduces muzzle rise by 20%. The $49 magazine extension adds five rounds to capacity. The Benelli loads one slug at a time. Fire to interrupt its reload once a round is loaded.
+Select a gun to see its loadout. The preview shows capacity, reserve, maximum firing rate, reload time, time to reach 95% aim and recoil per shot. The Benelli shows time per shell. Fire to interrupt its reload once a shell is loaded.
 
-Select **Pistol 9mm Custom** to preview its accessories. Choose **Try at range** to test the displayed weapon for free without changing your career. Equip the pistol to buy or fit a part. Pick one option per slot. Fit a different part to swap it, or choose **Remove** to return to stock.
+Choose **Try at range** to test the displayed build for free. Equip the gun to buy or fit parts. All five slots can be filled at once. Choosing a new part replaces only the part in that slot. **Remove** clears just that slot.
 
 | Slot | Options | In-game effect |
 | --- | --- | --- |
-| Sight | Micro dot ($219), Dot + laser ($349) | Both add a dot when aiming. The laser also marks hip fire. |
-| Muzzle | Short ($269), Long ($379), Rail ($449) | Suppressors reduce flash, sound and recoil at the cost of aim speed. Suspects can still hear the shot. |
-| Light | Spot light ($99), Flood light ($139) | A narrow or wide beam follows the sights. It fades while sprinting and switches off during a reload. |
+| Magazine | Magazine +5 ($49) | Adds five rounds without changing the reserve. |
+| Sight | Dot sight ($299), SCAR reflex ($189), Micro dot ($219), Bridge dot ($249) | Adds an illuminated point when aiming. |
+| Laser | Laser ($100) | Marks hip fire with any sight, including irons. Older Dot + laser purchases retain both parts. |
+| Flashlight | Spot light ($99), Flood light ($139) | A narrow or wide beam follows the sights. It fades while sprinting and switches off during a reload. |
+| Barrel | Compensator ($109), Short ($269), Long ($379) or Rail suppressor ($449) | The compensator reduces muzzle rise by 20%. Suppressors reduce flash, sound and recoil at the cost of aim speed. |
 
 **Armory → Career & saves** shows your record, the payout table and save controls. Your balance, purchases, loadouts, completed mission count and best grade save automatically in this browser profile at this address. Closing the tab ends the current mission. Anyone sharing that browser profile and address shares the same career. Use **Export save** to make a backup before moving the file, switching devices or clearing browser data. Use **Import save** to restore it. Private browsing can erase saves on exit. Export before leaving if the game indicates storage is temporary.
 
@@ -98,6 +100,10 @@ Open **Sandbox mode → Interactive tutorial** for six practical lessons. Enter 
 **Settings → Sound** has separate controls for voices and radio, effects and ambience. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn.
 
 ## Mission
+
+Select **Deploy → Location → McDonald’s** to search the evacuated restaurant. One armed suspect stays behind a closed door in one of four rooms. Use **F**, **X** or **USE** to open doors. At the barricade, force the door and release the button. Aim at the suspect within 15 m and hold it again to order surrender. Use the same button for handoff. The next deployment picks a different room.
+
+### Westbridge Mall
 
 The mall is 120 m long. You and the NPCs can use the central escalators to travel between the ground floor and upper gallery. The steps are stationary. The blue compass marker points toward recent gunfire for a few seconds. The map keeps a marker on the floor where the last shot was heard.
 
@@ -119,7 +125,7 @@ After the situation is contained, release the interaction button. Approach the s
 
 Containment earns 20 points. Civilian safety is worth up to 40, with 15 deducted per casualty. A surrender adds 10. The two handoff tasks add 5 each.
 
-The response clock starts when you enter the mall and stops at containment. Parking, pauses and handoff time are excluded. You keep all 20 response points through 00:30. At 00:31 you lose one point, then one more every three seconds until the time bonus reaches zero at 01:28. Each successful mission pays once at debrief.
+The response clock starts at mall entry or restaurant deployment and stops at containment. Parking, pauses and handoff time are excluded. You keep all 20 response points through 00:30. At 00:31 you lose one point, then one more every three seconds until the time bonus reaches zero at 01:28. Each successful mission pays once at debrief.
 
 S pays $300. For each grade below S, divide by 1.3 and round the final payout to the nearest dollar. Failed missions pay nothing.
 
@@ -134,9 +140,9 @@ S pays $300. For each grade below S, divide by 1.3 and round the final payout to
 
 ### Debrief and replay
 
-Select **Replay · 5×** after success or failure to watch the last mission on a map of the parking lot and both floors. Select an event or drag the timeline to seek. Space pauses or resumes, left and right skip two seconds, and Esc returns to the debrief. The replay stays in memory until the next deployment or page reload.
+Select **Replay · 5×** after success or failure to watch the last mission on the restaurant plan or the parking lot and mall floor plans. Select an event or drag the timeline to seek. Space pauses or resumes, left and right skip two seconds, and Esc returns to the debrief. The replay stays in memory until the next deployment or page reload.
 
-**Retry incident** repeats the starting setup and lets your decisions change the outcome. **Redeploy** rolls a new incident.
+**Redeploy** returns to the briefing with the same location selected. Start a new incident there or choose the other location.
 
 ## Edit and build
 

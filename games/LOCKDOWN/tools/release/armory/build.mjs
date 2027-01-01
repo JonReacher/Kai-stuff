@@ -3,17 +3,16 @@ import {edit} from '../laptop/edit.mjs'
 import {startPlayerReload,feedPlayerAmmo,readyToFire} from './ammo.mjs'
 import {createCareer} from './career.mjs'
 import {credits} from './credits.mjs'
-import {catalog,loadout} from './catalog.mjs'
+import {catalog,loadout,previewLayers} from './catalog.mjs'
 import {armoryMenu,armoryBrief,armoryCounter} from './menu.mjs'
 
 export function patchArmory(source) {
   const {replace,finish}=edit(source)
   const read=file=>readFileSync(new URL(file,import.meta.url))
   const previews={}
-  for(const {id,compatible} of catalog.guns){
-    const lights=compatible?.includes('shroud')?['lower-compact','lower-flood','bridge-compact','bridge-flood']:[]
-    for(const layer of ['',...(compatible||catalog.attachments.map(m=>m.id)),...lights]){
-      const name=id+layer
+  for(const gun of catalog.guns){
+    for(const layer of previewLayers(gun)){
+      const name=gun.id+layer
       previews[name]='data:image/webp;base64,'+read('art/'+name+'.webp').toString('base64')
     }
   }
@@ -38,7 +37,6 @@ export function patchArmory(source) {
       if(key){B.preventDefault();B.stopImmediatePropagation();if(!B.repeat||!["select","back"].includes(key))Ge(key)}
       return
     }const j=x===a&&B.code===r.keys.pause;`)
-  replace('17:42 hora local")]])+ie(', '17:42 hora local")]])+armoryBrief(C)+ie(')
   replace('["range","Glock 17","Aim, fire and reload","Glock 17",',
     '["range","Firing range","Aim, fire and reload","Campo de tiro",')
 
@@ -60,7 +58,7 @@ export function patchArmory(source) {
   replace('reload(){if(this.post)return;const e=this.p;e.loading||e.mag===io||!e.reserve||(e.loading=1.85,this.sound.click(.1),this.sound.click(.94),this.sound.click(1.48))}',
     'reload(){startPlayerReload(this,playerKit)}')
   replace('if(e.delay>0||e.loading>0||e.run>.55)return;', 'if(!readyToFire(e,playerKit))return;')
-  replace('e.shot++,e.delay=.16,e.kick=1','e.shot++,e.delay=playerKit.gun.delay||.16,e.kick=1')
+  replace('e.shot++,e.delay=.16,e.kick=1','e.shot++,e.delay=playerKit.delay,e.kick=1')
   replace('this.sound.shot(),this.lot','this.sound.shot(0,0,playerKit.suppressed),this.lot')
   replace('shot(e=0,t=0){const n=',`shot(e=0,t=0,suppressed=false){
     if(suppressed){
@@ -70,7 +68,7 @@ export function patchArmory(source) {
       return
     }
     const n=`)
-  replace('n.pitch+n.kick*.034','n.pitch+n.kick*.034*playerKit.kick')
-  replace('n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,i)', 'n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,playerKit.ads===1?i:1-Math.exp(-e*13*playerKit.ads))')
+  replace('n.pitch+n.kick*.034','n.pitch+n.kick*playerKit.recoil')
+  replace('n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,i)', 'n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,playerKit.ads===1?i:1-Math.exp(-e*playerKit.aimRate))')
   return finish()
 }

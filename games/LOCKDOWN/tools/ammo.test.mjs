@@ -13,6 +13,27 @@ function finishOne(session,gun){
   feedPlayerAmmo(session,gun)
 }
 
+test('Armory figures come from the firing, reload, aim and recoil settings on the selected build',()=>{
+  const calibers={g17:'9×19 mm',g19:'9×19 mm',fn509:'9×19 mm',custom9:'9×19 mm',
+    revolver:'.38 SPL',deagle:'.50 AE',ar15:'5.56×45 mm',ak74:'5.45×39 mm',benelli:'12 ga'}
+  assert.equal(kit('custom9').gun.name,'Custom Glock')
+  for(const gun of catalog.guns){
+    const base=kit(gun.id),full=kit(gun.id,['mag','bridge','laser','flood','longcan'])
+    assert.equal(gun.caliber,calibers[gun.id])
+    assert.equal(base.delay,gun.delay??.16)
+    assert.equal(full.delay,base.delay)
+    assert.equal(full.mag,base.mag+5)
+    assert.equal(full.reserve,base.reserve)
+    assert.equal(full.recoil,.034*full.kick)
+    assert.ok(Math.abs(full.recoil/base.recoil-.87)<1e-12)
+    assert.ok(Math.abs(full.aimRate/base.aimRate-.96*.98*.92)<1e-12)
+    const session=scene(0,full.reserve)
+    startPlayerReload(session,full)
+    assert.equal(session.p.loading,full.reload)
+    assert.equal(full.reload,gun.id==='benelli'?.68:1.85)
+  }
+})
+
 test('A magazine reload transfers only missing rounds and cannot be interrupted',()=>{
   const session=scene(10,25),gun=kit('g17',['mag'])
   startPlayerReload(session,gun)

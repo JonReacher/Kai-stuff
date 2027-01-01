@@ -70,6 +70,26 @@ test('Replay snapshots separate approach, floor changes, evacuation and handoff'
   assert.equal(track.events.length,0)
 })
 
+test('Restaurant replays track the officer and suspect without parking or crowd data',()=>{
+  const track=incidentTrack(),s=mission()
+  s.lot={restaurant:true,doors:Array.from({length:7},()=>({rotation:{y:0}}))}
+  s.barricade={door:4}
+  s.enemy={x:-14.81,y:0,z:15.14,state:'stand',root:{visible:true}}
+  s.actors=[s.enemy]
+  track.reset(s)
+  s.timer=7
+  s.lot.doors[4].rotation.y=Math.PI/2
+  s.enemy.state='safe'
+  s.result='Suspect surrendered'
+  s.post={}
+  track.record(s)
+  assert.deepEqual(track.outside,[])
+  assert.equal(track.frames.at(-1).dots.length,6)
+  assert.equal(track.frames[0].doors[4],0)
+  assert.equal(track.frames.at(-1).doors[4],Math.fround(Math.PI/2))
+  assert.deepEqual(track.events.map(e=>e.text),['McDonald’s · Barricaded suspect','Suspect surrendered'])
+})
+
 test('Long replays keep bounded samples and retain the beginning, scene change and final state', () => {
   const track = incidentTrack(), s = mission()
   track.reset(s)

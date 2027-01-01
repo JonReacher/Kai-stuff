@@ -11,6 +11,9 @@ html = Path(os.getenv('PAGE', 'Lockdown.html')).read_bytes()
 hook = b'De=new lE(vn'
 assert html.count(hook) == 1 and b'function restaurantSpace(' in html
 html = html.replace(hook, b'De=window.session=new lE(vn')
+frame = b'requestAnimationFrame(Fh);const A=We==='
+assert html.count(frame) == 1
+html = html.replace(frame, b'requestAnimationFrame(Fh);if(window.stoppedForTest)return;const A=We===')
 
 
 def check(browser, engine):
@@ -111,6 +114,56 @@ def check(browser, engine):
         assert page.evaluate('!session.lot && !session.sandbox')
         assert page.evaluate("localStorage.getItem('lockdownCareer.v1')") == before
         status('Map, resume, pause, scene disposal and unchanged career OK')
+
+        page.click('#deploy')
+        assert page.input_value('#missionMap') == 'mall'
+        page.select_option('#missionMap', 'restaurant')
+        assert 'barricaded' in page.inner_text('#details')
+        page.click('#startMission')
+        page.wait_for_selector('#hud')
+        page.wait_for_function('document.querySelector("#objective").textContent.includes("barricaded")')
+        # Step the same simulation on both renderers. Move to the selected
+        # doorway after verifying that the suspect stays in the room.
+        door = page.evaluate("""()=>{
+          window.stoppedForTest=true
+          const s=session,room=s.barricade,e=s.enemy
+          if(s.sandbox||s.actors.length!==1||s.actors[0]!==e||!room)return
+          for(let i=0;i<200;i++)s.tick(.05,{})
+          if(e.x!==room.x||e.z!==room.z||s.p.hp!==100)return
+          const [x,z]=({3:[-11.3,4.84],4:[-12.23,14.8],5:[-11.72,14.8],6:[-.5,17.8]})[room.door]
+          Object.assign(s.p,{x,z,yaw:Math.atan2(x-e.x,z-e.z),pitch:-.12})
+          e.feint=false
+          s.tick(.02,{})
+          if(s.visible(e)||!s.prompt.includes('Force door'))return
+          for(let i=0;i<19;i++)s.tick(.05,{KeyF:true,aim:true})
+          if(s.command||s.focus()!==e)return
+          s.tick(.02,{aim:true})
+          for(let i=0;i<26;i++)s.tick(.05,{KeyF:true,aim:true})
+          if(!s.post?.surrendered||s.finished||s.post.secured)return
+          s.tick(.02,{})
+          for(let i=0;i<30&&!s.finished;i++)s.tick(.05,{KeyF:true})
+          return s.finished&&room.door
+        }""")
+        assert door in (3,4,5,6), door
+        page.wait_for_selector('#incidentResult')
+        result = page.inner_text('#incidentResult').lower()
+        assert 'mcdonald' in result and 'civilian' not in result and 'retry incident' not in result
+        assert 'redeploy' in result
+        paid = page.evaluate("JSON.parse(localStorage['lockdownCareer.v1'])")
+        assert paid['completed'] == 1 and paid['balance'] > 0
+        page.click('#replay')
+        replay = page.inner_text('#missionReplay').lower()
+        assert 'barricaded suspect' in replay and 'civilian' not in replay and 'evacuated' not in replay
+        page.keyboard.press('Escape')
+        assert page.evaluate("JSON.parse(localStorage['lockdownCareer.v1'])") == paid
+        page.click('#retry')
+        assert page.input_value('#missionMap') == 'restaurant'
+        page.evaluate('window.stoppedForTest=false')
+        page.click('#startMission')
+        page.wait_for_selector('#hud')
+        assert page.evaluate('session.barricade.door') != door
+        assert page.evaluate('!session.post && session.p.hp===100 && session.actors.length===1')
+        status('Barricade, door, surrender, handoff, debrief, replay and fresh deployment OK')
     except Exception:
         if not page.is_closed():
             print('Browser errors', errors, flush=True)

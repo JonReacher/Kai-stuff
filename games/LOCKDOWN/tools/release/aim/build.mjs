@@ -41,7 +41,7 @@ export function patchAim(source) {
   replace('this.sandbox=e,this.p={x:0,z:6.5','this.sandbox=e,this.freeAim=newAim(),this.p={x:0,z:6.5')
   replace('this.leaveLot(),Object.assign(this.p,','this.leaveLot(),this.freeAim=newAim(),Object.assign(this.p,')
   replace('const h=(c?5.65:a?1.72:t.aim?1.92:3.44)',
-    'if(this.freeAim.yaw||this.freeAim.pitch)constrainAim(this);const h=(c?5.65:a?1.72:t.aim?1.92:3.44)')
+    'constrainAim(this,e);const h=(c?5.65:a?1.72:t.aim?1.92:3.44)')
   replace('focus(){const e=this.camera.position,t=this.camera.getWorldDirection(Te())',
     'focus(){const e=this.camera.position,t=aimDirection(this,Te())')
   replace('const t=this.camera.getWorldDirection(Te()),n=this.camera.position',
@@ -49,6 +49,6 @@ export function patchAim(source) {
   replace('function dr(){if(RA.update(De.p,De.timer,uA.aspect),et.cpu)',
     'const aimVector=Te();function dr(){const offset=projectAim(De,aimVector);placeReticle(offset);if(RA.update(De.p,De.timer,uA.aspect,offset),et.cpu)')
   replace('RA.optic&&!A.loading&&A.kick<.21?Math.max(0,(A.ads-.87)/.13):0',
-    'RA.optic&&!A.loading&&A.kick<.21?Math.max(playerKit.mods.includes("bridge")?1-Math.max(A.ads,A.run):0,(A.ads-.87)/.13):0')
+    '!A.loading&&A.kick<.21?Math.max(playerKit.mods.includes("laser")?1-Math.max(A.ads,A.run):0,RA.optic?(A.ads-.87)/.13:0):0')
   return finish()
 }

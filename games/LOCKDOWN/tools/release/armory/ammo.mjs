@@ -3,7 +3,7 @@
 export function startPlayerReload(session,kit) {
   const p=session.p
   if(session.post||p.loading||p.mag>=kit.mag||!p.reserve)return
-  p.loading=kit.gun.shellTime||1.85
+  p.loading=kit.reload
   if(kit.gun.shellTime)session.sound.click(.46)
   else for(const t of [.1,.94,1.48])session.sound.click(t)
 }

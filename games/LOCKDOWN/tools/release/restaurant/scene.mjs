@@ -73,7 +73,24 @@ function restaurantGlass() {
   return glass
 }
 
-async function restaurantScene(cpu) {
+// Only the kitchen needs a second barrier. Close the serving hatch above
+// the worktop to block the sightline across the dining area.
+export function kitchenShutter(T={BoxGeometry:Fn,BufferAttribute:Yt,MeshBasicMaterial:Mt,Mesh:pt}) {
+  const panel=new T.BoxGeometry(5.84,1.96,.045,8,80,1)
+  const v=panel.attributes.position
+  const rgb=new Float32Array(3*v.count)
+  for(let i=0;i<v.count;i++){
+    const h=v.getY(i),x=v.getX(i)
+    const rib=[.45,1.15,.95,.85][Math.round(80*(h/1.96+.5))%4]
+    const light=(.17+.045*Math.cos(x*2.4))*(1-.46*h*h)*rib
+    rgb.set([light,light*.98,light*.91],3*i)
+  }
+  panel.setAttribute('color',new T.BufferAttribute(rgb,3))
+  panel.translate(-7.32,1.895,4.045)
+  return new T.Mesh(panel,new T.MeshBasicMaterial({vertexColors:true}))
+}
+
+async function restaurantScene(cpu,room) {
   const {metadata,textures,data,colors}=await restaurantAssets()
   const scene=new Ma()
   const sun=new Js(0xffe2ba,2.55)
@@ -104,6 +121,11 @@ async function restaurantScene(cpu) {
     return mat
   })
   const swing=new Map(),floors=[]
+  if(room?.door===3){
+    const shutter=kitchenShutter()
+    scene.add(shutter)
+    materials.push(shutter.material)
+  }
   let colorOffset=0
   for(const [materialId,door,offset,count,indices] of metadata.meshes){
     let start=data.byteOffset+offset
@@ -115,6 +137,11 @@ async function restaurantScene(cpu) {
     }
     geometry.setIndex(new Yt(new Uint16Array(data.buffer,start,indices),1))
     let mat=materials[materialId]
+    if(door===room?.door&&materialId===26){
+      // A covered door pane blocks both sight and shots until forced.
+      mat=new Jn({color:0x796751,side:Ft})
+      materials.push(mat)
+    }
     if(mat.vertexColors){
       if(door<0){
         const rgb=new Float32Array(count*3)
@@ -217,6 +244,6 @@ export function patchRestaurantScene(source) {
   const {replace,finish}=edit(source)
   const entry='function rE(cpu){'
   replace(entry,[restaurantAssets,
-    restaurantGround,canopyShade,restaurantGlass,restaurantScene,entry].join('\n'))
+    restaurantGround,canopyShade,restaurantGlass,kitchenShutter,restaurantScene,entry].join('\n'))
   return finish()
 }

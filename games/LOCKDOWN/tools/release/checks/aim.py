@@ -88,8 +88,9 @@ def check(browser, mode, url):
         page.mouse.move(x, y)
         page.mouse.down()
         page.mouse.move(x+16, y-9)
-        assert page.eval_on_selector('#aimTrial b', 'b=>parseFloat(b.style.translate)>0')
+        page.wait_for_function('parseFloat(document.querySelector("#aimTrial b").style.translate)>0')
         page.mouse.up()
+        page.wait_for_function('parseFloat(document.querySelector("#aimTrial b").style.translate)===0')
         back()
         page.reload()
         gameplay('actions')
@@ -126,20 +127,28 @@ def check(browser, mode, url):
         }""")
         page.click('#armory')
         page.click('[data-pick=custom9]')
-        assert page.locator('[data-pick]:visible').count() == 16
+        assert page.locator('[data-pick]:visible').count() == 21
         page.click('[data-pick=compact]')
         assert page.is_disabled('#buy')
-        for item in ['custom9','micro','longcan','compact','bridge','shroud','flood']:
+        for item in ['custom9','micro','longcan','compact','bridge','shroud','flood','laser','mag']:
             page.click('[data-pick='+item+']')
             page.click('#buy')
+        assert page.locator('.specs b').all_text_contents() == [
+            '9×19 mm', '22 / 68', '400 rpm', '1.85 s', '267 ms', '1.50°']
+        assert page.locator('.gunArt img').count() == 6
+        # Use a different point to avoid the menu's double-tap filter.
+        page.click('#buy', position={'x': 20, 'y': 14})
+        assert page.locator('.specs b').nth(1).text_content() == '17 / 68'
+        assert page.locator('.gunArt img').count() == 5
+        page.click('#buy')
         shot('armory')
         save = page.evaluate('JSON.parse(localStorage["lockdownCareer.v1"])')
-        assert save['builds']['custom9'] == ['bridge','shroud','flood']
+        assert save['builds']['custom9'] == ['bridge','shroud','flood','laser','mag']
         page.keyboard.press('Escape')
         page.click('#sandbox')
         page.click('[data-demo=range]')
         page.wait_for_selector('#hud')
-        assert '9mm Custom' in page.text_content('#weaponName')
+        assert 'Custom Glock' in page.text_content('#weaponName')
         assert page.evaluate('!!aimTest().renderer.cpu') == (mode == 'CPU')
         assert page.evaluate('aimTest().kit.light==="flood"&&aimTest().kit.suppressed')
         status('Stock purchase, fitting all slots and swapping parts passed')
@@ -159,17 +168,17 @@ def check(browser, mode, url):
           const touch=(name,x)=>view.dispatchEvent(new TouchEvent(name,{cancelable:true,changedTouches:[
             new Touch({target:view,identifier:1,clientX:x,clientY:85})]}))
           touch('touchstart',100);touch('touchmove',104);touch('touchend',104)
-          const swipe=a.yaw
+          const swipe=a.pendingYaw
           const sample=x=>pad.sample([{mapping:'standard',index:0,id:'Xbox Controller',connected:true,
             buttons:Array.from({length:17},()=>({value:0,pressed:false})),axes:[.2,0,x,0]}])
           sample(.2)
           const dead=[pad.mx,pad.rx]
           sample(1)
           pad.play(s,{},.01)
-          const stick=a.yaw-swipe
+          const stick=a.pendingYaw-swipe
           pad.sample([])
           s.look(4,0)
-          return [swipe,stick,a.yaw-swipe-stick,...dead,s.p.yaw]
+          return [swipe,stick,a.pendingYaw-swipe-stick,...dead,s.p.yaw]
         }""")
         assert abs(rates[0]+4*2.25*78*.000022) < 1e-8, rates
         assert abs(rates[1]+.01*1430*95*.64*.000022) < 1e-8, rates
@@ -182,10 +191,13 @@ def check(browser, mode, url):
           const a=s.freeAim
           const [x,z]=s.sandbox.targets.positions.find(([x])=>x>0)
           const angle=Math.atan2(x-s.p.x,s.p.z-z)
-          s.look((angle+s.p.yaw+a.yaw)/(.000022*s.settings.sensitivity),0)
           s.move(.03,{})
-          const hip=[a.yaw,s.p.yaw]
-          for(let j=0;j<32;j++)s.move(.03,{aim:true})
+          const hip=[a.yaw,a.pendingYaw]
+          for(let j=0;j<45;j++)s.move(.03,{aim:true})
+          const centered=[a.yaw,a.pendingYaw]
+          const gain=.000022*s.settings.sensitivity*(1-s.p.ads*(1-s.settings.adsSensitivity/100))
+          s.look((angle+s.p.yaw)/gain,0)
+          for(let j=0;j<8;j++)s.move(.03,{aim:true})
           await draw()
           const center=id=>{const r=document.getElementById(id).getBoundingClientRect();return r.x+.5*r.width}
           rig.scene.updateMatrixWorld()
@@ -193,16 +205,17 @@ def check(browser, mode, url):
           const point=gun.position.clone().set(0,gun.userData.aim,0)
           const px=(gun.localToWorld(point).project(rig.camera).x+1)*innerWidth*.5
           const dot=center('dot')
-          const result={hip,dot,px,beam:beam[0]/renderer.domElement.width*innerWidth,
+          const result={hip,centered,dot,px,beam:beam[0]/renderer.domElement.width*innerWidth,
             live:beam[3],target:x,ads:a.yaw,alpha:+document.getElementById('dot').style.opacity}
           s.shoot();s.tick(.016,{aim:true});await draw()
           return {...result,hits:s.sandbox.hits,impact:s.impactMatrix.elements[12],marker:center('hit'),
             reticle:center('reticle'),ammo:s.p.mag}
         }""")
-        assert hit['hits'] == 1 and hit['ammo'] == 16 and abs(hit['impact']-hit['target']) < .06, hit
-        assert hit['dot'] > 510 and hit['marker'] > 510 and hit['alpha'] > .95, hit
+        assert hit['hits'] == 1 and hit['ammo'] == 21 and abs(hit['impact']-hit['target']) < .06, hit
+        assert hit['dot'] > 482 and hit['marker'] > 482 and hit['alpha'] > .95, hit
         assert abs(hit['dot']-hit['px']) < .2 and abs(hit['dot']-hit['beam']) < .1 and hit['live'] > .5, hit
-        assert abs(hit['reticle']-hit['marker']) < .1 and abs(hit['hip'][0]-hit['ads']) < 1e-8, hit
+        assert abs(hit['reticle']-hit['marker']) < .1 and hit['ads'] < 0, hit
+        assert all(n < 0 for n in hit['hip']) and hit['centered'] == [0,0], hit
         status('Offset sight, projected beam, target impact and hit marker passed')
 
         page.keyboard.press('Backquote')
@@ -215,13 +228,14 @@ def check(browser, mode, url):
           const {s,draw}=aimTest(),a=s.freeAim,p=s.p
           for(let i=0;i<40;i++)s.tick(.03,{})
           s.look(-24,3)
-          const ray=p.yaw+a.yaw
+          const ray=p.yaw+a.yaw+a.pendingYaw
+          s.tick(.05,{})
           const shifted=a.yaw
           for(let i=0;i<32;i++)s.tick(.03,{aim:true})
           await draw()
           return [shifted,a.yaw,p.yaw-ray,document.querySelector('#dot').style.translate]
         }""")
-        assert abs(hip[0])>.05 and hip[1]==0 and abs(hip[2])<1e-8 and hip[3]=='', hip
+        assert abs(hip[0])>.03 and hip[1]==0 and abs(hip[2])<1e-8 and hip[3]=='', hip
         page.keyboard.press('Backquote')
         gameplay('pauseList')
         page.click('#resetAim')

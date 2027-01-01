@@ -7,7 +7,7 @@ export function createCareer(catalog, storage) {
   const part=id=>catalog.attachments.find(item=>item.id===id)
   const compatible=(weapon,id)=>!weapon.compatible || weapon.compatible.includes(id)
   const fresh=()=>({
-    version:1, balance:0, completed:0, bestGrade:null,
+    version:2, balance:0, completed:0, bestGrade:null,
     guns:[starter], attachments:[], equipped:starter, builds:{[starter]:[]}
   })
 
@@ -17,7 +17,7 @@ export function createCareer(catalog, storage) {
     if(typeof text!=='string' || text.length>65536)return null
     let data
     try{data=JSON.parse(text)}catch{return null}
-    if(data?.version!==1)return null
+    if(data?.version!==1&&data?.version!==2)return null
     const {balance,completed,bestGrade,guns,attachments,equipped,builds}=data
     const count=n=>Number.isSafeInteger(n) && n>=0
     const unique=ids=>Array.isArray(ids) && new Set(ids).size===ids.length
@@ -30,7 +30,14 @@ export function createCareer(catalog, storage) {
       if(!Array.isArray(fitted) || !fitted.every(a=>attachments.includes(a) && compatible(gun(id),a)) ||
          !unique(fitted.map(a=>part(a).slot)))return null
     }
-    return {version:1,balance,completed,bestGrade,guns,attachments,equipped,builds}
+    // Version 1 sold the bridge sight and side laser as a single part.
+    // Split both ownership and mounts once, without refitting a removed laser.
+    if(data.version===1&&attachments.includes('bridge')&&part('laser')){
+      if(attachments.includes('laser'))return null
+      attachments.push('laser')
+      for(const id of guns)if(builds[id].includes('bridge'))builds[id].push('laser')
+    }
+    return {version:2,balance,completed,bestGrade,guns,attachments,equipped,builds}
   }
 
   let state=fresh(), saved=true, previous=null

@@ -28,8 +28,7 @@ export function witnessReport(s, person) {
   s.sound.say(key+(person.gender==='f'?'F':'M'),s.panTo(person))
 }
 
-// Use the simulation clock. Only time inside the mall before containment
-// counts, so players can finish the handoff without losing response points.
+// Start at mall entry or restaurant deployment and stop at containment.
 function responseSeconds(s) {
   return Math.max(0,Math.floor((s.post?.time ?? s.timer)-(s.enteredAt ?? 0)))
 }
@@ -39,7 +38,7 @@ function responsePoints(seconds) {
 }
 
 function showResponse(s) {
-  const seconds=s.sandbox || s.lot || s.ending && !s.post ? -1 : responseSeconds(s)
+  const seconds=s.sandbox || s.lot&&!s.barricade || s.ending && !s.post ? -1 : responseSeconds(s)
   if (seconds===showResponse.last) return
   showResponse.last=seconds
   fn('responseClock',seconds<0 ? '' : 'Response '+hE(seconds)+' · '+responsePoints(seconds)+'/20')
@@ -93,7 +92,7 @@ export function handoffTick(s,dt,input) {
   const report=post.needsAid ? 'Request medical' : 'Report all clear'
   const action=!post.secured && near ? 'secure' : !post.reported && (post.needsAid || post.secured) ? 'report' : ''
   post.objective=!post.secured ? secure+' '+arrow+' '+Math.ceil(range)+' m'+floor : !post.reported ? report : 'Ready for handoff'
-  const key=matchMedia('(pointer:coarse)').matches ? '[CALL]' : '[F]'
+  const key=matchMedia('(pointer:coarse)').matches&&!s.barricade ? '[CALL]' : '[F]'
   if (post.waiting) {
     if (input.KeyF) { s.prompt='Release '+key+' to continue'; return }
     post.waiting=false
@@ -119,7 +118,7 @@ export function handoffTick(s,dt,input) {
       post.medical=post.needsAid
       if (post.medical) s.sound.say('medical')
       else s.sound.radio()
-      s.radio('Officer',post.medical ? 'Send medical in.' : 'All clear. Evacuation team can enter.',1.7)
+      s.radio('Officer',post.medical ? 'Send medical in.' : s.barricade?'Restaurant clear.':'All clear. Evacuation team can enter.',1.7)
     }
     post.held=0
     post.pending=''
@@ -141,7 +140,10 @@ function debrief(s) {
     s.result==='Civilians lost' ? 'Three civilians were lost.' :
     'Use cover to break sightlines. Hold <span id="surrenderButton">'+Zt.name('use',$e.using)+'</span> within 15 m to request surrender.'
   const part=(label,value,max)=>'<div>'+label+'<b>'+value+' / '+max+'</b></div>'
-  const stats=[
+  const stats=s.barricade?[
+    ['Location','McDonald’s'],['Incident','Barricaded suspect'],['Total time',hE(s.timer)],
+    ['Shots fired',p.shot],['Officer health',p.hp+'%']
+  ]:[
     ['Civilians evacuated',s.evacuated+' / 37'],
     [score.success?'With the evacuation team':'Still inside',remaining],
     ['Directed to safety',s.called],['Civilian casualties',s.losses],
@@ -149,7 +151,7 @@ function debrief(s) {
   ]
   return '<div id="incidentResult"><div>'+Hs(score.success?'Mission complete':'Mission failed',s.result)+
     '<div id="scoreLine"><strong>'+score.grade+'</strong><div><span>Mission score</span><b>'+score.total+' / 100</b></div>'+
-    '<div class="ledger">'+part('Resolved',score.resolution,20)+part('Civilian safety',score.safety,40)+
+    '<div class="ledger">'+part('Resolved',score.resolution,20)+part(s.barricade?'Scene safety':'Civilian safety',score.safety,40)+
     part('Response '+hE(score.seconds),score.speed,20)+
     part('Surrender',score.restraint,10)+part('Aftercare',score.care,10)+'</div></div>'+
     '<div id="missionPay"><span>Earned <b>$'+score.payout+'</b></span><span>Balance <b>$'+

@@ -5,8 +5,13 @@ import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified aim and graphics build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'65aa7c2474ee77eb3afcb013f7bb0d5cd451a37f7bed6e14a2a83bc8af768ef7')
+test('The offline release matches the verified loadouts and barricade mission build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'a4fd28e2346b852df746e1f375b24c6208d59a27ad36d23cba5c7e63d2b5921d')
+})
+test('The debrief offers one deployment action',()=>{
+ assert.ok(html.includes("ks('retry','Redeploy',true)"))
+ assert.ok(!html.includes('Retry incident'))
+ assert.ok(!html.includes('retrySame'))
 })
 test('Suspect gun profiles, model construction and firing patterns match the incident release',()=>{
  const section=(a,b)=>{

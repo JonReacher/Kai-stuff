@@ -47,27 +47,27 @@ export function bindAim(root, options, tr, save, pad) {
     }
     const mode=options.deadzoneAim
     get('aimHelp').textContent=mode==='off'?
-      tr('Aim stays centered. Turn this on to move the weapon inside a circle before the camera turns.',
-        'La mira queda centrada. Activa la puntería libre para mover el arma en un círculo antes de girar la cámara.'):
+      tr('Aim stays centered. Turn this on for weighted movement and automatic centering.',
+        'La mira queda centrada. Activa esta opción para añadir inercia y centrado automático.'):
       mode==='hip'?
-      tr('The camera follows at the edge of the circle. Raising the sights centers your target.',
-        'La cámara gira al llegar al borde del círculo. Al usar la mira, el objetivo se centra.'):
-      tr('The camera follows at the edge of the circle, even when aiming down sights.',
-        'La cámara gira al llegar al borde del círculo, incluso al usar la mira.')
+      tr('The gun follows with a slight delay and settles back to center. Raising the sights centers your target.',
+        'El arma se mueve con inercia y vuelve al centro. Al usar la mira, el objetivo se centra.'):
+      tr('The gun follows with a slight delay and settles back to center, even when aiming down sights.',
+        'El arma se mueve con inercia y vuelve al centro, incluso al usar la mira.')
     ring.hidden=mode==='off'
     ring.style.height=options.deadzoneRadius/12*80+'%'
     home()
   }
   // Preview in its own small angular grid. It never modifies the paused
   // session, requests mouse capture, or reads the player's weapon.
-  function trial(dx,dy,device) {
-    lookInput(view,dx,dy,device)
+  function trial(dt) {
+    constrainAim(view,dt)
     const k=field.clientHeight*.4/(12*Math.PI/180)
     const x=view.p.yaw*k,y=view.p.pitch*k
     grid.style.backgroundPosition='calc(50% + '+x+'px) calc(50% + '+y+'px)'
     cursor.style.translate=-view.freeAim.yaw*k+'px '+(-view.freeAim.pitch*k)+'px'
   }
-  let pointer=null, last=0
+  let pointer=null, last=performance.now()
   field.onpointerdown=event=>{
     if(pointer)return
     field.setPointerCapture(event.pointerId)
@@ -76,16 +76,18 @@ export function bindAim(root, options, tr, save, pad) {
   field.onpointermove=event=>{
     if(pointer?.pointerId!==event.pointerId)return
     const touch=event.pointerType==='touch', speed=touch?2.25:1
-    trial((event.clientX-pointer.clientX)*speed,(event.clientY-pointer.clientY)*speed,touch?'touch':'mouse')
+    lookInput(view,(event.clientX-pointer.clientX)*speed,(event.clientY-pointer.clientY)*speed,touch?'touch':'mouse')
     pointer=event
   }
-  field.onlostpointercapture=()=>{pointer=null;home()}
+  field.onlostpointercapture=()=>{pointer=null}
   function sample(now) {
     if(!field.isConnected||root.hidden)return
-    if(!pointer&&pad.using&&!pad.suspended&&(pad.rx||pad.ry)){
-      const dt=Math.min(.05,(now-last)/1000)
-      trial(pad.rx*1430*dt,pad.ry*980*dt,'pad')
-    }
+    const dt=Math.max(0,Math.min(.1,(now-last)/1000))
+    if(!pointer&&pad.using&&!pad.suspended&&(pad.rx||pad.ry))
+      lookInput(view,pad.rx*1430*dt,pad.ry*980*dt,'pad')
+    const a=view.freeAim
+    if(a.yaw||a.pitch||a.pendingYaw||a.pendingPitch||options.deadzoneAim==='off'&&(pointer||pad.rx||pad.ry))
+      trial(dt)
     last=now
     requestAnimationFrame(sample)
   }

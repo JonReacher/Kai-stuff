@@ -71,6 +71,25 @@ def check(page):
     assert not errors, errors
     print('Changed weapon and map, verified fitted sight and observed no unused downloads')
 
+    page.keyboard.press('Backquote')
+    page.click('[data-item=quit]:visible')
+    page.click('#armory')
+    for item in ['mag', 'laser', 'flood', 'shroud']:
+        page.click('[data-pick='+item+']')
+        page.click('#buy')
+    assert page.locator('.gunArt img').count() == 6
+    assert page.locator('.specs b').all_text_contents()[:2] == ['5.56×45 mm', '35 / 120']
+    page.keyboard.press('Escape')
+    page.click('#deploy')
+    page.select_option('#missionMap', 'restaurant')
+    page.click('#startMission')
+    page.wait_for_selector('#hud')
+    page.wait_for_function('document.querySelector("#objective").textContent.includes("barricaded")')
+    assert 'AR-15' in page.text_content('#weaponName')
+    assert seen == {'restaurant','benelli','ar15','gear','custom9'}, seen
+    assert not errors, errors
+    print('The restaurant mission loaded all five slots on a rifle using the shared accessory pack')
+
 
 assert Path('dist/index.html').exists(), 'Run npm run build first'
 with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory='dist')) as server:

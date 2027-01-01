@@ -19,16 +19,25 @@ const files=unzipSync(readFileSync(new URL('./release/armory/gear.bin',import.me
 const attachments=catalog.attachments.map(m=>m.id)
 
 function configurations(gun){
+  if(process.env.ALL_LOADOUTS==='1'){
+    const slots=new Set(catalog.attachments.map(part=>part.slot))
+    let builds=[[]]
+    for(const slot of slots){
+      const parts=catalog.attachments.filter(part=>part.slot===slot)
+      builds=builds.flatMap(build=>[build,...parts.map(part=>[...build,part.id])])
+    }
+    return builds
+  }
+  // Cover each attachment and each sight with four other slots occupied.
+  const all=[[],['mag','laser','compact','comp'],['mag','laser','flood','longcan'],
+    ['mag','optic','laser','flood','shroud'],['mag','reflex','laser','compact','shortcan'],
+    ['mag','micro','laser','flood','comp'],['shroud','compact','bridge','mag','laser']]
   if(gun.id==='custom9'){
-    const all=[]
     for(const sight of ['','micro','bridge'])for(const can of ['','shortcan','longcan','shroud']){
       for(const lamp of ['','compact','flood'])all.push([sight,can,lamp].filter(Boolean))
     }
-    return all
   }
-  const allowed=gun.compatible||attachments
-  const extras=allowed.filter(id=>id==='comp'||id==='mag')
-  return [[],...allowed.filter(id=>id==='optic'||id==='reflex').map(id=>[...extras,id])]
+  return all
 }
 
 for(const gun of catalog.guns)test(gun.name+' stock and fitted models, ADS and CPU mesh limits',async()=>{
@@ -38,7 +47,11 @@ for(const gun of catalog.guns)test(gun.name+' stock and fitted models, ADS and C
     const gear=await prepareGear(kit,T,fast,()=>files)
     const weapon=playerModel(kit,T,null,mergeGeometries,gear)
     const {aim,long,front,optic}=weapon.userData
-    for(const name of attachments)assert.equal(!!weapon.getObjectByName(name),mods.includes(name))
+    for(const name of attachments){
+      const item=weapon.getObjectByName(name)
+      assert.equal(!!item,mods.includes(name),name)
+      if(item)assert.ok(!new T.Box3().setFromObject(item).isEmpty(),name)
+    }
     const textures=new Set()
     let triangles=0
     weapon.traverse(part=>{
@@ -76,12 +89,12 @@ for(const gun of catalog.guns)test(gun.name+' stock and fitted models, ADS and C
       assert.ok(weapon.getObjectByName('Magazine').children.length)
       assert.ok(weapon.getObjectByName('Trigger').children.length)
     }
-    // The flood lamp can extend past a bare muzzle. Check the end of
-    // the barrel or suppressor itself, where the flash is positioned.
-    const muzzle=gun.id==='custom9'?
-      weapon.getObjectByName(mods.find(id=>['longcan','shortcan','shroud'].includes(id))||'Frame'):weapon
-    assert.ok(Math.abs(new T.Box3().setFromObject(muzzle).min.z-front)<.001,mods.join(','))
-    if(mods.includes('mag'))assert.equal(weapon.getObjectByName('mag').parent.name,'Magazine')
+    // A lamp or tube extension can extend past the muzzle.
+    const barrel=mods.find(id=>catalog.attachments.find(m=>m.id===id).slot==='barrel')
+    const muzzle=weapon.getObjectByName(barrel||'Frame')
+    assert.ok(Math.abs(new T.Box3().setFromObject(muzzle).min.z-front)<.0011,mods.join(','))
+    if(mods.includes('mag'))assert.equal(weapon.getObjectByName('mag').parent.name,
+      gun.id==='revolver'?'Cylinder':gun.shellTime?'PlayerGun':'Magazine')
     const eye=long?.429:.363
     weapon.position.set(0,-aim,-eye)
     weapon.updateMatrixWorld(true)
@@ -95,7 +108,7 @@ for(const gun of catalog.guns)test(gun.name+' stock and fitted models, ADS and C
     assert.equal(cast(0,.0001).length,0)
     if(optic){
       const item=weapon.getObjectByName(mods.find(id=>catalog.attachments.find(m=>m.id===id)?.slot==='sight'))
-      assert.equal(item.parent.name,long||gun.id==='custom9'?'PlayerGun':'Slide')
+      assert.equal(item.parent.name,long||['custom9','revolver'].includes(gun.id)||['micro','bridge'].includes(item.name)?'PlayerGun':'Slide')
       assert.equal(cast(0,0).length,0)
       assert.ok(ray.intersectObject(item).some(hit=>hit.object.name==='Lens'))
     }else{

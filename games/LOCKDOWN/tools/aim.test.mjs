@@ -61,28 +61,55 @@ test('Mouse, stick and touch have independent rates, ADS gain, vertical scale an
   }
 })
 
-test('The reticle responds immediately and only excess motion rotates the view',()=>{
-  const s=player({deadzoneAim:'always'})
-  lookInput(s,5,-4)
-  assert.equal(s.p.yaw,0)
-  assert.equal(s.p.pitch,0)
-  close(s.freeAim.yaw,-5*95*.000022)
-  close(s.freeAim.pitch,4*95*.000022)
-  lookInput(s,95,-76)
-  const {yaw,pitch}=s.freeAim
-  close(Math.hypot(yaw,pitch),6*rad)
-  close(yaw/pitch,-100/80)
-  close(s.p.yaw+yaw,-100*95*.000022)
-  close(s.p.pitch+pitch,80*95*.000022)
-  const turn=s.p.yaw
-  lookInput(s,-1,1)
-  assert.equal(s.p.yaw,turn)
+test('Free aim has weight and recenters onto the intended target on every input device',()=>{
+  for(const mode of ['hip','always'])for(const device of ['mouse','pad','touch']){
+    const s=player({deadzoneAim:mode})
+    s.p.ads=mode==='always'?1:0
+    const {p,freeAim:a}=s
+    lookInput(s,22,-14,device)
+    const yaw=a.pendingYaw,pitch=a.pendingPitch
+    assert.ok(yaw<0&&pitch>0)
+    assert.equal(p.yaw+a.yaw,0)
+    constrainAim(s,1/60)
+    assert.ok(yaw<p.yaw+a.yaw&&p.yaw+a.yaw<0)
+    assert.ok(p.pitch+a.pitch>0&&p.pitch+a.pitch<pitch)
+    assert.ok(Math.abs(a.yaw)>Math.abs(p.yaw))
+    for(let i=0;i<90;i++)constrainAim(s,1/60)
+    assert.equal(Math.hypot(a.yaw,a.pitch,a.pendingYaw,a.pendingPitch),0)
+    close(p.yaw,yaw)
+    close(p.pitch,pitch)
+  }
+})
+
+test('A flick follows the same trajectory at 30, 60 and 144 Hz and cannot exceed the chosen radius',()=>{
+  const samples=[]
+  for(const hz of [30,60,144]){
+    const s=player({deadzoneAim:'always'})
+    lookInput(s,22,-14)
+    for(let i=0;i<hz/6;i++)constrainAim(s,1/hz)
+    const a=s.freeAim
+    samples.push([s.p.yaw,s.p.pitch,a.yaw,a.pitch])
+    lookInput(s,200,-125)
+    constrainAim(s,1/30)
+    close(Math.hypot(a.yaw,a.pitch),6*rad)
+    for(let i=0;i<2*hz;i++){
+      constrainAim(s,1/hz)
+      assert.ok(Math.hypot(a.yaw,a.pitch)<=6*rad+1e-10)
+    }
+    close(s.p.yaw,-222*95*.000022)
+    close(s.p.pitch,139*95*.000022)
+  }
+  for(const sample of samples)sample.forEach((x,i)=>close(x,samples[0][i]))
 })
 
 test('Hip only transfers aim to the camera without pulling the sight off target',()=>{
   const s=player({deadzoneAim:'hip',deadzoneRadius:9})
   s.p.yaw=Math.PI-.01
   lookInput(s,-68,44)
+  constrainAim(s,.03)
+  const goal=s.p.yaw+s.freeAim.yaw+s.freeAim.pendingYaw
+  const elevation=s.p.pitch+s.freeAim.pitch+s.freeAim.pendingPitch
+  for(let step=1;step<=30;step++)constrainAim(s,.02)
   const initial=aimDirection(s,new Vector3())
   for(let step=1;step<=100;step++){
     s.p.ads=step/100
@@ -92,14 +119,17 @@ test('Hip only transfers aim to the camera without pulling the sight off target'
   }
   assert.equal(Math.abs(s.freeAim.yaw)+Math.abs(s.freeAim.pitch),0)
   assert.ok(s.p.yaw<0)
+  close(s.p.yaw,goal-2*Math.PI)
+  close(s.p.pitch,elevation)
   s.p.ads=0
   constrainAim(s)
   assert.equal(Math.abs(s.freeAim.yaw)+Math.abs(s.freeAim.pitch),0)
 })
 
-test('Switching mode or reducing radius while paused preserves the aim ray',()=>{
+test('A smaller radius preserves the ray and disabling free aim completes any pending turn',()=>{
   const s=player({deadzoneAim:'always',deadzoneRadius:12})
   lookInput(s,1000,-1368)
+  constrainAim(s,.03)
   const dir=aimDirection(s,new Vector3())
   s.settings.deadzoneRadius=2
   constrainAim(s)
@@ -108,7 +138,8 @@ test('Switching mode or reducing radius while paused preserves the aim ray',()=>
   s.settings.deadzoneAim='off'
   constrainAim(s)
   s.camera.rotation.set(s.p.pitch,s.p.yaw,0,'YXZ')
-  close(dir.distanceTo(aimDirection(s,new Vector3())),0)
+  close(s.p.yaw,-1000*95*.000022)
+  assert.deepEqual(s.freeAim,newAim())
   close(s.p.pitch,1.35)
   lookInput(s,0,3000)
   close(s.p.pitch,-1.35)
@@ -125,6 +156,7 @@ test('Screen projection agrees with the shot through zoom, lean, recoil and narr
     camera.position.set(3,1.6,7)
     for(let i=0;i<40;i++){
       lookInput(s,110*Math.sin(i*.27),60*Math.cos(i*.19))
+      constrainAim(s,.016)
       camera.rotation.set(p.pitch+.034,p.yaw,-.07,'YXZ')
       camera.updateMatrixWorld()
       const a=projectAim(s,new Vector3())

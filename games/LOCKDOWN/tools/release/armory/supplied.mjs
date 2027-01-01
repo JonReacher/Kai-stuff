@@ -8,29 +8,55 @@ async function modelFiles(id) {
   return unzipSync(new Uint8Array(await response.arrayBuffer()))
 }
 
-export async function suppliedGun(kit,T,cpu=false,fast=cpu) {
-  const files=await modelFiles(kit.gun.id)
+// Other weapons can borrow just the fittings from the Custom Glock pack.
+// Keep the receiver and its grip coordinates when mounting those parts.
+export async function suppliedGun(kit,T,cpu=false,fast=cpu,receiver=null) {
+  const id=kit.gun.id
+  const files=await modelFiles(receiver?'custom9':id)
   const {meta,materials,batches}=JSON.parse(new TextDecoder().decode(files.manifest))
-  const root=new T.Group()
-  root.name='PlayerGun'
-  root.userData=meta
+  const root=receiver||new T.Group()
+  if(!receiver){
+    root.name='PlayerGun'
+    root.userData=meta
+  }
+  const host=root.userData
+  const {bore,long}=host,tipOffset=host.front-meta.front
   const groups={}
-  const fitted=kit.mods.filter(id=>meta.fittings?.[id])
-  for(const name of ['Slide','Frame','Magazine','Trigger',...fitted]){
+  const fitted=kit.mods.filter(name=>meta.fittings&&(name==='laser'||meta.fittings[name]))
+  const base=receiver?[]:['Slide','Frame','Magazine','Trigger']
+  for(const name of [...base,...fitted]){
     const group=groups[name]=new T.Group()
     group.name=name
     root.add(group)
     const part=meta.fittings?.[name]
     if(part?.aim){
-      meta.aim=part.aim
-      meta.optic=true
+      if(receiver){
+        // Use the host's rail in place of the pistol-specific brackets.
+        const [top,z]=host.mount
+        const forward=name==='bridge'
+        group.position.set(0,top-(forward?.056:.055),z+(forward?.014:.017))
+      }
+      host.aim=part.aim+group.position.y
+      host.optic=true
     }
-    if(part?.front)meta.front=part.front
+    if(part?.front){
+      group.position.set(0,bore-meta.bore,tipOffset)
+      host.front=part.front+group.position.z
+    }
+    if(name==='laser'){
+      // The laser is a separate mesh in the original bridge assembly.
+      const x=long?-.011:id==='custom9'?0:id==='revolver'?.005:-.004
+      group.position.set(x,bore-meta.bore,long?host.support[2]+.035:tipOffset)
+    }
     if(name==='flood'||name==='compact'){
-      // The two lamps were exported on different display builds. Align
-      // their clamps to the bare frame, the bridge or the shroud's rail.
-      const rail=fitted.includes('shroud')?-.0337:fitted.includes('bridge')?-.0116:0
-      group.position.y=rail+(name==='flood'?.0116:0)
+      // On long guns the clamp sits ahead of the support hand. On
+      // sidearms a shroud or the native bridge changes the lower rail.
+      const rail=long?({ar15:.030,ak74:.026,benelli:.012})[id]:
+        fitted.includes('shroud')?bore-.0595:
+        id==='custom9'&&fitted.includes('bridge')?.0068:
+        ({fn509:.010,deagle:.017,revolver:.023})[id]??.0184
+      group.position.set(0,rail-.0184+(name==='flood'?.0116:0),
+        long?host.support[2]+.035:tipOffset)
     }
   }
   const maps=new Map()
@@ -70,8 +96,9 @@ export async function suppliedGun(kit,T,cpu=false,fast=cpu) {
     return paints[index]=mat
   }
   for(const [name,mat,filename,count,attrs] of batches){
-    const [group,detail]=name.split('/')
+    const [group,detail]=(name==='bridge'&&mat===4?'laser':name).split('/')
     if(!groups[group])continue
+    if(receiver&&(group==='micro'||group==='bridge')&&mat!==5)continue
     const bytes=files[filename], geom=new T.BufferGeometry()
     const compressed=new Uint16Array(bytes.buffer,bytes.byteOffset,bytes.length/2)
     let indices=compressed.subarray(8*count), used=null, size=count

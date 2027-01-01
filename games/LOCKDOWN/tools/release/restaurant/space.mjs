@@ -2,7 +2,7 @@ import {edit} from '../laptop/edit.mjs'
 
 // Su is Three's Raycaster in the pinned release. Keep a separate ray for
 // scenery so the normal weapon ray can still be used by the session.
-export function restaurantSpace(lot,Raycaster=Su) {
+export function restaurantSpace(lot,Raycaster=Su,room=null) {
   const {minX,maxX,minZ,maxZ}= {minX:-28,maxX:8,minZ:-26,maxZ:33}
   const scale=24, width=(maxX-minX)*scale, height=(maxZ-minZ)*scale
   const cells=new Uint8Array(width*height)
@@ -59,7 +59,7 @@ export function restaurantSpace(lot,Raycaster=Su) {
     if(!mesh.isMesh || mesh.userData.sky)return
     mesh.geometry.computeBoundingBox()
     sceneMeshes.push(mesh)
-    if(!mesh.userData.glass)opaque.push(mesh)
+    if(!mesh.userData.glass||room&&mesh.parent===lot.doors[room.door])opaque.push(mesh)
     if(lot.doors.includes(mesh.parent))moving.add(mesh)
     else raster(mesh)
   })
@@ -71,11 +71,11 @@ export function restaurantSpace(lot,Raycaster=Su) {
     const leaves=indices.map(i=>{
       const group=lot.doors[i],{x,z}=group.position
       const span=(i===1||i===2)?-length:length
-      return {group,x,z,dx:alongX?span:0,dz:alongX?0:span,sign:alongX?-1:Math.sign(span)}
+      return {index:i,group,x,z,dx:alongX?span:0,dz:alongX?0:span,sign:alongX?-1:Math.sign(span)}
     })
     const first=leaves[0],fraction=leaves.length/2
     openings.push({leaves,alongX,x:first.x+first.dx*fraction,z:first.z+first.dz*fraction,
-      half:length*fraction,progress:0,open:false,side:1})
+      half:length*fraction,progress:0,open:false,side:1,barricaded:indices.includes(room?.door)})
   }
   doorway([0,1],1.275)
   doorway([2],1.275)
@@ -114,7 +114,7 @@ export function restaurantSpace(lot,Raycaster=Su) {
     held=interact
     for(const door of openings){
       if(door.progress===Number(door.open))continue
-      const progress=clamp(door.progress+(door.open?1:-1)*dt/.48,0,1)
+      const progress=clamp(door.progress+(door.open?1:-1)*dt/(door.barricaded?.9:.48),0,1)
       const angle=progress*progress*(3-2*progress)*Math.PI/2*door.side
       if(door.leaves.some(leaf=>touches(leaf,p.x,p.z,.31,angle*leaf.sign))){
         // A closing door yields to an officer in the opening.
@@ -122,11 +122,13 @@ export function restaurantSpace(lot,Raycaster=Su) {
         continue
       }
       door.progress=progress
+      if(progress===1)door.barricaded=false
       for(const leaf of door.leaves){
         leaf.group.rotation.y=angle*leaf.sign
         leaf.group.updateMatrixWorld(true)
       }
     }
+    if(selected?.barricaded)return selected.open?'Forcing door…':'[F]  Force door'
     return selected?'[F]  '+(selected.open?'Close':'Open')+(selected.leaves.length>1?' doors':' door'):''
   }
   function blocked(x,z,y,r=.31) {
@@ -163,8 +165,30 @@ export function restaurantSpace(lot,Raycaster=Su) {
     space.hitDoor=moving.has(hit.object)
     return hit.distance/length
   }
+  function clear(a,b,from=1.4,to=1.4) {
+    return ray(a.x,a.y+from,a.z,b.x-a.x,b.y+to-a.y-from,b.z-a.z,1,true)>=.999
+  }
+  // The fall solver uses the game's four-metre grid of solid boxes.
+  // Only build the floor and static obstacles around the occupied room.
+  function fallGrid(space) {
+    const {x,z}=room
+    space.add(x,-.095,z,10,.2,10,'floor')
+    const step=.125
+    for(let v=z-3;v<z+3;v+=step){
+      let start=null
+      for(let u=x-3;u<=x+3;u+=step){
+        const solid=u<x+3&&cells[Math.floor(Z(v))*width+Math.floor(X(u))]>=3
+        if(solid)start??=u
+        else if(start!==null){
+          space.add((start+u-step)/2,1,v,u-start,2,step)
+          start=null
+        }
+      }
+    }
+    return space.grid
+  }
   let chart
-  function drawMap(ctx) {
+  function drawMap(ctx,angles) {
     if(!chart){
       chart=document.createElement('canvas')
       chart.width=width;chart.height=height
@@ -180,12 +204,13 @@ export function restaurantSpace(lot,Raycaster=Su) {
     ctx.drawImage(chart,minX,minZ,maxX-minX,maxZ-minZ)
     ctx.lineWidth=.48;ctx.strokeStyle='#88dacc'
     for(const door of openings)for(const leaf of door.leaves){
-      ctx.save();ctx.translate(leaf.x,leaf.z);ctx.rotate(-leaf.group.rotation.y)
+      const angle=angles?angles[leaf.index]:leaf.group.rotation.y
+      ctx.save();ctx.translate(leaf.x,leaf.z);ctx.rotate(-angle)
       ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(leaf.dx,leaf.dz);ctx.stroke()
       ctx.restore()
     }
   }
-  const space={move,blocked,ray,update,near:p=>!!nearby(p),drawMap,hitDoor:false,
+  const space={move,blocked,ray,clear,fallGrid,update,near:p=>!!nearby(p),drawMap,hitDoor:false,
     bounds:{minX,maxX,minZ,maxZ},spawn:{x:-21,y:-.199,z:.5,yaw:-Math.PI/2,pitch:0}}
   return space
 }

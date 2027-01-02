@@ -1,4 +1,4 @@
-"""Bind stock FN 509 and Desert Eagle meshes to the player's hand rig."""
+"""Bind supplied pistol meshes to the player's hand rig."""
 import numpy as np
 
 
@@ -69,5 +69,49 @@ def deagle(parts):
                         mount=[.06085, -.108], base=[-.0899, .001])
 
 
+def m1911(parts):
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    # The OBJ export splits surfaces across both primitives, even within
+    # the same part. Weld only for connectivity, retaining UV and normal seams.
+    first, second = parts
+    pos = np.vstack([p['pos'] for p in parts])
+    nor = np.vstack([p['nor'] for p in parts])
+    uv = np.vstack([p['uv'] for p in parts])
+    tri = np.vstack([first['tri'], second['tri'] + len(first['pos'])])
+    points, welded = np.unique(pos.round(6), axis=0, return_inverse=True)
+    faces = welded.reshape(-1)[tri]
+    edges = (faces.ravel(), np.roll(faces, 1, axis=1).ravel())
+    graph = coo_matrix((np.ones(faces.size), edges), shape=(len(points), len(points)))
+    count, labels = connected_components(graph, directed=False)
+    assert count == 44
+    # Number islands by first vertex in lexicographic position order.
+    order = np.unique(labels, return_index=True)[1].argsort().argsort()
+    island = order[labels[faces[:, 0]]]
+    groups = np.full(len(tri), 'Frame', dtype='U8')
+    groups[np.isin(island, [1, 2, 3, 4, 9, 26, 27, 36])] = 'Slide'
+    groups[island == 8] = 'Trigger'
+    groups[np.isin(island, [10, 11, 25])] = 'Magazine'
+    # Only the top round is visible during a magazine change.
+    groups[np.isin(island, [12, 16, 19, 20, 21, 24])] = ''
+
+    # Level the top of the rounded front blade with the rear notch.
+    slope = (294.038 - 290.980) / (40.75 + 307.085)
+    c = 1 / np.hypot(1, slope)
+    s = c * slope
+    rotation = np.array([[0, 0, -1], [-s, c, 0], [c, s, 0]])
+    pos = (pos @ rotation.T) * .000467 + [0, -.077, -.005]
+    nor = nor @ rotation.T
+    result = []
+    for group in ['Frame', 'Slide', 'Trigger', 'Magazine']:
+        ids, inv = np.unique(tri[groups == group], return_inverse=True)
+        result.append(dict(first, group=group, pos=pos[ids], nor=nor[ids], uv=uv[ids],
+                           tri=inv.reshape(-1, 3).astype(np.int32)))
+    aim = pos[tri[island == 4], 1].max()
+    return result, dict(aim=aim, front=pos[:, 2].min(), bore=.0453,
+                        mount=[.057, -.009], base=[-.077, .021])
+
+
 def configure(id, parts):
-    return {'fn509': fn509, 'deagle': deagle}[id](parts)
+    return {'fn509': fn509, 'deagle': deagle, 'm1911': m1911}[id](parts)

@@ -54,7 +54,7 @@ export async function suppliedGun(kit,T,cpu=false,fast=cpu,receiver=null) {
       const rail=long?({ar15:.030,ak74:.026,benelli:.012})[id]:
         fitted.includes('shroud')?bore-.0595:
         id==='custom9'&&fitted.includes('bridge')?.0068:
-        ({fn509:.010,deagle:.017,revolver:.023})[id]??.0184
+        ({fn509:.010,m1911:.020,deagle:.017,revolver:.023})[id]??.0184
       group.position.set(0,rail-.0184+(name==='flood'?.0116:0),
         long?host.support[2]+.035:tipOffset)
     }

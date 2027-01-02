@@ -15,7 +15,7 @@ function finishOne(session,gun){
 
 test('Armory figures come from the firing, reload, aim and recoil settings on the selected build',()=>{
   const calibers={g17:'9×19 mm',g19:'9×19 mm',fn509:'9×19 mm',custom9:'9×19 mm',
-    revolver:'.38 SPL',deagle:'.50 AE',ar15:'5.56×45 mm',ak74:'5.45×39 mm',benelli:'12 ga'}
+    revolver:'.38 SPL',m1911:'.45 ACP',deagle:'.50 AE',ar15:'5.56×45 mm',ak74:'5.45×39 mm',benelli:'12 ga'}
   assert.equal(kit('custom9').gun.name,'Custom Glock')
   for(const gun of catalog.guns){
     const base=kit(gun.id),full=kit(gun.id,['mag','bridge','laser','flood','longcan'])

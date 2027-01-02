@@ -92,6 +92,15 @@ for(const gun of catalog.guns)test(gun.name+' stock and fitted models, ADS and C
       weapon.traverse(m=>{if(m.isMesh)actual+=m.geometry.index.count/3})
       assert.equal(actual,triangles)
     }
+    if(gun.id==='m1911'&&!mods.length){
+      // Each moving part must have its own geometry after packing and LOD.
+      for(const part of ['Slide','Magazine','Trigger']){
+        const bounds=new T.Box3().setFromObject(weapon.getObjectByName(part))
+        assert.ok(!bounds.isEmpty(),part)
+        if(part==='Slide')assert.ok(Math.abs(bounds.max.y-aim)<.0001)
+        if(part==='Magazine')assert.ok(Math.abs(bounds.min.y-weapon.userData.base[0])<.001)
+      }
+    }
     if(gun.id==='custom9'){
       if(kit.light){
         // The two different clamps must meet the active rail in each build.

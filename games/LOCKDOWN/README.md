@@ -78,6 +78,7 @@ Older saves keep every compatible part already fitted. A loose part goes to the 
 | Glock 19 Gen 6 | $539 | 15 / 60 | 9×19 mm | 35 |
 | FN 509 | $629 | 17 / 68 | 9×19 mm | 44 |
 | Custom Glock | $749 | 17 / 68 | 9×19 mm | 38 |
+| Colt 1911 | $899 | 7 / 28 | .45 ACP | 60 |
 | Desert Eagle | $1,899 | 7 / 28 | .50 AE | 90 |
 | AR-15 SLR | $1,599 | 30 / 120 | 5.56×45 mm | 57 |
 | AK-74M | $1,799 | 30 / 120 | 5.45×39 mm | 63 |
@@ -85,7 +86,7 @@ Older saves keep every compatible part already fitted. A loose part goes to the 
 
 Select a gun to see its loadout. The preview shows capacity, reserve, damage, maximum firing rate, reload time, time to reach 95% aim and recoil per shot. The Benelli shows time per shell. With any gun, firing interrupts a reload if you still have a round loaded.
 
-Choose **Try at range** to test the displayed build for free. Equip the gun to buy or fit parts. The **.38 Special** takes only sights and barrel attachments. The other eight guns can use all five slots at once. Choosing a new part replaces only the part in that slot. **Remove** clears just that slot.
+Choose **Try at range** to test the displayed build for free. Equip the gun to buy or fit parts. The **.38 Special** takes only sights and barrel attachments. The other nine guns can use all five slots at once. Choosing a new part replaces only the part in that slot. **Remove** clears just that slot.
 
 | Slot | Options | In-game effect |
 | --- | --- | --- |
@@ -99,7 +100,7 @@ Choose **Try at range** to test the displayed build for free. Equip the gun to b
 
 ## Training and sound
 
-In **Sandbox mode**, choose **Your weapon** and any compatible attachments before picking a scene. All nine weapons are available for free. Your choices last until you refresh or close the tab. They leave your balance, inventory and mission loadout unchanged. On a controller, use up and down to move between fields and left and right to change a selection.
+In **Sandbox mode**, choose **Your weapon** and any compatible attachments before picking a scene. All ten weapons are available for free. Your choices last until you refresh or close the tab. They leave your balance, inventory and mission loadout unchanged. On a controller, use up and down to move between fields and left and right to change a selection.
 
 Open **Sandbox mode → Interactive tutorial** for six practical lessons. Enter the mall, use cover, reach the upper gallery and check the map, hit a target through glass and reload, direct a group to an exit, then complete a peaceful surrender. Use **Lessons** to retry or move on. The individual Sandbox scenes are still available.
 
@@ -234,6 +235,7 @@ The English officer, suspect, witness and PA recordings were generated for this 
 The view uses the gloved hands from **psx-first-person-arms-free-game-assets.zip**. The player rig has new sleeves, wrist and finger poses, recoil, sight alignment and reload animations. The supplied models were adapted for the game with stock configurations, moving parts, optimized geometry and textures. The restaurant gained clear glazing, swing doors, collision and a floor plan.
 
 - [Glock 17 Gen 5](https://sketchfab.com/3d-models/glock-17-gen-5-51edcfacee184a92a9a89674cdb33e18) by AisuruArmy, [Sketchfab Standard](https://sketchfab.com/licenses).
+- [Colt 1911](https://sketchfab.com/3d-models/colt-1911-e9c4fa703b6f4b388d84068c417da642) by Hung Do, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The game uses optimized textures and separates the slide, trigger and magazine for animation.
 - [Pistol 9mm Custom](https://sketchfab.com/3d-models/pistol-9mm-custom-7bb44ec1d8e14925aeebbfa8374b87cf) by \~D-Try\~, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source assemblies were separated into a stock pistol and seven optional fittings, with new animation pivots, sight glass, lighting, optimized meshes and baked textures.
 - [.38 Special Revolver](https://sketchfab.com/3d-models/38-special-revolver-3246c31648204534a2c6d671fe38452e) by David Boese and [AR-15 SLR](https://sketchfab.com/3d-models/ar-15-slr-6f06a4c596094f5ea2e7edb7735005c8) by JaumWF, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 - [FN-509 with tactical kit](https://sketchfab.com/3d-models/fn-509-with-tactical-kit-cc72e04581874a2e930fbec019c82d61) by rwroclav and [Shotgun Benelli M4](https://sketchfab.com/3d-models/shotgun-benelli-m4-e0d23db5a8b64ff2980875834b425c4b) by drollShark, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

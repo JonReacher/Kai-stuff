@@ -143,7 +143,7 @@ test('Corrupt browser data starts cleanly. Invalid backup files never overwrite 
   assert.equal(store.getItem(key),original)
 })
 
-test('All nine weapons buy their own compatible parts and replace only the matching slot',async()=>{
+test('All ten weapons buy their own compatible parts and replace only the matching slot',async()=>{
   const {catalog,loadout}=await import('./release/armory/catalog.mjs')
   const store=storage()
   const c=createCareer(catalog,store)

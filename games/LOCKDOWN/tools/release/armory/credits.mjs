@@ -9,6 +9,7 @@ const models=[
   ['.38 Special Revolver','David Boese','38-special-revolver-3246c31648204534a2c6d671fe38452e','CC BY-NC 4.0'],
   ['FN-509 with tactical kit','rwroclav','fn-509-with-tactical-kit-cc72e04581874a2e930fbec019c82d61','CC BY 4.0'],
   ['Pistol 9mm Custom + accessories','~D-Try~','pistol-9mm-custom-7bb44ec1d8e14925aeebbfa8374b87cf','CC BY 4.0'],
+  ['Colt 1911','Hung Do','colt-1911-e9c4fa703b6f4b388d84068c417da642','CC BY 4.0'],
   ['AR-15 SLR','JaumWF','ar-15-slr-6f06a4c596094f5ea2e7edb7735005c8','CC BY-NC 4.0'],
   ['Shotgun Benelli M4','drollShark','shotgun-benelli-m4-e0d23db5a8b64ff2980875834b425c4b','CC BY 4.0'],
   ['Dot Sight','KwintenH','dot-sight-8d530751bcfb41ce994cb42673ddfff7','CC BY 4.0'],

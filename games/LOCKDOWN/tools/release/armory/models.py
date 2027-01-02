@@ -20,6 +20,7 @@ SOURCES = {
     'g19': 'glock-19-gen-6.zip',
     'fn509': 'fn-509_with_tactical_kit.glb',
     'custom9': 'pistol_9mm_custom.glb',
+    'm1911': 'colt_1911.glb',
     'deagle': 'desert-eagle.zip',
     'ar15': 'ar-15_slr.glb',
     'ak74': 'ak-74m.zip',
@@ -38,6 +39,8 @@ def read(folder, key):
     # The custom assembly's mesh indices refer to this exact supplied GLB.
     if key == 'custom9' and hashlib.sha256(content).hexdigest() != '271dff2fd7205b5cd83d0f6d89595c8c46cf92e929f301e10d3e10dae2a7f116':
         raise ValueError('Check the custom pistol part indices and attachment transforms before reimporting')
+    if key == 'm1911' and hashlib.sha256(content).hexdigest() != 'a46ef13ecdb57ab6c8a0075db0d348f3b91ac5d1312d6723c6cf387cbdf09398':
+        raise ValueError('Check the Colt 1911 component groups before reimporting')
     magic, version, size, length = struct.unpack_from('<4sIII', content)
     assert magic == b'glTF' and version == 2 and len(content) == size
     scene = json.loads(content[20:20+length])
@@ -100,7 +103,7 @@ def simplify(p, key):
     indices = np.ascontiguousarray(p['tri'].ravel(), np.uint32)
     # Preserve the iron sight silhouette. Elsewhere constrain both positional
     # deviation and shading/texture interpolation during edge collapse.
-    if len(indices) > 2400 and (not p.get('sight') or key=='ak74') and key not in ('fn509','benelli','custom9'):
+    if len(indices) > 2400 and (not p.get('sight') or key=='ak74') and key not in ('fn509','benelli','custom9','m1911'):
         attrs = np.ascontiguousarray(np.column_stack((p['nor'], p['uv'])), np.float32)
         weights = np.array([.016,.016,.016,.03,.03],np.float32)
         target = .45 if key == 'ar15' else .1
@@ -118,7 +121,7 @@ def simplify(p, key):
 def build(folder,key):
     import importlib
     parts, scene, view = read(folder,key)
-    config = 'glocks' if key in ('g17','g19') else 'sidearms' if key in ('deagle','fn509') else 'rifles'
+    config = 'glocks' if key in ('g17','g19') else 'sidearms' if key in ('deagle','fn509','m1911') else 'rifles'
     if key == 'custom9':
         config = 'custom9'
     parts, meta = importlib.import_module(config).configure(key,parts)

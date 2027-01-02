@@ -54,7 +54,7 @@ test('Pellets deal partial damage even on a critical hit, without duplicate hits
     playerVolley(s,{gun:catalog.guns.find(g=>g.id===id)},new Vector3(0,1.3,6),new Vector3(0,0,-1),()=>critical,()=>false)
     return [casts,enemy.hp,s.p.hits,resolutions]
   }
-  for(const [gun,hp] of Object.entries({g17:60,g19:65,fn509:56,custom9:62,ar15:43,ak74:37,deagle:10,revolver:25})){
+  for(const [gun,hp] of Object.entries({g17:60,g19:65,fn509:56,custom9:62,ar15:43,ak74:37,m1911:40,deagle:10,revolver:25})){
     assert.deepEqual(fire(gun,1,false),[1,hp,1,+(hp<=27)],gun)
     assert.deepEqual(fire(gun,1,true),[1,0,1,1],gun)
   }

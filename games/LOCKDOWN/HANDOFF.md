@@ -2,7 +2,9 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,449,522 bytes**. Its SHA-256 is `69f92cb6db13dadb3e4d6664a8578521be347931dc133e9c15a58ab2760a509c`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **88,601,052 bytes**. Its SHA-256 is `8e1cba6f55dcb2969d9d861aca9132d2ccebb3e52c73f13346b7f099903081c7`.
+
+The **Colt 1911** is available in the Armory and Sandbox. It uses the supplied `colt_1911.glb` with a separate slide, trigger and magazine. The [importer](tools/release/armory/sidearms.py) aligns the sights and identifies parts by connected geometry. To regenerate only this pistol, run `python3 tools/release/armory/models.py /path/to/weapon-files m1911` followed by `ONLY=m1911 python3 tools/release/armory/thumbnails.py`.
 
 **Settings → Gameplay → Blood** is available from the title and pause menus. The saved `bloodLevel` values are 2 for Full (default), 1 for Half and 0 for None. Half reduces droplet counts, wall runs, mist, drip frequency and puddle area while preserving opacity. None hides existing marks and skips new effects. The wound simulation is independent of this setting.
 
@@ -12,7 +14,7 @@ The [wound simulation](tools/release/incident/wounds.mjs) applies one wound per 
 
 [Aim and sensitivity](README.md#aim-and-sensitivity) covers the shared title and pause menu, separate input rates, stick filtering and optional weighted aim that returns to center. The [aim code](tools/release/aim/) uses one projected point for the sights, targeting ray and HUD. The [graphics pass](tools/release/graphics/) adds the fitted lights, CPU row culling and mall finishes. Fast and CPU use alternative triangle indices generated with meshoptimizer at build time. Original retains all of the packaged geometry.
 
-Choose **Armory → Custom Glock → Try at range** to test a displayed build for free. The [Sandbox picker](tools/release/armory/sandbox.mjs) allows all nine weapons and compatible parts without a purchase. The .38 Special takes only sights and barrels. Version 3 careers store ownership per gun. Existing compatible fits carry forward, and unmounted parts go to the equipped gun or the first compatible gun. The armory uses the active weapon configuration for its stats and layered preview. Version 1 careers keep both parts of the former sight and laser bundle. See [Armory and saves](README.md#armory-and-saves).
+Choose **Armory → Custom Glock → Try at range** to test a displayed build for free. The [Sandbox picker](tools/release/armory/sandbox.mjs) allows all ten weapons and compatible parts without a purchase. The .38 Special takes only sights and barrels. Version 3 careers store ownership per gun. Existing compatible fits carry forward, and unmounted parts go to the equipped gun or the first compatible gun. The armory uses the active weapon configuration for its stats and layered preview. Version 1 careers keep both parts of the former sight and laser bundle. See [Armory and saves](README.md#armory-and-saves).
 
 Choose **Deploy → Location → McDonald’s** for the barricaded suspect mission. The suspect patrols one of four rooms, reacts to a breach and can move to cover. Both drive-through windows are boarded in missions. **Redeploy** picks a different room. Sandbox still has an empty restaurant for practice. See [Handoff and score](README.md#handoff-and-score) for the timing rules.
 
@@ -23,7 +25,7 @@ The production build uses [the armory](tools/release/armory/), [the restaurant](
 The Node tests cover stock and fully fitted weapons in both detail levels, controller settings, free aim, light rendering, grade boundaries, preservation of earlier earnings, save restoration, replay payouts, stock purchases, sight alignment, ammunition, all four barricade locations, restaurant collision and pack integrity. Gunplay checks cover suspect tracking, pellet impacts, near misses, suppression and the sound of gunfire indoors and outdoors. After the normal build and tests below, run these checks with Python Playwright and Chromium. They use temporary browser profiles and loopback servers.
 
 ```sh
-ALL_LOADOUTS=1 node --test tools/view.test.mjs  # Optional full check of 2,425 builds at both detail levels
+ALL_LOADOUTS=1 node --test tools/view.test.mjs  # Optional full check of 2,725 builds at both detail levels
 MODE="CPU Original" python3 tools/release/checks/combat.py
 MODE="CPU Original" python3 tools/release/checks/aim.py
 python3 tools/release/checks/armory.py
@@ -150,6 +152,7 @@ sha256sum Lockdown.html
 | Handoff, bleeding and recoil | 87,436,780 | `aad7baa3cb3657984070828d16262441bfca267a8a8bf1e0c2b72fe97f2dc742` |
 | Directional blood effects | 87,447,890 | `c3636e09ee48e1a1f1ba5eaa218c8da90ba14fe864e040ad6e27593258711a5e` |
 | Blood level slider | 87,449,522 | `69f92cb6db13dadb3e4d6664a8578521be347931dc133e9c15a58ab2760a509c` |
+| Colt 1911 | 88,601,052 | `8e1cba6f55dcb2969d9d861aca9132d2ccebb3e52c73f13346b7f099903081c7` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

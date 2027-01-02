@@ -11,6 +11,8 @@ export const catalog={
       type:['Duty','Servicio'],note:['A full-size sidearm with a light, quick sight picture.','Pistola de servicio con encare rápido y poco retroceso.']},
     {id:'custom9',name:'Custom Glock',caliber:'9×19 mm',price:749,mag:17,damage:38,kick:.96,ads:1.08,delay:.15,
       type:['Modular','Modular'],note:['A rail-equipped pistol with a faster trigger and lighter recoil than the issued Glock.','Pistola con riel, gatillo más rápido y menos retroceso que la Glock reglamentaria.']},
+    {id:'m1911',name:'Colt 1911',caliber:'.45 ACP',price:899,mag:7,damage:60,kick:1.55,recovery:9,ads:.96,delay:.21,
+      type:['Pistol','Pistola'],note:['A seven-round sidearm with heavier hits and more recoil than the issued Glock.','Pistola de siete cartuchos con más daño y retroceso que la Glock reglamentaria.']},
     {id:'deagle',name:'Desert Eagle',caliber:'.50 AE',price:1899,mag:7,damage:90,kick:3.4,recovery:6.8,ads:.79,delay:.29,
       type:['Pistol','Pistola'],note:['A heavy pistol with strong recoil and a seven-round stock magazine.','Pistola pesada de retroceso intenso con cargador de siete cartuchos de serie.']},
     {id:'ar15',name:'AR-15 SLR',caliber:'5.56×45 mm',price:1599,mag:30,damage:57,kick:.76,ads:.82,delay:.116,long:true,

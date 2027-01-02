@@ -142,3 +142,60 @@ test('In open space, level shots carry droplets forward to the floor instead of 
   assert.ok(mark.position.z < -1 && mark.position.z > -4)
   assert.equal(s.marks('run').length,0)
 })
+
+test('Half reduces the spray and puddle area, preserving opacity, aim and growth through menu changes',()=>{
+  const s=setup(wall(-2),floor(0))
+  s.settings={}
+  const fire=()=>s.blood.hit(s.enemy,v(0,1,0),v(0,0,-1))
+  const area=m=>m.scale.x*m.scale.y
+  fire()
+  assert.equal(s.marks('mist').length,2)
+  const [group]=s.effects,[spray]=s.marks('spray'),[run]=s.marks('run')
+  const fullMap=spray.material.map,fullRun=run.material.map,opacity=spray.material.opacity
+  const point=spray.position.clone()
+  s.enemy.ragdoll={time:1.5,points:{Spine2:{p:v(0,.15,0)}}}
+  s.timer=2
+  s.blood.update()
+  const [pool]=s.marks('pool')
+  for(const time of [2,3,8]){
+    s.timer=time
+    s.blood.update()
+    const fullArea=area(pool)
+    s.settings.bloodLevel=1
+    s.blood.update()
+    assert.ok(Math.abs(area(pool)/fullArea-.5)<1e-8)
+    assert.notEqual(spray.material.map,fullMap)
+    assert.notEqual(run.material.map,fullRun)
+    assert.equal(pool.material.opacity,1)
+    assert.equal(spray.material.opacity,opacity)
+    near(spray.position,point)
+    s.settings.bloodLevel=0
+    s.blood.update()
+    assert.equal(group.visible,false)
+    s.settings.bloodLevel=2
+    s.blood.update()
+    assert.equal(group.visible,true)
+    assert.equal(spray.material.map,fullMap)
+    assert.equal(area(pool),fullArea)
+  }
+  s.settings.bloodLevel=1
+  fire()
+  assert.equal(s.marks('mist').length,1)
+})
+
+test('None suppresses new impacts and Half halves the ongoing drip rate',()=>{
+  const s=setup(wall(-2),floor(0))
+  s.settings={bloodLevel:0}
+  s.blood.hit(s.enemy,v(0,1,0),v(0,0,-1))
+  assert.equal(s.effects.length,0)
+  s.settings.bloodLevel=1
+  s.enemy.bleed=2
+  s.blood.hit(s.enemy,v(0,1,0),v(0,0,-1))
+  s.timer=3.5
+  s.blood.update()
+  assert.equal(s.marks('trail').length,1)
+  s.timer=7
+  s.blood.update()
+  assert.equal(s.marks('trail').length,2)
+  assert.equal(s.enemy.bleed,2)
+})

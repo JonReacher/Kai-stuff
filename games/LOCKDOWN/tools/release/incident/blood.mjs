@@ -48,7 +48,8 @@ export function fitBloodMark(hit,along,across,width,height) {
 
 // Draw once during loading, away from the first shot. Only the canvas
 // pixels persist across deployments. GPU resources belong to each scene.
-export function bloodCanvas(kind,variant=0) {
+export function bloodCanvas(kind,variant=0,half=false) {
+  const amount=half?.5:1
   const image=document.createElement('canvas')
   const pool=kind==='pool',mist=kind==='mist',spray=kind==='spray'
   const size=pool?512:256
@@ -68,7 +69,7 @@ export function bloodCanvas(kind,variant=0) {
   if(kind==='run'){
     // Local +X points down the face. Vary the length and spacing of
     // rivulets independently from the direction of the impact spray.
-    for(let i=0;i<8;i++){
+    for(let i=0;i<8*amount;i++){
       const y=128+(rand()-.5)*153,end=166+rand()**1.8*82
       const r=.6+rand()**2*2.3
       ctx.globalAlpha=.59+rand()*.33
@@ -109,7 +110,7 @@ export function bloodCanvas(kind,variant=0) {
         (field[(k+64)&4095]*(1-a)+field[(k+65)&4095]*a)*b
     }
     const pixels=ctx.createImageData(size,size),rgba=pixels.data
-    const radius=pool?92:spray?32:53
+    const radius=pool?92:spray?32*Math.sqrt(amount):53
     for(let row=0,k=0;row<size;row++)for(let col=0;col<size;col++,k+=4){
       const x=col*256/size-128,y=row*256/size-128
       if(x*x+y*y>radius*radius*4)continue
@@ -139,7 +140,7 @@ export function bloodCanvas(kind,variant=0) {
     }
     // Jets break into elongated drops along local +X. Small satellites
     // around the pool run into its perimeter instead of making a circle.
-    for(let i=0;i<(pool?155:spray?590:64);i++){
+    for(let i=0;i<(pool?155:spray?590*amount:64);i++){
       const angle=rand()*turn
       const d=pool?77+rand()*43:18+rand()**1.4*100
       const r=.35+rand()**4*(pool?3.2:spray?2.8:6)*(1.3-d/150)
@@ -150,7 +151,7 @@ export function bloodCanvas(kind,variant=0) {
         bias?Math.atan2(y*.6,Math.abs(x)):angle,rand()<.6?'#620511':'#910711',.48+rand()*.52)
     }
     if(spray){
-      for(let i=0;i<42;i++){
+      for(let i=0;i<42*amount;i++){
         const a=(rand()-.5)*(i%3?1.6:turn),length=24+rand()**2*84
         const w=.55+rand()**2*3.1,offset=(rand()-.5)*32
         for(let j=0;j<23;j++){
@@ -165,24 +166,60 @@ export function bloodCanvas(kind,variant=0) {
   return image
 }
 
-export function bloodTexture(kind,variant) {
-  const map=new Jc(bloodTexture.images.get(kind+variant))
+export function bloodTexture(kind,variant,half=false) {
+  const map=new Jc(bloodTexture.images.get(kind+variant+(half?'half':'')))
   map.colorSpace=Ut
   return map
 }
 
 // Separate bounded pools keep automatic fire from clearing the floor.
 export function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,Mesh=pt}={},texture=bloodTexture) {
-  let group,plane,serial=0
+  let group,plane,serial=0,level=2
   if(texture===bloodTexture&&!bloodTexture.images){
     const images=bloodTexture.images=new Map()
     for(const kind of ['spray','run','pool','trail','mist','smear']){
       const count=['spray','run','pool'].includes(kind)?3:1
-      for(let i=0;i<count;i++)images.set(kind+i,bloodCanvas(kind,i))
+      for(let i=0;i<count;i++){
+        images.set(kind+i,bloodCanvas(kind,i))
+        if(kind==='spray'||kind==='run')images.set(kind+i+'half',bloodCanvas(kind,i,true))
+      }
     }
   }
   const maps=new Map(),wounds=new Map()
   const pools={mist:[],trail:[],drip:[],spray:[],run:[],pool:[]}
+  function setMap(mesh){
+    const {kind,variant}=mesh.userData
+    const half=level===1&&(kind==='spray'||kind==='run')
+    const key=kind+variant+(half?'half':'')
+    if(!maps.has(key))maps.set(key,texture(kind,variant,half))
+    mesh.material.map=maps.get(key)
+  }
+  // Use the original dimensions every time, so changing the slider back
+  // and forth preserves the age and the exact full-size footprint.
+  function footprint(mesh,age){
+    const {width,height,kind}=mesh.userData
+    const half=level===1
+    const factor=half?Math.SQRT1_2:1
+    if(kind==='pool'){
+      const spread=1-(1-Math.min(1,age/5))**3
+      mesh.scale.set(width*(.12+.88*spread)*factor,width*(.09+.69*spread)*factor,1)
+    }else if(kind==='smear'){
+      mesh.scale.set(width,height*(half?.5:1),1)
+    }else mesh.scale.set(width*factor,height*factor,1)
+    mesh.updateMatrixWorld()
+  }
+  function syncLevel(){
+    const next=s.settings?.bloodLevel??2
+    if(next===level)return
+    level=next
+    if(!group)return
+    group.visible=level!==0
+    if(!group.visible)return
+    for(const mesh of group.children){
+      if(mesh.name==='spray'||mesh.name==='run')setMap(mesh)
+      if(mesh.name==='pool'||mesh.name==='trail')footprint(mesh,s.timer-mesh.userData.time)
+    }
+  }
   function acquire(type,limit,kind=type){
     if(!group){
       group=new Group()
@@ -194,8 +231,6 @@ export function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,M
     const pool=pools[type]
     let mesh=pool.length<limit?null:pool.shift()
     const variant=kind==='spray'||kind==='pool'||kind==='run'?serial%3:0
-    const key=kind+variant
-    if(!maps.has(key))maps.set(key,texture(kind,variant))
     if(!mesh){
       mesh=new Mesh(plane,new MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false}))
       mesh.name=type
@@ -204,8 +239,8 @@ export function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,M
     pool.push(mesh)
     mesh.visible=true
     if(mesh.userData.run)mesh.userData.run.visible=false
-    mesh.userData={time:s.timer}
-    mesh.material.map=maps.get(key)
+    mesh.userData={time:s.timer,kind,variant}
+    setMap(mesh)
     mesh.material.opacity=1
     return mesh
   }
@@ -271,9 +306,8 @@ export function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,M
     const mesh=kind==='pool'?acquire('pool',10):acquire('trail',22,kind)
     mesh.position.set(p.x,floor+.006,p.z)
     mesh.rotation.set(-Math.PI/2,0,angle)
-    mesh.scale.set(width,height,1)
-    mesh.updateMatrixWorld()
-    return mesh
+    Object.assign(mesh.userData,{width,height})
+    footprint(mesh,0)
   }
   function location(actor){
     const injury=wounds.get(actor)
@@ -286,7 +320,8 @@ export function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,M
     const moved=lastDrip&&Math.hypot(lastDrip.x-x,lastDrip.z-z)>.65
     if(!impact){
       if(!actor.bleed||actor.ragdoll)return
-      if(lastDrip&&s.timer-lastDrip.time<(moved?.75:3.4))return
+      const interval=(moved?.75:3.4)*(level===1?2:1)
+      if(lastDrip&&s.timer-lastDrip.time<interval)return
     }
     const p=impact||location(actor)
     actor.lastDrip={x,z,time:s.timer}
@@ -331,8 +366,7 @@ export function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,M
       width*=fitBloodMark(support,along,across,width,width*.78)
     }
     if(width<.12)return
-    const mesh=mark(p,support?.point.y??floor,angle,width*.12,width*.09,'pool')
-    mesh.userData.width=width
+    mark(p,support?.point.y??floor,angle,width,width*.78,'pool')
   }
   function face(mesh,angle){
     mesh.quaternion.copy(s.camera.quaternion)
@@ -353,6 +387,8 @@ export function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,M
     face(mesh,angle+side*t*.32)
   }
   function hit(actor,point,dir){
+    syncLevel()
+    if(!level)return
     serial++
     trace(actor,point||actor)
     if(!point||!dir)return
@@ -368,7 +404,7 @@ export function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,M
     }
     if(injury.bone)injury.offset=injury.bone.worldToLocal(point.clone())
     wounds.set(actor,injury)
-    for(const side of [-1,1]){
+    for(const side of level===1?[1]:[-1,1]){
       const mesh=acquire('mist',6)
       Object.assign(mesh.userData,{point,dir,angle:serial*2.4+side,side})
       plume(mesh,0)
@@ -376,6 +412,8 @@ export function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,M
   }
   function update(){
     if(!group)return
+    syncLevel()
+    if(!level)return
     trace(s.p)
     if(s.enemy)trace(s.enemy)
     for(const [actor,injury] of wounds)settle(actor,injury)
@@ -399,10 +437,8 @@ export function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,M
         }
         mesh.scale.set(.05,.075+age*.05,1)
         face(mesh,0)
-      }else if(mesh.name==='pool'&&mesh.scale.x<width){
-        const spread=1-(1-Math.min(1,age/5))**3
-        mesh.scale.set(width*(.12+.88*spread),width*(.09+.69*spread),1)
-        mesh.updateMatrixWorld()
+      }else if(mesh.name==='pool'&&mesh.scale.x<width*(level===1?Math.SQRT1_2:1)){
+        footprint(mesh,age)
       }else if(mesh.name==='run'&&mesh.scale.x<mesh.userData.length){
         mesh.scale.x=mesh.userData.length*(.06+.94*Math.min(1,age/2.4)**.7)
         mesh.updateMatrixWorld()

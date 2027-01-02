@@ -67,7 +67,7 @@ def main():
     run('node', here / 'incident/build.mjs')
     result = minimal_hud((work / 'incident.html').read_bytes())
     (work / 'incident.html').write_bytes(result)
-    checked(result, 'c3636e09ee48e1a1f1ba5eaa218c8da90ba14fe864e040ad6e27593258711a5e', 'Directional blood effects release')
+    checked(result, '69f92cb6db13dadb3e4d6664a8578521be347931dc133e9c15a58ab2760a509c', 'Blood level slider release')
     # The hosted entry uses the same program and a separate mall.bin.
     script = result.split(opening, 1)[1].split(closing, 1)[0]
     entry, = (dist / 'assets').glob('*.js')

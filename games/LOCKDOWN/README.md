@@ -128,6 +128,8 @@ A single body hit from the Desert Eagle leaves 10 HP, and a .38 Special hit leav
 
 Blood spray follows the shot from the wound to the nearest surface within 10 m. Angled hits leave longer streaks and wall drips run downward. In open space the spray falls forward. A wound can leave a smear as the body slides, then a pool spreads beneath it.
 
+In **Settings → Gameplay → Blood**, choose **Full** (default), **Half** (half the spray and half the puddle area) or **None**. This only changes the visuals. Damage, bleeding and first aid stay the same.
+
 The [Armory table](#armory-and-saves) lists damage for each weapon. A pistol or rifle hit to the head or neck deals 100 damage. Both shotguns fire eight pellets in a pattern about 30 cm across at 10 m. Only pellets that connect count. The Benelli deals 20 damage per body hit and 40 per head or neck hit. Each M1897 pellet deals 7 damage on Tactical. Assisted difficulty reduces incoming damage. Reloads use the reserve you deploy with. There are no refills.
 
 ### Westbridge Mall

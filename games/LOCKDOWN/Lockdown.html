@@ -4305,7 +4305,7 @@ function F0(A,e,t,n,i,s,r){let missionMap="mall";const o=B=>A.querySelector("#"+
     h.querySelector(".fields").innerHTML=O("brief")
     o("missionMap").focus({preventScroll:true})
     return
-  }if(fe==="menuLanguage"){p=j.value==="es";try{localStorage.lockdownMenuLanguage=j.value}catch{}K(),Y("language",!0);return}Object.hasOwn(e,fe)&&(e[fe]=j.type==="checkbox"?j.checked:j.type==="range"?Number(j.value):j.value,j.type==="range"&&(j.nextElementSibling.textContent=j.value),t())});for(const B of A.querySelectorAll("[data-item]")){const j=B.dataset.item;B.addEventListener("pointermove",fe=>{fe.pointerType!=="touch"&&!B.classList.contains("current")&&L(B)}),B.addEventListener("focus",()=>L(B)),B.addEventListener("click",fe=>{o("status").textContent="",j==="deploy"||j==="retry"?Y(S?"sandbox":"brief",!fe.detail):s[j]?s[j]():j==="settings"?J(c,"video",!fe.detail&&!M):j==="back"?se(!fe.detail):Y(j,!fe.detail)})}window.addEventListener("keydown",B=>{if(!n())return;if(v==="armory"&&!h.hidden){
+  }if(fe==="menuLanguage"){p=j.value==="es";try{localStorage.lockdownMenuLanguage=j.value}catch{}K(),Y("language",!0);return}Object.hasOwn(e,fe)&&(e[fe]=j.type==="checkbox"?j.checked:j.type==="range"?Number(j.value):j.value,j.type==="range"&&!j.hasAttribute("aria-valuetext")&&(j.nextElementSibling.textContent=j.value),t())});for(const B of A.querySelectorAll("[data-item]")){const j=B.dataset.item;B.addEventListener("pointermove",fe=>{fe.pointerType!=="touch"&&!B.classList.contains("current")&&L(B)}),B.addEventListener("focus",()=>L(B)),B.addEventListener("click",fe=>{o("status").textContent="",j==="deploy"||j==="retry"?Y(S?"sandbox":"brief",!fe.detail):s[j]?s[j]():j==="settings"?J(c,"video",!fe.detail&&!M):j==="back"?se(!fe.detail):Y(j,!fe.detail)})}window.addEventListener("keydown",B=>{if(!n())return;if(v==="armory"&&!h.hidden){
       if(B.ctrlKey||B.metaKey||B.altKey)return
       const key={Escape:"back",Backspace:"back",ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",Enter:"select",Space:"select"}[B.code]
       if(key){B.preventDefault();B.stopImmediatePropagation();if(!B.repeat||!["select","back"].includes(key))Ge(key)}
@@ -7024,7 +7024,8 @@ function fitBloodMark(hit,along,across,width,height) {
   }
   return Math.max(0,fit)
 }
-function bloodCanvas(kind,variant=0) {
+function bloodCanvas(kind,variant=0,half=false) {
+  const amount=half?.5:1
   const image=document.createElement('canvas')
   const pool=kind==='pool',mist=kind==='mist',spray=kind==='spray'
   const size=pool?512:256
@@ -7044,7 +7045,7 @@ function bloodCanvas(kind,variant=0) {
   if(kind==='run'){
     // Local +X points down the face. Vary the length and spacing of
     // rivulets independently from the direction of the impact spray.
-    for(let i=0;i<8;i++){
+    for(let i=0;i<8*amount;i++){
       const y=128+(rand()-.5)*153,end=166+rand()**1.8*82
       const r=.6+rand()**2*2.3
       ctx.globalAlpha=.59+rand()*.33
@@ -7085,7 +7086,7 @@ function bloodCanvas(kind,variant=0) {
         (field[(k+64)&4095]*(1-a)+field[(k+65)&4095]*a)*b
     }
     const pixels=ctx.createImageData(size,size),rgba=pixels.data
-    const radius=pool?92:spray?32:53
+    const radius=pool?92:spray?32*Math.sqrt(amount):53
     for(let row=0,k=0;row<size;row++)for(let col=0;col<size;col++,k+=4){
       const x=col*256/size-128,y=row*256/size-128
       if(x*x+y*y>radius*radius*4)continue
@@ -7115,7 +7116,7 @@ function bloodCanvas(kind,variant=0) {
     }
     // Jets break into elongated drops along local +X. Small satellites
     // around the pool run into its perimeter instead of making a circle.
-    for(let i=0;i<(pool?155:spray?590:64);i++){
+    for(let i=0;i<(pool?155:spray?590*amount:64);i++){
       const angle=rand()*turn
       const d=pool?77+rand()*43:18+rand()**1.4*100
       const r=.35+rand()**4*(pool?3.2:spray?2.8:6)*(1.3-d/150)
@@ -7126,7 +7127,7 @@ function bloodCanvas(kind,variant=0) {
         bias?Math.atan2(y*.6,Math.abs(x)):angle,rand()<.6?'#620511':'#910711',.48+rand()*.52)
     }
     if(spray){
-      for(let i=0;i<42;i++){
+      for(let i=0;i<42*amount;i++){
         const a=(rand()-.5)*(i%3?1.6:turn),length=24+rand()**2*84
         const w=.55+rand()**2*3.1,offset=(rand()-.5)*32
         for(let j=0;j<23;j++){
@@ -7140,22 +7141,58 @@ function bloodCanvas(kind,variant=0) {
   }
   return image
 }
-function bloodTexture(kind,variant) {
-  const map=new Jc(bloodTexture.images.get(kind+variant))
+function bloodTexture(kind,variant,half=false) {
+  const map=new Jc(bloodTexture.images.get(kind+variant+(half?'half':'')))
   map.colorSpace=Ut
   return map
 }
 function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,Mesh=pt}={},texture=bloodTexture) {
-  let group,plane,serial=0
+  let group,plane,serial=0,level=2
   if(texture===bloodTexture&&!bloodTexture.images){
     const images=bloodTexture.images=new Map()
     for(const kind of ['spray','run','pool','trail','mist','smear']){
       const count=['spray','run','pool'].includes(kind)?3:1
-      for(let i=0;i<count;i++)images.set(kind+i,bloodCanvas(kind,i))
+      for(let i=0;i<count;i++){
+        images.set(kind+i,bloodCanvas(kind,i))
+        if(kind==='spray'||kind==='run')images.set(kind+i+'half',bloodCanvas(kind,i,true))
+      }
     }
   }
   const maps=new Map(),wounds=new Map()
   const pools={mist:[],trail:[],drip:[],spray:[],run:[],pool:[]}
+  function setMap(mesh){
+    const {kind,variant}=mesh.userData
+    const half=level===1&&(kind==='spray'||kind==='run')
+    const key=kind+variant+(half?'half':'')
+    if(!maps.has(key))maps.set(key,texture(kind,variant,half))
+    mesh.material.map=maps.get(key)
+  }
+  // Use the original dimensions every time, so changing the slider back
+  // and forth preserves the age and the exact full-size footprint.
+  function footprint(mesh,age){
+    const {width,height,kind}=mesh.userData
+    const half=level===1
+    const factor=half?Math.SQRT1_2:1
+    if(kind==='pool'){
+      const spread=1-(1-Math.min(1,age/5))**3
+      mesh.scale.set(width*(.12+.88*spread)*factor,width*(.09+.69*spread)*factor,1)
+    }else if(kind==='smear'){
+      mesh.scale.set(width,height*(half?.5:1),1)
+    }else mesh.scale.set(width*factor,height*factor,1)
+    mesh.updateMatrixWorld()
+  }
+  function syncLevel(){
+    const next=s.settings?.bloodLevel??2
+    if(next===level)return
+    level=next
+    if(!group)return
+    group.visible=level!==0
+    if(!group.visible)return
+    for(const mesh of group.children){
+      if(mesh.name==='spray'||mesh.name==='run')setMap(mesh)
+      if(mesh.name==='pool'||mesh.name==='trail')footprint(mesh,s.timer-mesh.userData.time)
+    }
+  }
   function acquire(type,limit,kind=type){
     if(!group){
       group=new Group()
@@ -7167,8 +7204,6 @@ function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,Mesh=pt}
     const pool=pools[type]
     let mesh=pool.length<limit?null:pool.shift()
     const variant=kind==='spray'||kind==='pool'||kind==='run'?serial%3:0
-    const key=kind+variant
-    if(!maps.has(key))maps.set(key,texture(kind,variant))
     if(!mesh){
       mesh=new Mesh(plane,new MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false}))
       mesh.name=type
@@ -7177,8 +7212,8 @@ function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,Mesh=pt}
     pool.push(mesh)
     mesh.visible=true
     if(mesh.userData.run)mesh.userData.run.visible=false
-    mesh.userData={time:s.timer}
-    mesh.material.map=maps.get(key)
+    mesh.userData={time:s.timer,kind,variant}
+    setMap(mesh)
     mesh.material.opacity=1
     return mesh
   }
@@ -7244,9 +7279,8 @@ function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,Mesh=pt}
     const mesh=kind==='pool'?acquire('pool',10):acquire('trail',22,kind)
     mesh.position.set(p.x,floor+.006,p.z)
     mesh.rotation.set(-Math.PI/2,0,angle)
-    mesh.scale.set(width,height,1)
-    mesh.updateMatrixWorld()
-    return mesh
+    Object.assign(mesh.userData,{width,height})
+    footprint(mesh,0)
   }
   function location(actor){
     const injury=wounds.get(actor)
@@ -7259,7 +7293,8 @@ function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,Mesh=pt}
     const moved=lastDrip&&Math.hypot(lastDrip.x-x,lastDrip.z-z)>.65
     if(!impact){
       if(!actor.bleed||actor.ragdoll)return
-      if(lastDrip&&s.timer-lastDrip.time<(moved?.75:3.4))return
+      const interval=(moved?.75:3.4)*(level===1?2:1)
+      if(lastDrip&&s.timer-lastDrip.time<interval)return
     }
     const p=impact||location(actor)
     actor.lastDrip={x,z,time:s.timer}
@@ -7304,8 +7339,7 @@ function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,Mesh=pt}
       width*=fitBloodMark(support,along,across,width,width*.78)
     }
     if(width<.12)return
-    const mesh=mark(p,support?.point.y??floor,angle,width*.12,width*.09,'pool')
-    mesh.userData.width=width
+    mark(p,support?.point.y??floor,angle,width,width*.78,'pool')
   }
   function face(mesh,angle){
     mesh.quaternion.copy(s.camera.quaternion)
@@ -7326,6 +7360,8 @@ function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,Mesh=pt}
     face(mesh,angle+side*t*.32)
   }
   function hit(actor,point,dir){
+    syncLevel()
+    if(!level)return
     serial++
     trace(actor,point||actor)
     if(!point||!dir)return
@@ -7341,7 +7377,7 @@ function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,Mesh=pt}
     }
     if(injury.bone)injury.offset=injury.bone.worldToLocal(point.clone())
     wounds.set(actor,injury)
-    for(const side of [-1,1]){
+    for(const side of level===1?[1]:[-1,1]){
       const mesh=acquire('mist',6)
       Object.assign(mesh.userData,{point,dir,angle:serial*2.4+side,side})
       plume(mesh,0)
@@ -7349,6 +7385,8 @@ function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,Mesh=pt}
   }
   function update(){
     if(!group)return
+    syncLevel()
+    if(!level)return
     trace(s.p)
     if(s.enemy)trace(s.enemy)
     for(const [actor,injury] of wounds)settle(actor,injury)
@@ -7372,10 +7410,8 @@ function bloodEffects(s,{Group=In,PlaneGeometry=Rn,MeshBasicMaterial=Mt,Mesh=pt}
         }
         mesh.scale.set(.05,.075+age*.05,1)
         face(mesh,0)
-      }else if(mesh.name==='pool'&&mesh.scale.x<width){
-        const spread=1-(1-Math.min(1,age/5))**3
-        mesh.scale.set(width*(.12+.88*spread),width*(.09+.69*spread),1)
-        mesh.updateMatrixWorld()
+      }else if(mesh.name==='pool'&&mesh.scale.x<width*(level===1?Math.SQRT1_2:1)){
+        footprint(mesh,age)
       }else if(mesh.name==='run'&&mesh.scale.x<mesh.userData.length){
         mesh.scale.x=mesh.userData.length*(.06+.94*Math.min(1,age/2.4)**.7)
         mesh.updateMatrixWorld()
@@ -8615,7 +8651,7 @@ function aimMarkers(p) {
 }
 function aimFields(tr, choice, range, check) {
   const scale=(id,en,es)=>range(id,tr(en,es),25,180)
-  return `<div class="lookOptions">
+  return range('bloodLevel',tr('Blood','Sangre'),0,2)+`<div class="lookOptions">
     <h3>${tr('Sensitivity','Sensibilidad')}</h3>
     ${scale('sensitivity','Mouse','Ratón')}
     ${scale('padSensitivity','Right stick','Stick derecho')}
@@ -8644,6 +8680,7 @@ function bindAim(root, options, tr, save, pad) {
   const field=get('aimTrial'), grid=field.querySelector('div')
   const ring=field.querySelector('i'), cursor=field.querySelector('b')
   const view={settings:options, camera:{aspect:1},p:{}}
+  const bloodLabels=[tr('None','Nada'),tr('Half','Mitad'),tr('Full','Total')]
   function home(){
     view.freeAim=newAim()
     Object.assign(view.p,{yaw:0,pitch:0,swayX:0,swayY:0,ads:0})
@@ -8654,7 +8691,7 @@ function bindAim(root, options, tr, save, pad) {
     for(const input of root.querySelectorAll('input[type=range]')){
       const unit=input.id==='deadzoneRadius'?'°':
         ['verticalSensitivity','adsSensitivity','stickDeadzone'].includes(input.id)?'%':''
-      const label=input.value+unit
+      const label=input.id==='bloodLevel'?bloodLabels[input.valueAsNumber]:input.value+unit
       input.nextElementSibling.textContent=label
       input.setAttribute('aria-valuetext',label)
     }
@@ -8721,6 +8758,7 @@ function bindAim(root, options, tr, save, pad) {
   requestAnimationFrame(sample)
 }
 aimSettings(It);
+if(![0,1,2].includes(It.bloodLevel))It.bloodLevel=2;
 document.head.appendChild(document.createElement("style")).textContent="#aimDot{position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:white;box-shadow:0 0 2px #000;pointer-events:none}\n#hud #features{top:4vh}\n#details:has(#aimTrial){filter:none;--aim-blue:#97ceff}\n#details .sheet:has(#aimTrial){width:min(94vw,930px);padding:clamp(14px,3.2vh,36px) clamp(18px,3.25vw,50px);--size:clamp(16px,2.36vh,22px)}\n#details .fields:has(#aimTrial){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(18px,3vw,40px);padding:0 .45em .2em}\n#details .fields:has(#aimTrial)>.mrow{grid-column:1/-1}\n#details .fields:has(#aimTrial) .mrow:focus-within{background:#172b3d}\n#details .fields:has(#aimTrial) h3{color:var(--aim-blue);font:.75em/1.3 Mono;letter-spacing:.1em;text-transform:uppercase;margin:1.3em 0 .5em}\n#details .fields:has(#aimTrial) p{margin:.75em 0;font-size:max(13px,.79em);line-height:1.32}\n#details .fields:has(#aimTrial) output{width:5ch;flex:none;color:white}\n#details .fields:has(#aimTrial) input{accent-color:var(--aim-blue)}\n#details .fields:has(#aimTrial) input[type=range]{width:min(13vw,146px);min-width:50px}\n#details .fields:has(#aimTrial) .adjust{gap:.3em;max-width:57%}\n#details #resetAim{font-size:.9em;color:#fff;border:1px solid #ffffff66;padding:.4em .85em;min-height:32px}\n#details #resetAim:is(:hover,:focus){background:#234059;outline:1px solid var(--aim-blue)}\n#aimTrial{position:relative;width:100%;height:clamp(82px,14vh,150px);cursor:crosshair;touch-action:none;overflow:hidden;border:1px solid #70869c78;background:#0d1823;user-select:none}\n.trialGrid{position:absolute;inset:0;background-image:radial-gradient(circle,#8aaccb88 1.1px,transparent 1.35px);background-size:16px 16px}\n#aimTrial i,#aimTrial b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:1;border-radius:50%;pointer-events:none}\n#aimTrial i{background:#79b5eb14;border:1px dashed #9ad2ffbc}\n#aimTrial b{width:5px;background:#fff;box-shadow:0 0 0 4px #102030,0 0 0 5px #90caff}\n#details .fields .tryHint{color:#b9dafa}\n@media(max-width:740px){\n  #details .fields:has(#aimTrial){display:block}\n  #details .fields:has(#aimTrial) input[type=range]{width:min(32vw,160px)}\n  #details .fields:has(#aimTrial) h3{margin:1em 0 .35em}\n}\n";
 const resolution=(function resolutionControl() {
   const widths = [704, 800, 896, 1024, 1152, 1280]

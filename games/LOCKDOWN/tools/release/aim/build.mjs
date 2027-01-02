@@ -28,6 +28,7 @@ export function patchAim(source) {
   replace(init,[
     aimSettings,newAim,recoverRecoil,constrainAim,lookInput,aimDirection,projectAim,laserTrace,railLaser,placeReticle,aimMarkers,aimFields,bindAim,
     'aimSettings(It);',
+    'if(![0,1,2].includes(It.bloodLevel))It.bloodLevel=2;',
     'document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(style)+';',
     init
   ].join('\n'))
@@ -36,6 +37,10 @@ export function patchAim(source) {
   replace('h.hidden=!1,o("done").onclick=Je=>se(!Je.detail)',
     'h.hidden=!1,B==="gameplay"&&bindAim(h,e,C,t,$e),o("done").onclick=Je=>se(!Je.detail)')
   replace('Me.valueAsNumber+=Je;', 'Me.valueAsNumber+=Je*(Number(Me.step)||1);')
+  // Native range events can run the field's refresh before bubbling up
+  // here. Let bindAim own the text of labelled outputs.
+  replace('j.type==="range"&&(j.nextElementSibling.textContent=j.value)',
+    'j.type==="range"&&!j.hasAttribute("aria-valuetext")&&(j.nextElementSibling.textContent=j.value)')
   replace('function Sh(){try{localStorage.lockdownSettings',
     'function Sh(){if(De?.freeAim)constrainAim(De);try{localStorage.lockdownSettings')
 

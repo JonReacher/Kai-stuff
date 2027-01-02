@@ -71,6 +71,16 @@ def check(browser, mode, url):
     try:
         page.goto(url)
         gameplay('actions')
+        assert page.input_value('#bloodLevel') == '2'
+        assert page.text_content('[for=bloodLevel] output') == 'Full'
+        page.focus('#bloodLevel')
+        page.evaluate("aimTest().navigate('left')")
+        assert page.get_attribute('#bloodLevel', 'aria-valuetext') == 'Half'
+        assert page.text_content('[for=bloodLevel] output') == 'Half'
+        page.keyboard.press('ArrowLeft')
+        assert page.text_content('[for=bloodLevel] output') == 'None'
+        page.keyboard.press('ArrowRight')
+        assert page.text_content('[for=bloodLevel] output') == 'Half'
         assert page.input_value('#touchSensitivity') == '108'
         assert page.input_value('#deadzoneAim') == 'off'
         assert not page.is_checked('#tinyDot')
@@ -96,6 +106,7 @@ def check(browser, mode, url):
         back()
         page.reload()
         gameplay('actions')
+        assert page.input_value('#bloodLevel') == '1'
         assert page.is_checked('#tinyDot')
         assert [page.input_value('#'+key) for key in ['sensitivity', 'padSensitivity', 'touchSensitivity',
                 'adsSensitivity', 'verticalSensitivity', 'stickDeadzone', 'deadzoneRadius', 'deadzoneAim']] == [
@@ -202,6 +213,10 @@ def check(browser, mode, url):
 
         page.keyboard.press('Backquote')
         gameplay('pauseList')
+        assert page.text_content('[for=bloodLevel] output') == 'Half'
+        change('bloodLevel', 0)
+        assert page.text_content('[for=bloodLevel] output') == 'None'
+        assert page.evaluate('aimTest().s.settings.bloodLevel') == 0
         page.select_option('#deadzoneAim', 'always')
         change('deadzoneRadius', 6)
         shot('pause')
@@ -287,6 +302,7 @@ def check(browser, mode, url):
         page.keyboard.press('Backquote')
         gameplay('pauseList')
         page.click('#resetAim')
+        assert page.input_value('#bloodLevel') == '0'
         assert not page.is_checked('#tinyDot')
         assert page.input_value('#deadzoneAim') == 'off'
         assert page.input_value('#sensitivity') == '95'

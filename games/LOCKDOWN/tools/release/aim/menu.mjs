@@ -2,7 +2,7 @@
 // handler, including its keyboard, controller, translation and save paths.
 export function aimFields(tr, choice, range, check) {
   const scale=(id,en,es)=>range(id,tr(en,es),25,180)
-  return `<div class="lookOptions">
+  return range('bloodLevel',tr('Blood','Sangre'),0,2)+`<div class="lookOptions">
     <h3>${tr('Sensitivity','Sensibilidad')}</h3>
     ${scale('sensitivity','Mouse','Ratón')}
     ${scale('padSensitivity','Right stick','Stick derecho')}
@@ -32,6 +32,7 @@ export function bindAim(root, options, tr, save, pad) {
   const field=get('aimTrial'), grid=field.querySelector('div')
   const ring=field.querySelector('i'), cursor=field.querySelector('b')
   const view={settings:options, camera:{aspect:1},p:{}}
+  const bloodLabels=[tr('None','Nada'),tr('Half','Mitad'),tr('Full','Total')]
   function home(){
     view.freeAim=newAim()
     Object.assign(view.p,{yaw:0,pitch:0,swayX:0,swayY:0,ads:0})
@@ -42,7 +43,7 @@ export function bindAim(root, options, tr, save, pad) {
     for(const input of root.querySelectorAll('input[type=range]')){
       const unit=input.id==='deadzoneRadius'?'°':
         ['verticalSensitivity','adsSensitivity','stickDeadzone'].includes(input.id)?'%':''
-      const label=input.value+unit
+      const label=input.id==='bloodLevel'?bloodLabels[input.valueAsNumber]:input.value+unit
       input.nextElementSibling.textContent=label
       input.setAttribute('aria-valuetext',label)
     }

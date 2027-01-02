@@ -2,7 +2,9 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,447,890 bytes**. Its SHA-256 is `c3636e09ee48e1a1f1ba5eaa218c8da90ba14fe864e040ad6e27593258711a5e`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,449,522 bytes**. Its SHA-256 is `69f92cb6db13dadb3e4d6664a8578521be347931dc133e9c15a58ab2760a509c`.
+
+**Settings → Gameplay → Blood** is available from the title and pause menus. The saved `bloodLevel` values are 2 for Full (default), 1 for Half and 0 for None. Half reduces droplet counts, wall runs, mist, drip frequency and puddle area while preserving opacity. None hides existing marks and skips new effects. The wound simulation is independent of this setting.
 
 The [blood effects](tools/release/incident/blood.mjs) trace up to 10 m from the hit along the connecting shot. The mall uses the original instance transforms before WebGL visibility culling. The restaurant uses the current door transforms. Spray follows the shot across the surface and drips run down the face. A falling character leaves smears and a slowly spreading pool at the wounded joint. Both renderers reuse the same generated artwork. The [projection tests](tools/blood.test.mjs) cover impact height, angle, cover, moving doors, floors and pool growth.
 
@@ -147,6 +149,7 @@ sha256sum Lockdown.html
 | Gunplay, containment and barricade | 87,435,840 | `413c94d6fba616c32702fbea811de126a7fae2d58c2f257b81d758bbbb858501` |
 | Handoff, bleeding and recoil | 87,436,780 | `aad7baa3cb3657984070828d16262441bfca267a8a8bf1e0c2b72fe97f2dc742` |
 | Directional blood effects | 87,447,890 | `c3636e09ee48e1a1f1ba5eaa218c8da90ba14fe864e040ad6e27593258711a5e` |
+| Blood level slider | 87,449,522 | `69f92cb6db13dadb3e4d6664a8578521be347931dc133e9c15a58ab2760a509c` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

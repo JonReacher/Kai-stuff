@@ -5,8 +5,8 @@ import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified directional blood effects build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'c3636e09ee48e1a1f1ba5eaa218c8da90ba14fe864e040ad6e27593258711a5e')
+test('The offline release matches the verified blood level slider build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'69f92cb6db13dadb3e4d6664a8578521be347931dc133e9c15a58ab2760a509c')
 })
 test('The HUD has no compass, location strip, stance indicator or crosshair, and the tiny dot starts hidden',()=>{
  const hud=html.slice(html.indexOf('<section id="hud"'),html.indexOf('</section>'))

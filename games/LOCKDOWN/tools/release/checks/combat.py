@@ -60,7 +60,10 @@ def check(browser, mode):
         shot = page.evaluate("""()=>{
           const {s,rig,draw}=check(),p=s.p,e=s.enemy
           Object.assign(p,{x:-11.3,z:4.84,yaw:-Math.PI/2,pitch:0})
-          e.cool=10
+          // Keep this injury and handoff fixture out of a random firefight.
+          // Acquiring a target shortens cool to the reaction time. The
+          // reload clock survives that transition and gates return fire.
+          e.reloadTime=10
           for(let i=0;i<21;i++)s.tick(.05,{KeyF:true,aim:true})
           for(let i=0;i<40&&!s.visible(e);i++)s.tick(.05,{aim:true})
           s.tick(.05,{aim:true})

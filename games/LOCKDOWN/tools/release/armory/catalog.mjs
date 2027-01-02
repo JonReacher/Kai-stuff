@@ -41,12 +41,12 @@ export const catalog={
       note:['A wide beam lights nearby cover and doorways. It dims when sprinting or reloading.','Un haz amplio ilumina las zonas cercanas y las puertas. Se atenúa al correr o recargar.']},
     {id:'comp',name:'Compensator',es:'Compensador',slot:'barrel',price:109,kick:.8,
       note:['Reduces muzzle rise by 20% on each shot.','Reduce un 20% la elevación del arma al disparar.']},
-    {id:'shortcan',name:'Short suppressor',es:'Silenciador corto',slot:'barrel',price:269,suppressed:true,kick:.94,ads:.98,
-      note:['Reduces flash and report with a small aim speed penalty. Suspects still hear shots.','Reduce el fogonazo y el ruido con poca pérdida de velocidad. El sospechoso aún oye los disparos.']},
-    {id:'longcan',name:'Long suppressor',es:'Silenciador largo',slot:'barrel',price:379,suppressed:true,kick:.87,ads:.92,
-      note:['Reduces flash, report and recoil. The longer barrel takes more time to raise.','Reduce el fogonazo, el ruido y el retroceso. El cañón largo tarda más en subir.']},
-    {id:'shroud',name:'Rail suppressor',es:'Silenciador de riel',slot:'barrel',price:449,suppressed:true,kick:.80,ads:.85,
-      note:['The heaviest suppressor reduces recoil by 20%. The lower rail accepts lights except on the .38.','El silenciador más pesado reduce el retroceso un 20 %. El riel inferior admite linternas salvo en el .38.']}
+    {id:'shortcan',name:'Short suppressor',es:'Silenciador corto',slot:'barrel',price:269,suppressed:true,
+      note:['Quieter report. Tightens shotgun patterns by 5%. Suspects still hear shots.','Disparo más silencioso. Reduce la dispersión de la escopeta un 5 %. Los sospechosos aún oyen los disparos.']},
+    {id:'longcan',name:'Long suppressor',es:'Silenciador largo',slot:'barrel',price:379,suppressed:true,
+      note:['Quieter report. Tightens shotgun patterns by 5%. Suspects still hear shots.','Disparo más silencioso. Reduce la dispersión de la escopeta un 5 %. Los sospechosos aún oyen los disparos.']},
+    {id:'shroud',name:'Rail suppressor',es:'Silenciador de riel',slot:'barrel',price:449,suppressed:true,
+      note:['Quieter report. Tightens shotgun patterns by 5%. Suspects still hear shots.','Disparo más silencioso. Reduce la dispersión de la escopeta un 5 %. Los sospechosos aún oyen los disparos.']},
   ]
 }
 

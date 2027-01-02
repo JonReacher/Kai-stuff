@@ -39,10 +39,16 @@ export function incidentTrack() {
       events.push({time:t, text, minor})
     }
 
-    if (lot && !frames.length) log(s.barricade?.house?'Maple Lantern House · Hostage rescue':s.barricade?'McDonald’s · Barricaded suspect':'South parking')
+    if (lot && !frames.length) log(s.barricade?.gym?'Westbridge Gym · Clear the building':s.barricade?.house?'Maple Lantern House · Hostage rescue':s.barricade?'McDonald’s · Barricaded suspect':'South parking')
     if (!lot && prior.lot !== false) log('Entered Westbridge Mall')
     if (!lot && prior.lot === false && prior.up !== (p.y >= 2.8))
       log(p.y >= 2.8 ? 'Reached upper gallery' : 'Returned to ground floor')
+    if(s.barricade?.gym){
+      if(s.barricade.reports>(prior.reports||0))log('Civilian reported to dispatch')
+      prior.reports=s.barricade.reports
+      if(s.barricade.exploded&&!prior.blast)log('Vest detonated')
+      prior.blast=s.barricade.exploded
+    }
     if (s.called > (prior.called || 0)) log('Directed to exit · +' + (s.called - (prior.called || 0)))
     if (s.witness && s.witness.until !== prior.witness) log('Witness · ' + s.witness.text, true)
     if (heard != null && heard !== prior.heard && t - lastShots[0] > 2) {
@@ -62,7 +68,7 @@ export function incidentTrack() {
     if (s.evacuated === 37 && prior.evacuated !== 37) log('All civilians evacuated')
     if (s.result && s.result !== prior.result) log(s.result)
     if (post?.secured && !prior.secured) log('Scene secured')
-    if (post?.medical && !prior.medical) log('Medical assistance requested')
+    if (post?.medical && !prior.medical && !s.barricade?.gym) log('Medical assistance requested')
     if (post?.reported && !post.medical && !prior.reported) log('All clear reported')
     if (post && s.finished && p.hp>0) log('Handed over')
 
@@ -94,13 +100,13 @@ export function incidentTrack() {
     const point = (a, i) => {
       dots[i] = Math.round(100*a.x)
       dots[i+1] = Math.round(100*a.z)
-      dots[i+2] = +(a.y >= 2.8) | (a.state === 'down' ? 2 : 0) | (a.root?.visible === false ? 4 : 0)
+      dots[i+2] = +(a.y >= 2.8) | (a.state === 'down' ? 2 : 0) | (!s.barricade?.gym && a.root?.visible === false ? 4 : 0)
     }
     point(p, 0)
     for (let i=0; i<s.actors.length; i++) point(s.actors[i], (i+1)*3)
     const last = frames[frames.length-1]
     if (last?.time === t) frames.pop()
-    const doors=s.barricade?Float32Array.from(s.lot.doors,door=>door.rotation.y):null
+    const doors=s.barricade?Float32Array.from(s.lot.doors,door=>door.userData?.progress??door.rotation.y):null
     frames.push({time:t, lot, dots, yaw:p.yaw, evacuated:s.evacuated, losses:s.losses,
       shots:p.shot, heard, fired:prior.fired, called:s.called, doors})
   }
@@ -188,9 +194,9 @@ function replayViewer(track) {
     <header><h2 id="replayTitle">Mission replay</h2><b class="speed">5×</b><button class="return">‹ Debrief</button></header>
     <div class="body">
     <div class="plan">
-      <div class="surface"><canvas aria-label="${s.barricade?.house?'Recorded positions at Maple Lantern House':s.barricade?'Recorded officer and suspect positions at McDonald’s':'Recorded officer, suspect and civilian positions'}"></canvas></div>
+      <div class="surface"><canvas aria-label="${s.barricade?.gym?'Recorded positions at Westbridge Gym':s.barricade?.house?'Recorded positions at Maple Lantern House':s.barricade?'Recorded officer and suspect positions at McDonald’s':'Recorded officer, suspect and civilian positions'}"></canvas></div>
       <div class="key"><span><b style="color:#69bcff">▲</b> Officer</span><span><b style="color:#ff856f">◆</b> Suspect</span>
-        ${s.barricade&&!s.barricade.house?'':'<span><b style="color:#ffe1a0">●</b> Civilian</span>'}
+        ${s.barricade&&!s.barricade.house&&!s.barricade.gym?'':'<span><b style="color:#ffe1a0">●</b> Civilian</span>'}
         <span><b style="color:#70ddbc">▬</b> ${s.barricade?'Door':'Exit'}</span></div>
     </div>
     <aside>
@@ -241,7 +247,7 @@ function replayViewer(track) {
         px=(_,x)=>width/2+(x-(minX+maxX)/2)*scale
         pz=z=>(height+top-10*dpr)/2+(z-(minZ+maxZ)/2)*scale
         bg.fillStyle='#d7e3ea'
-        bg.fillText(s.barricade.house?'Maple Lantern House':'McDonald’s',width/2,caption*1.4)
+        bg.fillText(s.barricade.gym?'Westbridge Gym':s.barricade.house?'Maple Lantern House':'McDonald’s',width/2,caption*1.4)
         return
       }
       for (let floor=0; floor<(lot ? 1 : 2); floor++) {
@@ -317,7 +323,7 @@ function replayViewer(track) {
         const x = px(flags&1,mix(i)), z = pz(mix(i+1)), r = radius
         ctx.save()
         ctx.translate(x,z)
-        const hostile=i===3||s.barricade?.house&&i>0&&i<=9
+        const hostile=s.barricade?.gym?i>0&&i<=3*s.barricade.threats.length:i===3||s.barricade?.house&&i>0&&i<=9
         ctx.fillStyle = i===0 ? '#69bcff' : hostile ? '#ff856f' : '#ffe1a0'
         if (i <= 3) {
           const age = time - (i === 3 ? a.heard : a.fired)

@@ -169,7 +169,7 @@ test('All ten weapons buy their own compatible parts and replace only the matchi
     assert.equal(kit.mag,gun.mag+(revolver?0:5))
     assert.equal(kit.reserve,gun.mag*4)
     assert.equal(kit.light,revolver?undefined:'flood')
-    assert.ok(kit.suppressed&&kit.kick<loadout(catalog,c.state,gun.id,[]).kick&&kit.ads<gun.ads)
+    assert.ok(kit.suppressed&&kit.kick===loadout(catalog,c.state,gun.id,[]).kick&&kit.ads<gun.ads)
     assert.ok(c.toggle('optic'))
     assert.equal(c.toggle('compact'),!revolver)
     assert.ok(c.toggle('comp'))

@@ -34,6 +34,7 @@ export function gamePacks(){
     ...unzipSync(data),...unzipSync(readFileSync(new URL('restaurant/lighting.bin',import.meta.url)))
   }))
   add('house','house/house.bin')
+  add('gym','gym/gym.bin')
   for(const {id} of catalog.guns)if(id!=='revolver')add(id,'armory/models/'+id+'.bin',withFastIndices)
   return {html:blocks.join(''),source:'const gamePackNames='+JSON.stringify(names)+';\n'+loadGamePack+'\n'}
 }

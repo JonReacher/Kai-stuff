@@ -1,4 +1,5 @@
 import {patchRagdoll} from './ragdoll.mjs'
+import {patchGym} from '../gym/build.mjs'
 import {patchHouse} from '../house/build.mjs'
 import fs from 'node:fs'
 import {gamePacks} from '../packs.mjs'
@@ -26,7 +27,7 @@ const start=html.indexOf(opening)+opening.length
 const end=html.indexOf('</script>',start)
 if(start<opening.length || end<=start)throw Error('Missing laptop module')
 let program=html.slice(start,end)
-for(const patch of [patchAudio,patchSurrender,patchMission,patchTutorial,patchReplay,patchRetry,patchRestaurant,patchRestaurantSpace,patchArmory,patchView,patchSupplied,patchRestaurantScene,patchAim,patchBallistics,patchWounds,patchFlash,patchDisplays,patchGraphics,patchHouse,patchRagdoll])program=patch(program)
+for(const patch of [patchAudio,patchSurrender,patchMission,patchTutorial,patchReplay,patchRetry,patchRestaurant,patchRestaurantSpace,patchArmory,patchView,patchSupplied,patchRestaurantScene,patchAim,patchBallistics,patchWounds,patchFlash,patchDisplays,patchGraphics,patchHouse,patchRagdoll,patchGym])program=patch(program)
 program=program.replaceAll('\r\n','\n')
 if(/<\/script/i.test(program))throw Error('Unexpected script terminator')
 const packs=gamePacks()

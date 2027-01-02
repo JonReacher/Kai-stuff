@@ -5,8 +5,8 @@ import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified sound mix build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'9a48fdfab6e1924874753b895a307faca3d00425c4e591eadd744191a000b440')
+test('The offline release matches the verified gym build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'15caf827118b342c50ed0878d3de0b90c35424fe7bb3cd1988f697426dbe81d5')
 })
 test('The embedded effects bank has distinct, audible, non-overlapping PCM clips',()=>{
  const bank=fs.readFileSync(new URL('./release/incident/weapons.wav',import.meta.url))
@@ -76,14 +76,14 @@ test('Suspect profiles retain the new M1897 damage and original models and firin
 })
 test('Each selectable pack is embedded offline and loads independently on a host',()=>{
  const packs=[...html.matchAll(/<script type="text\/plain" id="(pack-([a-z0-9]+)-([a-f0-9]{12}))">([^<]+)<\/script>/g)]
- const ids=['gear','restaurant','house',...catalog.guns.map(g=>g.id).filter(id=>id!=='revolver')]
+ const ids=['gear','restaurant','house','gym',...catalog.guns.map(g=>g.id).filter(id=>id!=='revolver')]
  assert.deepEqual(packs.map(m=>m[2]),ids)
  for(const [,name,id,hash,base64] of packs){
    const data=Buffer.from(base64,'base64')
-   const folder=id==='house'||id==='restaurant'?id:id==='gear'?'armory':'armory/models'
+   const folder=id==='gym'||id==='house'||id==='restaurant'?id:id==='gear'?'armory':'armory/models'
    assert.equal(createHash('sha256').update(data).digest('hex').slice(0,12),hash)
    const master=fs.readFileSync(new URL('./release/'+folder+'/'+id+'.bin',import.meta.url))
-   if(id==='gear'||id==='house')assert.ok(data.equals(master))
+   if(id==='gear'||id==='house'||id==='gym')assert.ok(data.equals(master))
    else{
      const files=unzipSync(data),original=unzipSync(master)
      if(id==='restaurant'){

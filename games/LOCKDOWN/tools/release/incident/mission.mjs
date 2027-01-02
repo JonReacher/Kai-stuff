@@ -45,13 +45,14 @@ export function scoreMissionPay(grade) {
 
 export function scoreMission(s) {
   const peaceful=s.result==='Suspect surrendered'
-  const success=peaceful || s.result==='Suspect downed' || s.result==='Threat stopped'
+  const success=s.result==='Gym secured' || peaceful || s.result==='Suspect downed' || s.result==='Threat stopped'
   const seconds=responseSeconds(s)
-  const speed=success ? responsePoints(seconds) : 0
+  // The full gym sweep has an eight-minute par, including the five reports.
+  const speed=success ? responsePoints(s.barricade?.gym?seconds/16:seconds) : 0
   const safety=Math.max(0,40-15*s.losses)
   const resolution=success ? 20 : 0
   // Only an observed reversal counts. A planned feint is still hidden.
-  const restrained=s.barricade?.rescued || peaceful || s.post?.wasSurrendered || Number.isFinite(s.enemy?.feintedAt)
+  const restrained=s.barricade?.gym || s.barricade?.rescued || peaceful || s.post?.wasSurrendered || Number.isFinite(s.enemy?.feintedAt)
   const restraint=success && restrained && !s.post?.shotAfterSurrender ? 10 : 0
   const care=(s.post?.secured ? 5 : 0)+(s.post?.reported ? 5 : 0)
   const total=resolution+safety+restraint+care+speed
@@ -132,7 +133,9 @@ function debrief(s) {
   const remaining=Math.max(0,37-s.evacuated-s.losses)
   const report=s.post?.medical ? 'Medical requested' : s.post?.reported ? 'All clear reported' : 'Report pending'
   const secured=s.post?.secured ? (s.post.surrendered?'Custody confirmed':'Weapon secured') : 'Team to secure scene'
-  const summary=score.success ? (s.barricade?.house?'Hostage rescued · ':'')+secured+' · '+report :
+  const gym=s.barricade?.gym?s.barricade:null
+  const summary=gym?(score.success?'All threats stopped. Dispatch received every casualty report.':
+    'Use cover between rooms. Keep your distance from the suspect in the red vest.'):score.success ? (s.barricade?.house?'Hostage rescued · ':'')+secured+' · '+report :
     s.barricade?.house ? (s.losses?'The hostage did not survive.':'The hostage rescue was not completed.') :
     s.result==='Friendly fire' ? 'A civilian was hit by your shot.' :
     s.result==='Civilians lost' ? 'Three civilians were lost.' :
@@ -140,7 +143,11 @@ function debrief(s) {
       'You bled out. Get behind cover and stop the bleeding.' : 'You bled out with no medical supplies left.') :
     'Use cover to break sightlines. Hold <span id="surrenderButton">'+Zt.name('use',$e.using)+'</span> within 15 m to request surrender.'
   const part=(label,value,max)=>'<div>'+label+'<b>'+value+' / '+max+'</b></div>'
-  const stats=s.barricade?.house?[
+  const stats=gym?[
+    ['Location','Westbridge Gym'],['Suspects stopped',gym.threats.filter(a=>a.ragdoll).length+' / '+gym.threats.length],
+    ['Reports to dispatch',gym.reports+' / '+gym.casualties.length],
+    ['Total time',hE(s.timer)],['Shots fired',p.shot],['Officer health',p.hp+'%']
+  ]:s.barricade?.house?[
     ['Location','Maple Lantern House'],['Incident','Hostage rescue'],
     ['Suspects stopped',s.barricade.threats.filter(a=>a.ragdoll).length+' / 3'],
     ['Total time',hE(s.timer)],['Shots fired',p.shot],['Officer health',p.hp+'%']
@@ -157,7 +164,7 @@ function debrief(s) {
     '<div id="scoreLine"><strong>'+score.grade+'</strong><div><span>Mission score</span><b>'+score.total+' / 100</b></div>'+
     '<div class="ledger">'+part('Resolved',score.resolution,20)+part(s.barricade?'Scene safety':'Civilian safety',score.safety,40)+
     part('Response '+hE(score.seconds),score.speed,20)+
-    part(s.barricade?.house?'Rescue':'Restraint',score.restraint,10)+part('Aftercare',score.care,10)+'</div></div>'+
+    part(gym?'Sweep':s.barricade?.house?'Rescue':'Restraint',score.restraint,10)+part('Aftercare',score.care,10)+'</div></div>'+
     '<div id="missionPay"><span>Earned <b>$'+score.payout+'</b></span><span>Balance <b>$'+
     balance.toLocaleString('en-US')+'</b></span></div>'+
     (career.saved===false ? '<div class="saveWarning">Browser storage unavailable. Progress lasts only in this tab.</div>' : '')+
@@ -170,7 +177,8 @@ function incidentInterface() {
   style.textContent=`
   #witness{position:absolute;top:23%;left:50%;transform:translateX(-50%);background:#0a1018e0;border-left:2px solid var(--accent);padding:.5em .9em;font:600 clamp(16px,1.5vw,23px) Barlow;white-space:nowrap}
   #witness:before{content:'WITNESS';font:12px Mono;letter-spacing:.11em;color:var(--accent-light);margin-right:12px}
-  #witness:empty{display:none}
+  #witness:empty,#gymStatus:empty{display:none}
+  #gymStatus{position:absolute;top:4vh;left:3vw;padding:9px 13px;border-left:3px solid var(--accent);background:#101922d9;font:clamp(10px,1.62vh,14px) Mono;letter-spacing:.05em;color:#e2f2ff}
   #hud.ordering #prompt{top:26%;font-size:clamp(13px,2vh,17px)}
   #hud.aftercare #prompt{white-space:normal;width:max-content;max-width:88vw}
   #panel article:has(#incidentResult){width:min(520px,94vw);padding:clamp(16px,3vh,30px);touch-action:pan-y}
@@ -204,7 +212,9 @@ function incidentInterface() {
   document.head.append(style)
   const msg=document.createElement('div')
   msg.id='witness'
-  document.getElementById('hud').append(msg)
+  const gym=document.createElement('div')
+  gym.id='gymStatus'
+  document.getElementById('hud').append(msg,gym)
 }
 
 export function patchMission(source) {

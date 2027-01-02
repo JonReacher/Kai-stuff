@@ -29,8 +29,8 @@ test('Armory figures come from the firing, reload, aim and recoil settings on th
     assert.equal(full.reserve,base.reserve)
     assert.equal(base.recoil,.034*(gun.kick*1.35))
     assert.equal(full.recoil,.034*full.kick)
-    assert.ok(Math.abs(full.recoil/base.recoil-.87)<1e-12)
-    assert.ok(Math.abs(full.aimRate/base.aimRate-.96*(revolver?1:.98)*.92)<1e-12)
+    assert.equal(full.recoil,base.recoil)
+    assert.ok(Math.abs(full.aimRate/base.aimRate-.96*(revolver?1:.98))<1e-12)
     const session=scene(0,full.reserve)
     startPlayerReload(session,full)
     assert.equal(session.p.loading,full.reload)
@@ -97,5 +97,14 @@ test('Reload cues follow the magazine, cylinder and shell animations at differen
     assert.deepEqual(cues('benelli'),['shell2'])
     assert.deepEqual(cues('benelli',false),['shell'])
     assert.deepEqual(cues('g17',true,20),[])
+  }
+})
+
+test('All suppressors preserve handling, rate of fire and damage',()=>{
+  for(const gun of catalog.guns)for(const barrel of ['shortcan','longcan','shroud']){
+    const stock=kit(gun.id),can=kit(gun.id,[barrel])
+    assert.ok(can.suppressed)
+    assert.equal(can.gun.damage,stock.gun.damage)
+    for(const key of ['kick','recoil','aimRate','ads','delay','reload'])assert.equal(can[key],stock[key])
   }
 })

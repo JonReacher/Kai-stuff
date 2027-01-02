@@ -2,11 +2,13 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **104,323,837 bytes**. Its SHA-256 is `9a48fdfab6e1924874753b895a307faca3d00425c4e591eadd744191a000b440`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **104,701,372 bytes**. Its SHA-256 is `15caf827118b342c50ed0878d3de0b90c35424fe7bb3cd1988f697426dbe81d5`.
 
-The [sound mixer](tools/release/incident/audio.mjs) uses 70 edited clips generated with OpenAI Sound, including layers from the earlier weapon bank. The [bank](tools/release/incident/weapons.wav) uses a 44-byte WAV header and mono 44.1 kHz PCM16 samples. The [clip map](tools/release/incident/weapons.json) stores offsets and durations in seconds. Keep the WAV header format and clip keys when editing the bank. The mixer reads PCM directly, so remove extra metadata chunks before replacing the file.
+Choose **Deploy → Location → Westbridge Gym**. The [gym pack](tools/release/gym/gym.bin) holds the source wall coordinates, court footprint and floor texture. [Layout](tools/release/gym/layout.mjs) supplies geometry and collision from the same plan. [Space](tools/release/gym/space.mjs) handles doors, the map and spawn selection. [Mission](tools/release/gym/mission.mjs) manages the sweep, casualty reports, armor, vest and handoff. See the [player guide](README.md#westbridge-gym).
 
-Each weapon family has three stock reports and two suppressed reports. The short, long and rail suppressors retain 79%, 63% and 71% of the direct gain respectively, with different frequency cutoffs. The room adds short reflections and a diffuse tail. Reloads follow the simulation clock, so firing and first aid can interrupt later cues. The three Sound sliders feed a shared output limiter. Footsteps use distance after collision resolution, with per-actor sample variation and a separate running layer. Indoor and outdoor ambience crossfade at the listener.
+The [sound mixer](tools/release/incident/audio.mjs) uses 71 edited clips generated with OpenAI Sound, including a new blast. The suppressed takes use short, filtered versions of the corresponding stock transients and a mechanical action layer. The [bank](tools/release/incident/weapons.wav) uses a 44-byte WAV header and mono 44.1 kHz PCM16 samples. The [clip map](tools/release/incident/weapons.json) stores offsets and durations in seconds. Keep the WAV header format and clip keys when editing the bank. The mixer reads PCM directly, so remove extra metadata chunks before replacing the file.
+
+Each weapon family has three stock reports and two suppressed reports. The short, long and rail suppressors retain about 61%, 49% and 54% of the direct gain respectively, with different frequency cutoffs. The room adds short reflections and a diffuse tail. Reloads follow the simulation clock, so firing and first aid can interrupt later cues. The three Sound sliders feed a shared output limiter. Footsteps use distance after collision resolution, with per-actor sample variation and a separate running layer. Indoor and outdoor ambience crossfade at the listener.
 
 The **Colt 1911** is available in the Armory and Sandbox. It uses the supplied `colt_1911.glb` with a separate slide, trigger and magazine. The [importer](tools/release/armory/sidearms.py) aligns the sights and identifies parts by connected geometry. To regenerate only this pistol, run `python3 tools/release/armory/models.py /path/to/weapon-files m1911` followed by `ONLY=m1911 python3 tools/release/armory/thumbnails.py`.
 
@@ -14,7 +16,7 @@ The **Colt 1911** is available in the Armory and Sandbox. It uses the supplied `
 
 The [blood effects](tools/release/incident/blood.mjs) trace up to 10 m from the hit along the connecting shot. The mall uses the original instance transforms before WebGL visibility culling. The restaurant uses the current door transforms. Spray follows the shot across the surface and drips run down the face. A falling character leaves smears and a slowly spreading pool at the wounded joint. Both renderers reuse the same generated artwork. The [projection tests](tools/blood.test.mjs) cover impact height, angle, cover, moving doors, floors and pool growth.
 
-The [wound simulation](tools/release/incident/wounds.mjs) applies one wound per shot after all pellet hits are counted. [Weapon damage](tools/release/armory/catalog.mjs) uses a 100 HP scale. The [downed state](README.md#damage-and-downed-suspects) starts at 27 HP for suspects and bleeding officers. The [first aid controls](README.md#bleeding-and-first-aid) work during combat and handoff. The [muzzle flashes](tools/release/incident/flash.mjs) use a brief bloom on CPU and WebGL. The [laser](tools/release/aim/laser.mjs) joins the projected rail emitter to the sight ray. [Recoil](tools/release/armory/view.mjs) moves the gun and hands back together.
+The [wound simulation](tools/release/incident/wounds.mjs) applies one wound per shot after all pellet hits are counted. [Weapon damage](tools/release/armory/catalog.mjs) uses a 100 HP baseline or 120 HP with armor. A single head or neck hit is lethal. The [downed state](README.md#damage-and-downed-suspects) starts at 27 HP for suspects and bleeding officers. The [first aid controls](README.md#bleeding-and-first-aid) work during combat and handoff. The [muzzle flashes](tools/release/incident/flash.mjs) use a brief bloom on CPU and WebGL. The [laser](tools/release/aim/laser.mjs) joins the projected rail emitter to the sight ray. [Recoil](tools/release/armory/view.mjs) moves the gun and hands back together.
 
 [Aim and sensitivity](README.md#aim-and-sensitivity) covers the shared title and pause menu, separate input rates, stick filtering and optional weighted aim that returns to center. The [aim code](tools/release/aim/) uses one projected point for the sights, targeting ray and HUD. The [graphics pass](tools/release/graphics/) adds the fitted lights, CPU row culling and mall finishes. Fast and CPU use alternative triangle indices generated with meshoptimizer at build time. Original retains all of the packaged geometry.
 
@@ -30,6 +32,7 @@ The Node tests cover stock and fully fitted weapons in both detail levels, contr
 
 ```sh
 ALL_LOADOUTS=1 node --test tools/view.test.mjs  # Optional full check of 2,725 builds at both detail levels
+MODE="CPU Original" python3 tools/release/checks/gym.py
 python3 tools/release/checks/audio.py
 MODE="CPU Original" python3 tools/release/checks/combat.py
 MODE="CPU Original" python3 tools/release/checks/aim.py
@@ -66,6 +69,7 @@ The checked-in model packs and inspection images are sufficient for ordinary bui
 python3 tools/release/armory/models.py /path/to/weapon-files
 python3 tools/release/armory/pack.py /path/to/optics-and-revolver
 python3 tools/release/restaurant/pack.py /path/to/gm_mcdonalds.glb
+python3 tools/release/gym/pack.py "/path/to/16RA Gym.glb"
 python3 tools/release/restaurant/lighting.py
 python3 tools/release/armory/thumbnails.py
 ```
@@ -160,6 +164,7 @@ sha256sum Lockdown.html
 | Colt 1911 | 88,601,052 | `8e1cba6f55dcb2969d9d861aca9132d2ccebb3e52c73f13346b7f099903081c7` |
 | Weapon audio | 100,291,267 | `6e209869e599743dd1e7484a7676fb7c5423ae5b0b88aabaf16f45d97ce84dc7` |
 | Sound mix | 104,323,837 | `9a48fdfab6e1924874753b895a307faca3d00425c4e591eadd744191a000b440` |
+| Westbridge Gym | 104,701,372 | `15caf827118b342c50ed0878d3de0b90c35424fe7bb3cd1988f697426dbe81d5` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

@@ -66,7 +66,7 @@ export function patchArmory(source) {
     'reload(){startPlayerReload(this,playerKit)}')
   replace('if(e.delay>0||e.loading>0||e.run>.55)return;', 'if(!readyToFire(e,playerKit))return;')
   replace('e.shot++,e.delay=.16,e.kick=1','e.shot++,e.delay=playerKit.delay,e.kick=1')
-  replace('this.sound.shot(),this.lot','this.sound.shot(0,0,shotIndoors(this,e),playerKit.barrel),this.lot')
+  replace('this.sound.shot(),this.lot','this.sound.shot(0,0,shotIndoors(this,e),playerKit.barrel,undefined,playerKit.gun.id),this.lot')
   replace('n.pitch+n.kick*.034','n.pitch+n.kick*playerKit.recoil')
   replace('n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,i)', 'n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,playerKit.ads===1?i:1-Math.exp(-e*playerKit.aimRate))')
   return finish()

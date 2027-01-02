@@ -106,7 +106,9 @@ Open **Sandbox mode → Interactive tutorial** for six practical lessons. Enter 
 
 **Sandbox mode → McDonald’s** opens the supplied restaurant as a free exploration map. Approach the doors and press **F**, **X** or **USE** to open or close them. The glazed windows block movement and allow sight and shots through. Use **M** for the floor plan. Sandbox exercises and replays award no money.
 
-**Settings → Sound** has separate controls for voices and radio, effects and ambience. Gunfire produces a louder report and a one-frame flash that lights the hands and sights. The weapon kicks back and rises, with less backward travel when aiming down sights. The Desert Eagle and .38 Special rise much farther and take longer to settle between shots. Use **Effects** to adjust gunfire volume. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn. Listen for a sharp whiz on the side a bullet passes and a faint ring under sustained fire. Shots echo indoors, and each barrel attachment changes the sound.
+**Settings → Sound** has separate controls for voices and radio, effects and ambience. **Start with Effects low if you use headphones.** Pistols, heavy handguns, rifles and shotguns have distinct, loud reports. Shots echo indoors, and each barrel attachment changes the sound. You can hear nearby suspects reload. Listen for the magazine seating, the slide or bolt closing on an empty reload, the revolver cylinder snapping shut or each shotgun shell clicking into place.
+
+A one-frame muzzle flash lights the hands and sights. The weapon kicks back and rises, with less backward travel when aiming down sights. The Desert Eagle and .38 Special rise much farther and take longer to settle between shots. Footsteps follow distance traveled. Nearby civilians and the suspect can be heard on the left or right as you turn. Listen for a sharp whiz on the side a bullet passes and a faint ring under sustained fire.
 
 ## Mission
 

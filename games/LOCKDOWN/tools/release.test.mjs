@@ -5,8 +5,28 @@ import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified Maple Lantern House build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'62bf9ab75e281ee7483bacf1cabba200a7b9a820ebbc2876740c46937c3fb803')
+test('The offline release matches the verified weapon audio build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'6e209869e599743dd1e7484a7676fb7c5423ae5b0b88aabaf16f45d97ce84dc7')
+})
+test('The embedded weapon bank has distinct, audible, non-overlapping PCM clips',()=>{
+ const bank=fs.readFileSync(new URL('./release/incident/weapons.wav',import.meta.url))
+ const clips=JSON.parse(fs.readFileSync(new URL('./release/incident/weapons.json',import.meta.url)))
+ assert.ok(html.includes(bank.toString('base64')))
+ assert.ok(html.includes('const weaponClips = '+JSON.stringify(clips)))
+ assert.equal(bank.toString('ascii',0,4),'RIFF')
+ assert.equal(bank.readUInt16LE(22),1)
+ assert.equal(bank.readUInt16LE(34),16)
+ const rate=bank.readUInt32LE(24)
+ let end=0
+ for(const [key,[offset,length]] of Object.entries(clips)){
+   const start=Math.round(offset*rate)
+   assert.ok(start>=end,key)
+   end=start+Math.round(length*rate)
+   assert.ok(44+2*end<=bank.length,key)
+   let peak=0
+   for(let i=start;i<end;i++)peak=Math.max(peak,Math.abs(bank.readInt16LE(44+2*i)))
+   assert.ok(peak>10000&&peak<32767,key)
+ }
 })
 test('The HUD has no compass, location strip, stance indicator or crosshair, and the tiny dot starts hidden',()=>{
  const hud=html.slice(html.indexOf('<section id="hud"'),html.indexOf('</section>'))

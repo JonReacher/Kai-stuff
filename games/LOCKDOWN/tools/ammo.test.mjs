@@ -1,11 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {reloadSounds} from './release/incident/audio.mjs'
 import {catalog,loadout} from './release/armory/catalog.mjs'
 import {startPlayerReload,feedPlayerAmmo,readyToFire} from './release/armory/ammo.mjs'
 
 const kit=(equipped,mods=[])=>loadout(catalog,{equipped,builds:{[equipped]:mods}})
 function scene(mag,reserve){
-  return {p:{mag,reserve,loading:0},sound:{click(){}}}
+  return {p:{mag,reserve,loading:0},sound:{weapon(){}}}
 }
 function finishOne(session,gun){
   assert.ok(session.p.loading>0)
@@ -76,5 +77,25 @@ test('Heavy handgun recoil is more than doubled and settles slower than the duty
     assert.ok(gun.recoil>2*.034*1.35*oldKick)
     assert.ok(gun.gun.recovery<13)
     assert.ok(gun.recoil*Math.exp(-gun.delay*gun.gun.recovery)>.01)
+  }
+})
+
+test('Reload cues follow the magazine, cylinder and shell animations at different frame rates',()=>{
+  for(const dt of [.1,.05,1/60,1/144]){
+    function cues(id,empty=true,range=0){
+      const total=kit(id).reload,events=[]
+      const sound={weapon:key=>events.push(key)}
+      for(let remaining=total;remaining>0;remaining-=dt)
+        reloadSounds(sound,id,total,remaining,dt,empty,range)
+      return events
+    }
+    assert.deepEqual(cues('g17'),['magOut','magIn','slide'])
+    assert.deepEqual(cues('g19',false),['magOut','magIn'])
+    assert.deepEqual(cues('ar15'),['rifleOut','rifleIn','bolt'])
+    assert.deepEqual(cues('ak74',false),['rifleOut','rifleIn'])
+    assert.deepEqual(cues('revolver'),['open','brass','close'])
+    assert.deepEqual(cues('benelli'),['shell2'])
+    assert.deepEqual(cues('benelli',false),['shell'])
+    assert.deepEqual(cues('g17',true,20),[])
   }
 })

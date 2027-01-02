@@ -169,7 +169,7 @@ export function houseMission(){
     if(room.deadline){
       s.prompt='Hostage at gunpoint  ·  '+Math.max(0,room.deadline-s.timer).toFixed(1)+' s'
       if(s.timer>=room.deadline){
-        s.sound.shot(ut(p,captor),0,true)
+        s.sound.shot(ut(p,captor),incidentPan(p,captor),true,undefined,true,captor.gunId)
         captor.flashTime=.07
         hostage.fall(space,Te(.9,0,.45))
         s.losses=1

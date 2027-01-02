@@ -71,9 +71,9 @@ def exercise(browser, mode):
           draw()
           if(!room.exploded||!a.ragdoll||!other.ragdoll||p.hp!==100)throw Error(JSON.stringify([room.exploded,!!a.ragdoll,!!other.ragdoll,p.hp,target.hp,torso]))
           room.detonate(s,a)
-          return [hp,torso,target.hp,!!target.ragdoll,blastSounds.length,s.losses,!!s.post]
+          return [hp,torso>=78&&torso<=82,target.hp,!!target.ragdoll,blastSounds.length,s.losses,!!s.post]
         }""")
-        assert result == [120, 80, 0, True, 1, 0, False], result
+        assert result == [120, True, 0, True, 1, 0, False], result
         progress = page.evaluate("""()=>{
           const {s,wound,draw,Te}=check(),room=s.barricade
           for(const e of room.threats)if(!e.ragdoll)wound(s,e,120,undefined,Te(0,0,1))

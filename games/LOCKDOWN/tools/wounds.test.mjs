@@ -184,7 +184,8 @@ test('Blood follows the active floor, stops after treatment and reuses a bounded
     blood.update()
     assert.equal(group.children.filter(m=>m.visible).length,3)
     for(let i=0;i<100;i++)blood.hit(s.enemy,point,aim)
-    assert.equal(group.children.length,28)
+    assert.equal(group.children.length,9)
+    assert.equal(group.children.filter(m=>m.name==='trail').length,3)
     assert.equal(new Set(group.children.map(m=>m.geometry)).size,1)
     s.timer+=25
     blood.update()
@@ -204,7 +205,7 @@ test('A shooter hit leaves a brief burst and subsequent drips follow the wounded
   Object.assign(s,{scene:new T.Scene(),timer:0,space:{ray:()=>160},effects:[],actors:[s.enemy],
     raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>[{distance:5.86,point}]}})
   s.blood=bloodEffects(s,T,()=>new T.Texture())
-  playerVolley(s,{gun:catalog.guns[0]},new T.Vector3(0,1.3,6),new T.Vector3(0,0,-1),()=>false,()=>false)
+  playerVolley(s,{gun:catalog.guns[0]},new T.Vector3(0,1.3,6),new T.Vector3(0,0,-1),()=>false,()=>false,()=>.5)
   assert.ok(s.enemy.bleed>0)
   const [group]=s.effects
   const airborne=()=>group.children.filter(m=>m.visible&&m.position.y>.01)

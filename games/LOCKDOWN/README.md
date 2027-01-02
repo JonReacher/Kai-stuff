@@ -121,7 +121,7 @@ Listen for the change from pavement to tile as you enter the restaurant. Boots s
 
 Select **Deploy → Location → Westbridge Gym**. Start in reception. The whole sports centre is on one level. Each deployment places 36–107 suspects across 34 areas, with up to four in each. Their positions, weapons and armor vary. You carry extra reserve ammunition for the sweep.
 
-- Press **F** on a keyboard or **X** on a controller to open or close a door. Green rooms on the tactical map are clear.
+- Press **F** on a keyboard or **X** on a controller to open or close the double doors. Both panels slide into the walls. The tactical map shows the gap between them as they move. Green rooms on the tactical map are clear.
 - Look for the red vest on the main court. A hit anywhere on the wearer detonates it. He can also rush you and detonate at close range. Keep your distance. Solid cover blocks the blast.
 - Find the **five deceased civilians** marked in amber on the map. Approach each one and tap **F** or **X** to report the death to dispatch. These casualties predate your arrival and do not count against civilian safety.
 - Stop every threat and file every report. Move clear of the doors and hold **F** or **X** for 1.2 seconds to hand over. The gym awards full time points through eight minutes. **Redeploy** rolls a fresh encounter.
@@ -144,13 +144,22 @@ On missions, gunshot wounds drain health until you stop the bleeding or finish t
 
 Unarmored suspects start at **100 HP**. Gym suspects wearing body armor start at **120 HP**. At **1–27 HP** they fall, drop their weapon and stay down until handoff. In the gym, each incapacitated suspect counts toward the sweep. In single-suspect missions, secure the weapon and request medical assistance.
 
-Against an unarmored suspect, a single body hit from the Desert Eagle leaves 10 HP, and a .38 Special hit leaves 25 HP. Lighter weapons can wound a suspect who continues to fight until blood loss brings them down. Bleeding continues after surrender or collapse, including during handoff. At zero HP the suspect dies. Try **Sandbox mode → Hit reactions** to see how much health remains after a hit.
+Open **Settings → Gameplay → Damage map** from the title or pause menu to see the [hit locations](tools/release/incident/damage-map.svg). The same damage ranges apply to officers, suspects and civilians. Hitting a civilian still ends the mission for friendly fire.
 
-Blood spray follows the shot from the wound to the nearest surface within 10 m. Angled hits leave longer streaks and wall drips run downward. In open space the spray falls forward. A wound can leave a smear as the body slides, then a pool spreads beneath it.
+| Hit location | Multiplier on base damage |
+| --- | --- |
+| Head | Instantly lethal, even with armor |
+| Neck | 1.65–1.85× |
+| Torso | 0.95–1.05× |
+| Upper arm or thigh | 0.70–0.80× |
+| Forearm or lower leg | 0.55–0.65× |
+| Hand or foot | 0.35–0.45× |
 
-In **Settings → Gameplay → Blood**, choose **Full** (default), **Half** (half the spray and half the puddle area) or **None**. This only changes the visuals. Damage, bleeding and first aid stay the same.
+The [Armory table](#armory-and-saves) lists base damage. Each hit rolls within its range. For example, a 40 HP shot to the torso deals 38–42 HP, while a hit to the hand deals 14–18 HP. Bleeding can bring a wounded suspect down later. Try **Sandbox mode → Hit reactions** to see how much health remains after a hit.
 
-The [Armory table](#armory-and-saves) lists damage for each weapon. A head or neck shot is instantly lethal to a suspect, even with armor or a single shotgun pellet. Both shotguns fire eight pellets in a pattern about 30 cm across at 10 m. Only pellets that connect count. The Benelli deals 20 damage per body hit. With a suppressor its pattern measures about 28.5 cm across at 10 m. Each M1897 pellet deals 7 damage on Tactical. Assisted difficulty reduces incoming damage. Reloads use the reserve you deploy with. There are no refills.
+In **Settings → Gameplay → Blood**, choose **Full** (default), **Half**, **1/4** or **None**. The quarter setting gives 25% of Full and 50% of Half. Blood settings affect the visuals only. Each character can leave a limited number of sprays and drips and at most one spreading pool after falling. Shooting a body again cannot restart the pool.
+
+Both shotguns fire eight pellets in a pattern about 30 cm across at 10 m. Only pellets that connect count. The Benelli has 20 base damage per pellet. With a suppressor its pattern measures about 28.5 cm across at 10 m. Each M1897 pellet has 7 base damage on Tactical. The game adds the damage of all connecting pellets before rounding. Assisted difficulty reduces incoming damage. Reloads use the reserve you deploy with. There are no refills.
 
 ### Westbridge Mall
 

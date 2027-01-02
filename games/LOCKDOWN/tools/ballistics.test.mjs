@@ -43,7 +43,7 @@ test('Only shotguns spread, with eight unit rays around the actual aim at any he
   }
 })
 
-test('One head or neck hit is lethal, including single pellets and armored targets',()=>{
+test('A head hit is lethal and a neck hit scales damage, including single pellets and armor',()=>{
   function fire(id,contacts,critical,health=100,neck=false){
     const enemy={hp:health,x:0,y:0,z:0,height:1.83,root:{visible:true,updateMatrixWorld(){}},cool:0}
     let casts=0,resolutions=0
@@ -51,7 +51,7 @@ test('One head or neck hit is lethal, including single pellets and armored targe
       space:{ray:()=>160},
       raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>++casts<=contacts?[{distance:6}]:[]},
       resolve(){resolutions++}}
-    playerVolley(s,{gun:catalog.guns.find(g=>g.id===id)},new Vector3(0,1.3,6),new Vector3(0,0,-1),()=>critical,()=>neck)
+    playerVolley(s,{gun:catalog.guns.find(g=>g.id===id)},new Vector3(0,1.3,6),new Vector3(0,0,-1),()=>critical,()=>neck,()=>.5)
     return [casts,enemy.hp,s.p.hits,resolutions]
   }
   for(const [gun,hp] of Object.entries({g17:60,g19:65,fn509:56,custom9:62,ar15:43,ak74:37,m1911:40,deagle:10,revolver:25})){
@@ -65,7 +65,8 @@ test('One head or neck hit is lethal, including single pellets and armored targe
   assert.deepEqual(fire('benelli',2,true),[8,0,1,1])
   for(const id of ['g17','ar15','benelli']){
     assert.deepEqual(fire(id,1,true,120),[id==='benelli'?8:1,0,1,1])
-    assert.deepEqual(fire(id,1,false,120,true),[id==='benelli'?8:1,0,1,1])
+    const hp=120-Math.round(catalog.guns.find(g=>g.id===id).damage*1.75)
+    assert.deepEqual(fire(id,1,false,120,true),[id==='benelli'?8:1,hp,1,+(hp<=27)])
   }
   assert.deepEqual(fire('g17',1,false,120),[1,80,1,0])
   assert.deepEqual(fire('benelli',8,false),[8,0,1,1])
@@ -95,7 +96,7 @@ function encounter(metres,gunId='usp'){
   const enemy={x:0,y:0,z:0,gunId,aimAngle:0,low:0,see:2,yaw:0}
   const p={x:0,y:0,z:metres,head:1.63,run:0,hp:100,yaw:0,pitch:0}
   for(let i=0;i<30;i++)trackSuspect(enemy,eye,p,.04)
-  return {camera:{position:eye},p,enemy,heard,timer:1,settings:{difficulty:'Tactical'},
+  return {camera:{position:eye},end(result){this.result=result},p,enemy,heard,timer:1,settings:{difficulty:'Tactical'},
     sound:{weapon:(...args)=>heard.push(args),ring:()=>heard.push(['ring'])},space:{ray:()=>160}}
 }
 
@@ -130,6 +131,7 @@ test('A burst leaves one mist effect per actual civilian injury and none during 
     s.timer=time
     assert.equal(suspectVolley(s,target,false,1,23,()=>0),1)
   }
+  assert.equal(target.hp,78)
   assert.equal(impacts.length,1)
   assert.equal(impacts[0][0],target)
   assert.ok(impacts[0][1].z<4&&impacts[0][1].z>3.8)
@@ -147,7 +149,7 @@ test('Incoming fire carries the connecting shot direction through the officer',(
 })
 
 test('Incoming shotgun damage scales with pellet contacts, cover and difficulty',()=>{
-  for(const [mode,loss] of [['Tactical',21],['Assisted',13]]){
+  for(const [mode,loss] of [['Tactical',20],['Assisted',12]]){
     const s=encounter(2,'m1897')
     s.settings.difficulty=mode
     let wounds=0
@@ -164,7 +166,7 @@ test('Incoming shotgun damage scales with pellet contacts, cover and difficulty'
 })
 
 test('An unobstructed M1897 shell is survivable at full health on either difficulty',()=>{
-  for(const [mode,hp] of [['Tactical',44],['Assisted',66]]){
+  for(const [mode,hp] of [['Tactical',47],['Assisted',68]]){
     const s=encounter(2,'m1897')
     s.settings.difficulty=mode
     assert.equal(suspectVolley(s,s.camera.position,true,0,56,()=>0),8)
@@ -313,4 +315,53 @@ test('Suppressors shrink only the shotgun pattern by 5% at the same range',()=>{
     assert.ok(Math.abs(radius(quiet[i])/radius(stock[i])-.95)<1e-10)
   }
   assert.deepEqual(shotPattern(aim,false,seeded(),true),[aim])
+})
+
+test('Incoming shots use the same nine zones when standing, crouched and downed',()=>{
+  for(const height of [1.77,1.13,.68]){
+    for(const [fraction,offset,scale] of [
+      [.95,0,Infinity],[.86,0,1.65],[.7,0,.95],
+      [.7,.2,.7],[.55,.2,.55],[.43,.2,.35],
+      [.4,0,.7],[.18,0,.55],[.03,0,.35]
+    ]){
+      const s=encounter(4)
+      s.camera.position.set(offset,height-.14,4)
+      s.enemy.aimAngle=Math.atan2(1.39-height*fraction,4)
+      assert.equal(suspectVolley(s,s.camera.position,true,0,40,()=>0),1)
+      assert.equal(s.p.hp,Math.max(0,100-Math.round(40*scale)))
+      assert.equal(s.result==='Officer down',scale===Infinity)
+    }
+  }
+})
+
+test('The skinned hit follows the dominant limb and its multiplier on either side',()=>{
+  for(const side of ['Left','Right']){
+    for(const [bone,scale] of Object.entries({Arm:.8,ForeArm:.65,HandIndex1:.45,UpLeg:.8,Leg:.65,ToeBase:.45})){
+      const attributes={
+        skinIndex:{getComponent:i=>i},
+        skinWeight:{getComponent:(i,j)=>j===0?1:0}
+      }
+      const bones=[{name:'Spine'},{name:side+bone},{name:side+bone}]
+      const enemy={x:0,y:0,z:0,hp:100,cool:0,height:1.8,root:new Group(),model:{geometry:{attributes},skeleton:{bones}}}
+      const hit={distance:4,barycoord:new Vector3(.4,.3,.3),face:{a:0,b:1,c:2}}
+      const s={p:{x:0,z:4,hits:0},actors:[enemy],enemy,space:{ray:()=>160},
+        raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>[hit]}}
+      playerVolley(s,{gun:{damage:40}},new Vector3(0,1,4),new Vector3(0,0,-1),()=>false,()=>false,()=>1)
+      assert.equal(enemy.hp,100-40*scale,side+bone)
+    }
+  }
+})
+
+test('Shots stop on a dead NPC without creating a new injury or crediting another hit',()=>{
+  const body={hp:0,state:'down',x:0,y:0,z:-3,height:1.8,root:new Group()}
+  const behind={...body,hp:100,state:'stand',z:-5}
+  let marks=0
+  const s={actors:[behind,body],enemy:behind,p:{hits:0,x:0,z:0},space:{ray:()=>12},
+    blood:{hit:()=>marks++},raycaster:{set(){},ray:{distanceSqToPoint:()=>0},
+      intersectObject:obj=>[{distance:obj===body.model?3:5}]}}
+  body.model=new Mesh()
+  behind.model=new Mesh()
+  for(let i=0;i<12;i++)
+    playerVolley(s,{gun:catalog.guns[0]},new Vector3(),new Vector3(0,0,-1),()=>false,()=>false)
+  assert.deepEqual([marks,s.p.hits,body.hp,behind.hp],[0,0,0,100])
 })

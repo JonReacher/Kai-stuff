@@ -2,7 +2,14 @@
 // handler, including its keyboard, controller, translation and save paths.
 export function aimFields(tr, choice, range, check) {
   const scale=(id,en,es)=>range(id,tr(en,es),25,180)
-  return range('bloodLevel',tr('Blood','Sangre'),0,2)+`<div class="lookOptions">
+  return range('bloodLevel',tr('Blood','Sangre'),0,3)+`
+  <details class="damageMap">
+    <summary>${tr('Damage map','Mapa de daño')}</summary>
+    <p>${tr('Shot damage by hit location for officers, suspects and civilians.',
+      'Daño por zona de impacto para agentes, sospechosos y civiles.')}</p>
+    ${damageMap}
+  </details>
+  <div class="lookOptions">
     <h3>${tr('Sensitivity','Sensibilidad')}</h3>
     ${scale('sensitivity','Mouse','Ratón')}
     ${scale('padSensitivity','Right stick','Stick derecho')}
@@ -32,7 +39,7 @@ export function bindAim(root, options, tr, save, pad) {
   const field=get('aimTrial'), grid=field.querySelector('div')
   const ring=field.querySelector('i'), cursor=field.querySelector('b')
   const view={settings:options, camera:{aspect:1},p:{}}
-  const bloodLabels=[tr('None','Nada'),tr('Half','Mitad'),tr('Full','Total')]
+  const bloodLabels=[tr('None','Nada'),'1/4',tr('Half','Mitad'),tr('Full','Total')]
   function home(){
     view.freeAim=newAim()
     Object.assign(view.p,{yaw:0,pitch:0,swayX:0,swayY:0,ads:0})
@@ -93,11 +100,17 @@ export function bindAim(root, options, tr, save, pad) {
     last=now
     requestAnimationFrame(sample)
   }
+  const chart=root.querySelector('.damageMap')
+  chart.ontoggle=()=>{
+    if(chart.open)chart.scrollIntoView({block:'start'})
+  }
+  get('bloodLevel').value=bloodLevels.indexOf(options.bloodLevel)
   get('stickDeadzone').step='.5'
   get('stickDeadzone').value=options.stickDeadzone
   get('resetAim').onclick=()=>{
     aimSettings(options,true)
     for(const el of root.querySelectorAll('input,select')){
+      if(el.id==='bloodLevel')continue
       if(el.type==='checkbox')el.checked=options[el.id]
       else el.value=options[el.id]
     }

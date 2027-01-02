@@ -1,14 +1,14 @@
 import {edit} from '../laptop/edit.mjs'
+import {catalog as armoryCatalog} from '../armory/catalog.mjs'
 import {bloodEffects,bloodTexture,bloodCanvas,bloodSurfaces,fitBloodMark} from './blood.mjs'
 import {bindAid} from './aid.mjs'
 
 export const downHP=27
-export const aidTimes={bandage:2.2,tourniquet:.4}
+export const aidTimes={bandage:2.2,tourniquet:.4,medkit:armoryCatalog.medkit.seconds}
 
-// This kit belongs to one deployment. A spent tourniquet stays on the
-// officer, but neither treatment changes how a later hit is processed.
-export function firstAid() {
-  return {bandage:2,tourniquet:1,active:'',progress:0,lower:0,wait:false}
+// Only the issued supplies refill each deployment. A spent tourniquet stays on.
+export function firstAid(medkit=0) {
+  return {bandage:2,tourniquet:1,medkit,active:'',progress:0,lower:0,wait:false}
 }
 
 // The same transition handles direct hits and accumulated blood loss.
@@ -54,36 +54,45 @@ export function wound(s,actor,damage,point,direction) {
   if(actor.hp<=downHP)incapacitate(s,actor,direction)
 }
 
-export function woundTick(s,dt,input) {
+export function woundTick(s,dt,input,career) {
   if(s.finished)return
   const {p,enemy}=s,aid=p.aid
-  if(!input.bandage&&!input.tourniquet)aid.wait=false
+  const held=input.bandage||input.tourniquet||input.medkit
+  if(!held)aid.wait=false
+  const action=aid.wait?'':p.bleed&&input.bandage&&aid.bandage?'bandage':
+    p.bleed&&input.tourniquet&&aid.tourniquet?'tourniquet':
+    input.medkit&&aid.medkit&&p.hp>0&&p.hp<100?'medkit':''
+  if(action!==aid.active){
+    aid.active=action
+    aid.progress=0
+    if(action)p.loading=0
+  }
+  if(held&&!action&&!p.bleed)aid.wait=true
+  const duration=aidTimes[action]
+  const elapsed=action?Math.min(dt,duration*(1-aid.progress)):dt
   if(p.bleed){
-    const action=aid.wait?'':input.bandage&&aid.bandage?'bandage':
-      input.tourniquet&&aid.tourniquet?'tourniquet':''
-    if(action!==aid.active){
-      aid.active=action
-      aid.progress=0
-      if(action)p.loading=0
-    }
-    const duration=aidTimes[action]
     // Take damage only until the exact completion time. Retain fractional
     // loss between frames, so the health meter stays in whole points.
-    const elapsed=action?Math.min(dt,duration*(1-aid.progress)):dt
     p.bloodLoss+=elapsed*p.bleed
     const loss=Math.floor(p.bloodLoss+1e-9)
     p.bloodLoss=Math.max(0,p.bloodLoss-loss)
     p.hp=Math.max(0,p.hp-loss)
     p.downed=p.hp>0&&p.hp<=downHP
     if(!p.hp){s.end('Officer down');return}
-    if(action&&(aid.progress+=elapsed/duration)>=1-1e-9){
+  }
+  if(action&&(aid.progress+=elapsed/duration)>=1-1e-9){
+    aid.active=''
+    aid.progress=0
+    aid.wait=true
+    // Recheck the save at completion in case another tab used the last kit.
+    if(action==='medkit'&&!career.useMedkit())aid.medkit=0
+    else{
       aid[action]--
-      aid.active=''
-      aid.progress=p.bleed=p.bloodLoss=0
+      if(action==='medkit')p.hp=Math.min(100,p.hp+armoryCatalog.medkit.heal)
+      p.bleed=p.bloodLoss=0
       p.downed=false
-      aid.wait=true
     }
-  }else if(input.bandage||input.tourniquet)aid.wait=true
+  }
 
   for(const suspect of s.barricade?.threats||[enemy])if(suspect?.bleed){
     suspect.hp=Math.max(0,suspect.hp-suspect.bleed*dt)
@@ -103,11 +112,11 @@ export function patchWounds(source) {
   replace('lot.space=restaurantSpace(lot,Su,room)', `lot.space=restaurantSpace(lot,Su,room)
   lot.space.bloodRay=bloodSurfaces([...lot.scene.children,...lot.doors.flatMap(door=>door.children)])`)
   bindAid({replace})
-  replace('hp:100,ads:0','hp:100,downed:false,bleed:0,bloodLoss:0,aid:firstAid(),ads:0')
+  replace('hp:100,ads:0','hp:100,downed:false,bleed:0,bloodLoss:0,aid:firstAid(this.sandbox?0:career.state.medkits),ads:0')
   replace('this.release(),this.sandbox=e,','this.release(),this.blood=bloodEffects(this),this.sandbox=e,')
   replace('release(){this.sandbox?.dispose()', 'release(){this.blood?.dispose();this.blood=null;this.sandbox?.dispose()')
   replace('this.move(e,t)\n      if(this.barricade)',
-    'woundTick(this,e,t);if(this.finished)return\n      this.move(e,t)\n      if(this.barricade)')
+    'woundTick(this,e,t,career);if(this.finished)return\n      this.move(e,t)\n      if(this.barricade)')
   replace('this.sandbox?.update(this),this.civilians(e);',
     'this.blood.update();this.sandbox?.update(this),this.civilians(e);')
   replace('this.result=e?"Suspect surrendered":"Threat stopped"',
@@ -120,15 +129,15 @@ export function patchWounds(source) {
   replace('reload(){startPlayerReload(this,playerKit)}',
     'reload(){if(!this.p.aid.active)startPlayerReload(this,playerKit)}')
   replace('if(!readyToFire(e,playerKit))return;', 'if(e.aid.active||!readyToFire(e,playerKit))return;')
-  // A conscious officer can still fire, crawl to cover and use either treatment.
+  // A conscious officer can still fire, crawl to cover and treat wounds.
   replace('a=n.low||t.ControlLeft','a=n.downed||n.low||t.ControlLeft')
   replace('a?.99:1.63','n.downed?.54:a?.99:1.63')
   replace('const u=l*.46;', 'const u=n.downed?0:l*.46;')
   replace('c=(t.ShiftLeft||t.sprint)&&!a',
-    'c=(t.ShiftLeft||t.sprint)&&n.aid.tourniquet>0&&!n.aid.active&&!a')
+    'c=(t.ShiftLeft||t.sprint)&&!n.aid.active&&!a')
   replace('t.aim&&n.loading<=0?1:0', 't.aim&&n.loading<=0&&!n.aid.active?1:0')
   replace('n.run=Gt(n.run,+!!c,i)', 'n.aid.lower=Gt(n.aid.lower,+!!n.aid.active,i),n.run=Gt(n.run,+!!c,i)')
   replace('e.shot++,e.delay=playerKit.delay','e.shot++,e.aid.lower=0,e.delay=playerKit.delay')
-  replace('t.aim?1.92:3.44)/Math.max(1,o)', 't.aim?1.92:3.44)*(n.downed?.32:n.aid.tourniquet?1:.28)/Math.max(1,o)')
+  replace('t.aim?1.92:3.44)/Math.max(1,o)', 't.aim?1.92:3.44)*(n.downed?.32:1)*(n.aid.tourniquet?1:.85)/Math.max(1,o)')
   return finish()
 }

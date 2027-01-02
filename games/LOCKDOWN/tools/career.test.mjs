@@ -86,6 +86,27 @@ test('Purchases check affordability, ownership and compatibility. A new gun is s
   assert.deepEqual(reopened.state.builds,{issued:['scope'],new:['dot']})
 })
 
+test('Medkits are repeat purchases that survive reloads and backups without changing the loadout',async()=>{
+  const {catalog}=await import('./release/armory/catalog.mjs')
+  const store=storage(), c=createCareer(catalog,store)
+  const old={...c.state,balance:100}
+  delete old.medkits
+  assert.ok(c.restore(JSON.stringify(old)))
+  assert.equal(c.state.medkits,0)
+  assert.equal(c.useMedkit(),false)
+  assert.ok(c.buyMedkit())
+  assert.ok(c.buyMedkit())
+  assert.equal(c.buyMedkit(),false)
+  assert.deepEqual(c.state,{...old,balance:0,medkits:2})
+  const other=createCareer(catalog,store), backup=other.backup()
+  assert.ok(other.useMedkit())
+  assert.equal(c.state.medkits,1)
+  assert.ok(c.useMedkit())
+  assert.equal(other.useMedkit(),false)
+  assert.ok(c.restore(backup))
+  assert.equal(other.state.medkits,2)
+})
+
 test('Open tabs see the latest balance before a transaction and respect a cleared save',()=>{
   const store=storage()
   const first=createCareer(catalog,store), second=createCareer(catalog,store)
@@ -128,6 +149,7 @@ test('Corrupt browser data starts cleanly. Invalid backup files never overwrite 
   const original=career.backup()
   for(const invalid of [
     {version:4},{balance:-10},{balance:1.5},{bestGrade:'X'},{completed:null},
+    {medkits:-1},{medkits:1.5},{medkits:'2'},{medkits:null},
     {equipped:'new'},{guns:['issued','fake']},{guns:['new']},{attachments:['missing']},
     {builds:{issued:['light']}},{builds:null},{builds:{issued:['dot'],new:[]}},
     {attachments:null},{attachments:{issued:['dot','dot']}},{attachments:{issued:['dot','missing']}},

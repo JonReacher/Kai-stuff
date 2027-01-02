@@ -17,7 +17,7 @@ function incident(){
 }
 
 function advance(s,seconds,input={},fps=60){
-  for(let i=0;i<Math.round(seconds*fps);i++)woundTick(s,1/fps,input)
+  for(let i=0;i<Math.round(seconds*fps);i++)woundTick(s,1/fps,input,s.career)
 }
 
 test('Damage accumulates in whole HP at the same rate across frame rates',()=>{
@@ -88,6 +88,48 @@ test('The tourniquet can save a last HP but does not prevent new bleeding',()=>{
   assert.equal(fresh.p.hp,25)
   advance(fresh,2.2,{bandage:true})
   assert.deepEqual([fresh.p.bleed,fresh.p.aid.tourniquet,fresh.p.aid.bandage],[0,0,1])
+})
+
+test('A medkit treats bleeding or lost HP, once per completed hold, up to 100 HP',()=>{
+  for(const fps of [15,30,60,144]){
+    const s=incident(),p=s.p,hold={medkit:true}
+    let spent=0
+    s.career={useMedkit(){spent++;return true}}
+    p.aid=firstAid(2)
+    advance(s,4,hold,fps)
+    wound(s,p,74)
+    advance(s,1,hold,fps)
+    assert.deepEqual([spent,p.downed,p.aid.active],[0,true,''])
+    advance(s,1)
+    advance(s,2,hold,fps)
+    advance(s,1)
+    assert.deepEqual([p.aid.active,p.aid.progress,p.aid.medkit,spent],['',0,2,0])
+    advance(s,3,hold,fps)
+    assert.deepEqual([p.hp,p.downed,p.bleed,p.bloodLoss,p.aid.medkit,spent],[52,false,0,0,1,1])
+    advance(s,4,hold,fps)
+    assert.equal(spent,1)
+    advance(s,.1)
+    advance(s,3,hold,fps)
+    assert.deepEqual([p.hp,p.aid.medkit,p.aid.bandage,p.aid.tourniquet,spent],[100,0,2,1,2])
+    wound(s,p,20)
+    advance(s,.1)
+    advance(s,4,hold,fps)
+    assert.ok(p.bleed>0&&spent===2)
+  }
+})
+
+test('A fatal bleed cannot spend a kit and a kit spent in another tab cannot heal',()=>{
+  const s=incident()
+  s.career={useMedkit(){return false}}
+  s.p.aid=firstAid(1)
+  wound(s,s.p,20)
+  advance(s,3,{medkit:true})
+  assert.deepEqual([s.p.hp,s.p.bleed,s.p.aid.medkit],[77,1,0])
+  const fatal=incident()
+  fatal.p.aid=firstAid(1)
+  wound(fatal,fatal.p,98)
+  advance(fatal,4,{medkit:true})
+  assert.deepEqual([fatal.p.hp,fatal.p.aid.medkit,fatal.ends],[0,1,1])
 })
 
 test('A lethal wound cannot be undone by finishing a hold late',()=>{

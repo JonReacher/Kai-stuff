@@ -28,8 +28,8 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
   const rays=shotPattern(aim,shotgun)
   const caster=s.raycaster
   const center=origin.clone(),posed=shotgun?new Set():null
-  let damage=0,head=false,targetHit=false,impactDirection,impactPoint
-  const casualties=new Map()
+  let head=false,targetHit=false
+  const casualties=new Map(),hits=new Map()
   for(const dir of rays){
     caster.set(origin,dir)
     let range=s.space.ray(origin.x,origin.y,origin.z,dir.x,dir.y,dir.z,160,true)
@@ -51,16 +51,16 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
       }
     }
     if(victim){
-      if(victim!==s.enemy){
+      if(victim!==s.enemy&&!s.barricade?.threats?.includes(victim)){
         casualties.set(victim,{point:contact.point,dir})
         continue
       }
       const skull=headHit(victim,contact)
       head||=skull
       const critical=skull||neckHit(victim,contact)
-      damage+=critical ? (shotgun ? kit.gun.damage*2 : 100) : kit.gun.damage
-      impactDirection??=dir
-      impactPoint??=contact.point
+      const hit=hits.get(victim)||{damage:0,point:contact.point,dir}
+      hit.damage+=critical ? (shotgun ? kit.gun.damage*2 : 100) : kit.gun.damage
+      hits.set(victim,hit)
     }else if(range<130&&!(s.lot?.restaurant&&s.space.hitDoor)){
       const mark=origin.clone().addScaledVector(dir,range-.016)
       const pool=s.impacts
@@ -91,17 +91,19 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
   }
   const enemy=s.enemy
   if(!enemy)return
-  if(damage){
+  if(hits.size){
     s.p.hits++
     s.hit=.22
     s.firedAtHead=head
-    wound(s,enemy,damage,impactPoint,impactDirection)
+    for(const [actor,hit] of hits){
+      wound(s,actor,hit.damage,hit.point,hit.dir)
+      if(actor.hp&&!actor.downed)actor.cool=Math.max(actor.cool,.15)
+    }
     if(enemy.downed||!enemy.hp)return
-    enemy.cool=Math.max(enemy.cool,.15)
   }
   if(s.ending||s.post)return
   enemy.alert=5
-  if(damage||Math.hypot(s.p.x-enemy.x,s.p.z-enemy.z)<26)enemy.alarmed=true
+  if(hits.size||Math.hypot(s.p.x-enemy.x,s.p.z-enemy.z)<26)enemy.alarmed=true
 }
 
 // Allow time to notice a new target before moving. Ease both axes and

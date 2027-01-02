@@ -51,7 +51,7 @@ export function scoreMission(s) {
   const safety=Math.max(0,40-15*s.losses)
   const resolution=success ? 20 : 0
   // Only an observed reversal counts. A planned feint is still hidden.
-  const restrained=peaceful || s.post?.wasSurrendered || Number.isFinite(s.enemy?.feintedAt)
+  const restrained=s.barricade?.rescued || peaceful || s.post?.wasSurrendered || Number.isFinite(s.enemy?.feintedAt)
   const restraint=success && restrained && !s.post?.shotAfterSurrender ? 10 : 0
   const care=(s.post?.secured ? 5 : 0)+(s.post?.reported ? 5 : 0)
   const total=resolution+safety+restraint+care+speed
@@ -132,14 +132,19 @@ function debrief(s) {
   const remaining=Math.max(0,37-s.evacuated-s.losses)
   const report=s.post?.medical ? 'Medical requested' : s.post?.reported ? 'All clear reported' : 'Report pending'
   const secured=s.post?.secured ? (s.post.surrendered?'Custody confirmed':'Weapon secured') : 'Team to secure scene'
-  const summary=score.success ? secured+' · '+report :
+  const summary=score.success ? (s.barricade?.house?'Hostage rescued · ':'')+secured+' · '+report :
+    s.barricade?.house ? (s.losses?'The hostage did not survive.':'The hostage rescue was not completed.') :
     s.result==='Friendly fire' ? 'A civilian was hit by your shot.' :
     s.result==='Civilians lost' ? 'Three civilians were lost.' :
     !p.hp&&p.bleed ? (p.aid.bandage||p.aid.tourniquet ?
       'You bled out. Get behind cover and stop the bleeding.' : 'You bled out with no medical supplies left.') :
     'Use cover to break sightlines. Hold <span id="surrenderButton">'+Zt.name('use',$e.using)+'</span> within 15 m to request surrender.'
   const part=(label,value,max)=>'<div>'+label+'<b>'+value+' / '+max+'</b></div>'
-  const stats=s.barricade?[
+  const stats=s.barricade?.house?[
+    ['Location','Maple Lantern House'],['Incident','Hostage rescue'],
+    ['Suspects stopped',s.barricade.threats.filter(a=>a.ragdoll).length+' / 3'],
+    ['Total time',hE(s.timer)],['Shots fired',p.shot],['Officer health',p.hp+'%']
+  ]:s.barricade?[
     ['Location','McDonald’s'],['Incident','Barricaded suspect'],['Total time',hE(s.timer)],
     ['Shots fired',p.shot],['Officer health',p.hp+'%']
   ]:[
@@ -152,7 +157,7 @@ function debrief(s) {
     '<div id="scoreLine"><strong>'+score.grade+'</strong><div><span>Mission score</span><b>'+score.total+' / 100</b></div>'+
     '<div class="ledger">'+part('Resolved',score.resolution,20)+part(s.barricade?'Scene safety':'Civilian safety',score.safety,40)+
     part('Response '+hE(score.seconds),score.speed,20)+
-    part('Restraint',score.restraint,10)+part('Aftercare',score.care,10)+'</div></div>'+
+    part(s.barricade?.house?'Rescue':'Restraint',score.restraint,10)+part('Aftercare',score.care,10)+'</div></div>'+
     '<div id="missionPay"><span>Earned <b>$'+score.payout+'</b></span><span>Balance <b>$'+
     balance.toLocaleString('en-US')+'</b></span></div>'+
     (career.saved===false ? '<div class="saveWarning">Browser storage unavailable. Progress lasts only in this tab.</div>' : '')+

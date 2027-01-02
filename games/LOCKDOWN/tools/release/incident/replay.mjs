@@ -39,7 +39,7 @@ export function incidentTrack() {
       events.push({time:t, text, minor})
     }
 
-    if (lot && !frames.length) log(s.barricade?'McDonald’s · Barricaded suspect':'South parking')
+    if (lot && !frames.length) log(s.barricade?.house?'Maple Lantern House · Hostage rescue':s.barricade?'McDonald’s · Barricaded suspect':'South parking')
     if (!lot && prior.lot !== false) log('Entered Westbridge Mall')
     if (!lot && prior.lot === false && prior.up !== (p.y >= 2.8))
       log(p.y >= 2.8 ? 'Reached upper gallery' : 'Returned to ground floor')
@@ -188,9 +188,9 @@ function replayViewer(track) {
     <header><h2 id="replayTitle">Mission replay</h2><b class="speed">5×</b><button class="return">‹ Debrief</button></header>
     <div class="body">
     <div class="plan">
-      <div class="surface"><canvas aria-label="${s.barricade?'Recorded officer and suspect positions at McDonald’s':'Recorded officer, suspect and civilian positions'}"></canvas></div>
+      <div class="surface"><canvas aria-label="${s.barricade?.house?'Recorded positions at Maple Lantern House':s.barricade?'Recorded officer and suspect positions at McDonald’s':'Recorded officer, suspect and civilian positions'}"></canvas></div>
       <div class="key"><span><b style="color:#69bcff">▲</b> Officer</span><span><b style="color:#ff856f">◆</b> Suspect</span>
-        ${s.barricade?'':'<span><b style="color:#ffe1a0">●</b> Civilian</span>'}
+        ${s.barricade&&!s.barricade.house?'':'<span><b style="color:#ffe1a0">●</b> Civilian</span>'}
         <span><b style="color:#70ddbc">▬</b> ${s.barricade?'Door':'Exit'}</span></div>
     </div>
     <aside>
@@ -241,7 +241,7 @@ function replayViewer(track) {
         px=(_,x)=>width/2+(x-(minX+maxX)/2)*scale
         pz=z=>(height+top-10*dpr)/2+(z-(minZ+maxZ)/2)*scale
         bg.fillStyle='#d7e3ea'
-        bg.fillText('McDonald’s',width/2,caption*1.4)
+        bg.fillText(s.barricade.house?'Maple Lantern House':'McDonald’s',width/2,caption*1.4)
         return
       }
       for (let floor=0; floor<(lot ? 1 : 2); floor++) {
@@ -292,7 +292,7 @@ function replayViewer(track) {
         ctx.save()
         ctx.translate(px(0,0),pz(0))
         ctx.scale(scale,scale)
-        s.space.drawMap(ctx,a.doors)
+        s.space.drawMap(ctx,a.doors,a.dots[2]&1)
         ctx.restore()
       }
       const blend = b && a.lot === b.lot ? (time-a.time)/(b.time-a.time) : 0
@@ -303,6 +303,7 @@ function replayViewer(track) {
       ctx.beginPath()
       for (let i=index; i>=0 && frames[i].lot===lot; i--) {
         const pos = frames[i].dots
+        if(s.barricade?.house&&((pos[2]^a.dots[2])&1))break
         const x = px(pos[2]&1,pos[0]/100), z = pz(pos[1]/100)
         if (i===index || pos[2] !== frames[i+1].dots[2]) ctx.moveTo(x,z)
         else ctx.lineTo(x,z)
@@ -311,12 +312,13 @@ function replayViewer(track) {
 
       for (let i=a.dots.length-3; i>=0; i-=3) {
         const flags = a.dots[i+2]
-        if (flags&4) continue
+        if (flags&4 || s.barricade?.house && ((flags^a.dots[2])&1)) continue
         const mix = j => (a.dots[j] + (blend && flags === b.dots[i+2] ? (b.dots[j]-a.dots[j])*blend : 0))/100
         const x = px(flags&1,mix(i)), z = pz(mix(i+1)), r = radius
         ctx.save()
         ctx.translate(x,z)
-        ctx.fillStyle = i===0 ? '#69bcff' : i===3 ? '#ff856f' : '#ffe1a0'
+        const hostile=i===3||s.barricade?.house&&i>0&&i<=9
+        ctx.fillStyle = i===0 ? '#69bcff' : hostile ? '#ff856f' : '#ffe1a0'
         if (i <= 3) {
           const age = time - (i === 3 ? a.heard : a.fired)
           if (age >= 0 && age < .8) {
@@ -339,7 +341,7 @@ function replayViewer(track) {
           ctx.lineTo(2*r,2*r)
           ctx.lineTo(0,1.3*r)
           ctx.lineTo(-2*r,2*r)
-        } else if (i===3) {
+        } else if (hostile) {
           ctx.rotate(Math.PI/4)
           ctx.rect(-r*1.47,-r*1.47,r*2.94,r*2.94)
         } else if (flags&2) {

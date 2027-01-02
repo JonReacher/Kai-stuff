@@ -1,9 +1,10 @@
+import {buildHouse} from '../house/scene.mjs'
 import {edit} from '../laptop/edit.mjs'
 
 // Use the release's fflate and Three.js bindings. Decode only on entering
 // this exercise, keeping the mall and the restaurant out of memory together.
-async function restaurantAssets() {
-  const files=await loadGamePack('restaurant')
+async function restaurantAssets(pack) {
+  const files=await loadGamePack(pack)
   const metadata=JSON.parse(fh(files['scene.json']))
   const textures=new Map()
   for(const [key,raw] of Object.entries(files)){
@@ -121,7 +122,8 @@ export function boardedWindows(T={BoxGeometry:Fn,BufferAttribute:Yt,MeshBasicMat
 }
 
 async function restaurantScene(cpu,room) {
-  const {metadata,textures,data,colors}=await restaurantAssets()
+  const house=room?.house
+  const {metadata,textures,data,colors}=await restaurantAssets(house?'house':'restaurant')
   const scene=new Ma()
   const sun=new Js(0xffe2ba,2.55)
   sun.position.set(-28,21,9)
@@ -134,14 +136,17 @@ async function restaurantScene(cpu,room) {
   sky.renderOrder=900
   scene.add(sky)
 
-  const doors=metadata.pivots.map(xyz=>{
+  const doors=(metadata.doors||metadata.pivots).map(xyz=>{
     const hinge=new In()
     hinge.position.fromArray(xyz)
     scene.add(hinge)
     return hinge
   })
   const ground=[3,4,5,16,22],emissive=[7,52,66,73,76]
-  const materials=metadata.materials.map((id,materialId)=>{
+  const swing=new Map(),floors=[]
+  let materials
+  if(house)materials=buildHouse(scene,doors,metadata,textures,data)
+  else materials=metadata.materials.map((id,materialId)=>{
     if(materialId===26)return restaurantGlass()
     const options={map:textures.get(id).texture,side:Ft}
     const mat=new Mt(options)
@@ -150,8 +155,7 @@ async function restaurantScene(cpu,room) {
     if(materialId===15)mat.onBeforeCompile=canopyShade
     return mat
   })
-  const swing=new Map(),floors=[]
-  if(room){
+  if(room&&!house){
     const boards=boardedWindows()
     scene.add(...boards)
     materials.push(boards[0].material)
@@ -162,7 +166,7 @@ async function restaurantScene(cpu,room) {
     materials.push(shutter.material)
   }
   let colorOffset=0
-  for(const [materialId,door,offset,count,indices] of metadata.meshes){
+  for(const [materialId,door,offset,count,indices] of house?[]:metadata.meshes){
     let start=data.byteOffset+offset
     const geometry=new qt()
     for(const [name,size] of [['position',3],['normal',3],['uv',2]]){
@@ -202,7 +206,7 @@ async function restaurantScene(cpu,room) {
     mesh.matrixAutoUpdate=false
     geometry.computeBoundingSphere()
   }
-  if(colorOffset!==colors.length)throw Error('Restaurant light bake does not match geometry')
+  if(!house&&colorOffset!==colors.length)throw Error('Restaurant light bake does not match geometry')
   scene.updateMatrixWorld(true)
 
   // Keep compressed source images for context recovery. Upload in pairs
@@ -220,23 +224,23 @@ async function restaurantScene(cpu,room) {
       }
       geometry.setAttribute('uv',attr)
     }
-    materials[22].map=textures.get(renderer.cpu?'tiles':metadata.materials[22]).texture
-    for(const id of ground){
+    if(!house)materials[22].map=textures.get(renderer.cpu?'tiles':metadata.materials[22]).texture
+    for(const id of house?[]:ground){
       if(renderer.cpu&&id!==22)materials[id].color.setRGB(.74,.72,.73)
       else materials[id].color.setRGB(1,1,1)
     }
     const queue=[]
     for(const [id,item] of textures){
-      if(renderer.cpu?id==='ground'||id===metadata.materials[22]:id==='tiles')continue
+      if(!house&&(renderer.cpu?id==='ground'||id===metadata.materials[22]:id==='tiles'))continue
       queue.push(item)
     }
     async function upload() {
       while(queue.length&&!disposed){
         const {texture,blob}=queue.pop()
         let image=await createImageBitmap(blob,{premultiplyAlpha:'none'})
-        if(renderer.cpu&&image.width===1024&&image.height===1024){
+        if(renderer.cpu&&image.width===image.height&&(image.width===1024||house&&image.width===2048)){
           const large=image
-          image=await createImageBitmap(large,{resizeWidth:512,resizeHeight:512,resizeQuality:'high'})
+          image=await createImageBitmap(large,{resizeWidth:image.width/2,resizeHeight:image.height/2,resizeQuality:'high'})
           large.close()
         }
         try{
@@ -279,6 +283,6 @@ export function patchRestaurantScene(source) {
   const {replace,finish}=edit(source)
   const entry='function rE(cpu){'
   replace(entry,[restaurantAssets,
-    restaurantGround,canopyShade,restaurantGlass,kitchenShutter,boardedWindows,restaurantScene,entry].join('\n'))
+    restaurantGround,canopyShade,restaurantGlass,kitchenShutter,boardedWindows,buildHouse,restaurantScene,entry].join('\n'))
   return finish()
 }

@@ -5,8 +5,8 @@ import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified Colt 1911 build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'8e1cba6f55dcb2969d9d861aca9132d2ccebb3e52c73f13346b7f099903081c7')
+test('The offline release matches the verified Maple Lantern House build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'62bf9ab75e281ee7483bacf1cabba200a7b9a820ebbc2876740c46937c3fb803')
 })
 test('The HUD has no compass, location strip, stance indicator or crosshair, and the tiny dot starts hidden',()=>{
  const hud=html.slice(html.indexOf('<section id="hud"'),html.indexOf('</section>'))
@@ -32,14 +32,14 @@ test('Suspect profiles retain the new M1897 damage and original models and firin
 })
 test('Each selectable pack is embedded offline and loads independently on a host',()=>{
  const packs=[...html.matchAll(/<script type="text\/plain" id="(pack-([a-z0-9]+)-([a-f0-9]{12}))">([^<]+)<\/script>/g)]
- const ids=['gear','restaurant',...catalog.guns.map(g=>g.id).filter(id=>id!=='revolver')]
+ const ids=['gear','restaurant','house',...catalog.guns.map(g=>g.id).filter(id=>id!=='revolver')]
  assert.deepEqual(packs.map(m=>m[2]),ids)
  for(const [,name,id,hash,base64] of packs){
    const data=Buffer.from(base64,'base64')
-   const folder=id==='restaurant'?'restaurant':id==='gear'?'armory':'armory/models'
+   const folder=id==='house'||id==='restaurant'?id:id==='gear'?'armory':'armory/models'
    assert.equal(createHash('sha256').update(data).digest('hex').slice(0,12),hash)
    const master=fs.readFileSync(new URL('./release/'+folder+'/'+id+'.bin',import.meta.url))
-   if(id==='gear')assert.ok(data.equals(master))
+   if(id==='gear'||id==='house')assert.ok(data.equals(master))
    else{
      const files=unzipSync(data),original=unzipSync(master)
      if(id==='restaurant'){

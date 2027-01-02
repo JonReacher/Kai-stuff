@@ -16,6 +16,7 @@ export function firstAid() {
 function incapacitate(s,enemy,direction) {
   enemy.downed=enemy.hp>0
   if(!enemy.hp)enemy.bleed=0
+  if(s.barricade?.house)return s.barricade.stop(s,enemy,direction)
   if(!s.ending&&!s.post&&enemy.state!=='safe'&&enemy.state!=='down'){
     s.resolve(false,direction)
     return
@@ -84,11 +85,11 @@ export function woundTick(s,dt,input) {
     }
   }else if(input.bandage||input.tourniquet)aid.wait=true
 
-  if(enemy?.bleed){
-    enemy.hp=Math.max(0,enemy.hp-enemy.bleed*dt)
-    if(enemy.hp<1e-9)enemy.hp=0
-    if(!enemy.hp||(!enemy.downed&&enemy.hp<=downHP+1e-9)){
-      incapacitate(s,enemy)
+  for(const suspect of s.barricade?.threats||[enemy])if(suspect?.bleed){
+    suspect.hp=Math.max(0,suspect.hp-suspect.bleed*dt)
+    if(suspect.hp<1e-9)suspect.hp=0
+    if(!suspect.hp||(!suspect.downed&&suspect.hp<=downHP+1e-9)){
+      incapacitate(s,suspect)
     }
   }
 }

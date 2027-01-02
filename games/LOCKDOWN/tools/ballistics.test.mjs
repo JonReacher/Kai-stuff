@@ -227,17 +227,18 @@ test('Gunfire changes for all four barrels and for indoor and outdoor sources',(
   for(const barrel of [undefined,'comp','shortcan','longcan','shroud']){
     for(const inside of [true,false]){
       const events=[]
-      gunshot({sound:(...args)=>events.push(args)},0,.6,inside,barrel)
-      assert.equal(events[0][5],.6)
-      assert.equal(events[0][7]>.3,inside)
-      assert.equal(events[0][1]<.6,!!barrel&&barrel!=='comp')
-      assert.ok(events[0][8]<.001&&events[0][9]>=.01)
-      assert.ok(events.every(event=>event[10]===true))
-      if(!barrel||barrel==='comp'){
-        assert.ok(events[0][1]>3&&events[1][1]>2)
-        assert.ok(events[0][9]>=.02&&events[1][9]>=.02)
-      }
-      variants.add(JSON.stringify(events))
+      gunshot({weapon:(...args)=>events.push(args)},0,.6,inside,barrel)
+      const [clip,gain,rate,pan,cutoff,send,delay]=events[0]
+      assert.equal(clip,'pistol')
+      assert.equal(pan,.6)
+      assert.equal(send>.3,inside)
+      assert.equal(delay,0)
+      assert.ok(rate>.97&&rate<1.03)
+      assert.ok(events.every(event=>event[7]===true))
+      assert.ok(events.slice(1).every(e=>e[0]===clip&&e[1]<gain&&e[6]>0))
+      if(!barrel||barrel==='comp')assert.ok(gain>3&&cutoff>14000)
+      else assert.ok(gain<.6&&cutoff<5000)
+      variants.add([gain,cutoff,send].join('/'))
     }
   }
   assert.equal(variants.size,10)
@@ -247,9 +248,29 @@ test('Across a window, early reflections follow the gun and reverb follows the l
   for(const inside of [false,true]){
     for(const listener of [false,true]){
       const events=[]
-      gunshot({sound:(...args)=>events.push(args)},8,.5,inside,undefined,listener)
-      assert.equal(events.length,inside?4:3)
-      assert.equal(events[0][7]>.3,listener)
+      gunshot({weapon:(...args)=>events.push(args)},8,.5,inside,undefined,listener)
+      assert.equal(events.length,inside?3:2)
+      assert.equal(events[0][5]>.3,listener)
+    }
+  }
+})
+
+test('Player and suspect shots use their weapon family and lose level and treble over distance',()=>{
+  for(const [clip,ids] of Object.entries({
+    pistol:['g17','g19','fn509','custom9','usp','usp_v2','mac10'],
+    heavy:['m1911','deagle','revolver'],
+    rifle:['ar15','ak74','akm','m4a1','aug','scar','xm8'],
+    shotgun:['benelli','m1897']
+  })){
+    for(const id of ids){
+      const first=range=>{
+        const events=[]
+        gunshot({weapon:(...args)=>events.push(args)},range,0,true,undefined,true,id)
+        return events[0]
+      }
+      const near=first(0),far=first(25)
+      assert.equal(near[0],clip,id)
+      assert.ok(far[1]<near[1]/2&&far[4]<near[4]/2)
     }
   }
 })

@@ -19,38 +19,117 @@ function shotBus(ctx,impulse,effects) {
   room.buffer=impulse
   room.connect(dry)
   dry.gain.value=.25
-  const ceiling=1.06
+  const ceiling=1.33
   limit.curve=Float32Array.from({length:2049},(_,i)=>ceiling*Math.tanh((i/1024-1)*4/ceiling))
   limit.oversample='2x'
   dry.connect(limit).connect(effects)
   return {dry,room}
 }
 
-// Give the crack a fast attack and a short plateau. Let the lower body
-// and the reflected sound last longer without raising the master volume.
-export function gunshot(sound,range=0,pan=0,inside=true,barrel,listenerInside=inside) {
-  const distance=1/(1+range*.047)
-  let crack=3.16,cutoff=12800,body=2.22,pitch=154,length=.6
-  switch(barrel){
-    case 'comp': crack=3.6;cutoff=14900;body=2.04;pitch=184;length=.53;break
-    case 'shortcan': crack=.56;cutoff=5400;body=.6;pitch=177;length=.24;break
-    case 'longcan': crack=.33;cutoff=2350;body=.50;pitch=124;length=.31;break
-    case 'shroud': crack=.39;cutoff=3350;body=.42;pitch=210;length=.18;break
+// One decoded buffer, with silent gaps between clips. Play each transient
+// and its natural decay intact, without the synth's pitch or volume sweeps.
+function weaponSample(sound,key,level,rate,pan,cutoff,send,delay=0,shot=false) {
+  const ctx=sound.ctx
+  if(!ctx||!sound.enabled)return
+  if(!sound.weapons){
+    // Keep a percussive fallback if the browser couldn't decode the bank.
+    sound.sound('noise',level,cutoff,shot?380:1600,shot?.54:.14,pan,delay,send,.0006,shot?.018:.003,shot)
+    return
   }
-  const gain=crack*distance
-  const open=!barrel||barrel==='comp'
-  // A shot through a restaurant window still has the early reflections
-  // of the firing position. The final reverb follows the listener.
-  const room=listenerInside ? .56 : .065
-  sound.sound('noise',gain,cutoff*distance,285,length,pan,0,room,.0007,open?.025:.012,true)
-  sound.sound('sine',body*distance,pitch,42,length*.76,pan,0,room*.8,.002,open?.029:.016,true)
+  const [offset,duration]=weaponClips[key]
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
+  const gain=ctx.createGain(),stereo=ctx.createStereoPanner(),room=ctx.createGain()
+  source.buffer=sound.weapons
+  source.playbackRate.value=rate
+  filter.type='lowpass'
+  filter.frequency.value=Math.min(cutoff,ctx.sampleRate*.48)
+  filter.Q.value=-3
+  gain.gain.value=level
+  stereo.pan.value=pan
+  room.gain.value=send
+  source.connect(filter).connect(gain).connect(stereo)
+  stereo.connect(shot?sound.shots.dry:sound.buses.effectLevel)
+  stereo.connect(room).connect(shot?sound.shots.room:sound.echo)
+  sound.voices.add(source)
+  source.onended=()=>{
+    source.onended=null
+    sound.voices.delete(source)
+    for(const node of [source,filter,gain,stereo,room])node.disconnect()
+  }
+  const start=ctx.currentTime+delay
+  source.start(start,offset)
+  source.stop(start+duration/rate)
+}
+
+export function gunshot(sound,range=0,pan=0,inside=true,barrel,listenerInside=inside,id='g17') {
+  let clip='pistol',pitch=1
+  switch(id){
+    case 'g19': pitch=1.06;break
+    case 'fn509': pitch=.96;break
+    case 'custom9': pitch=1.03;break
+    case 'mac10': pitch=1.09;break
+    case 'usp': case 'usp_v2': pitch=.93;break
+    case 'revolver': clip='heavy';pitch=1.14;break
+    case 'm1911': clip='heavy';break
+    case 'deagle': clip='heavy';pitch=.83;break
+    case 'akm': case 'ak74': case 'scar': clip='rifle';pitch=.91;break
+    case 'ar15': case 'm4a1': case 'aug': case 'xm8': clip='rifle';break
+    case 'benelli': case 'm1897': clip='shotgun';pitch=.93;break
+  }
+  const rate=pitch*(.976+Math.random()*.048)
+  const distance=1/(1+range*.075)
+  // Match the shorter pistol and rifle reports to the heavier samples.
+  let level=clip==='pistol'?4.35:clip==='rifle'?3.9:3.4,cutoff=16500
+  switch(barrel){
+    case 'comp': level*=1.16;cutoff=20000;break
+    case 'shortcan': level=.52;cutoff=4800;break
+    case 'longcan': level=.32;cutoff=2100;break
+    case 'shroud': level=.38;cutoff=3100;break
+  }
+  // Early reflections belong to the firing position. Across a window,
+  // the longer reverb still follows the listener's surroundings.
+  const gain=level*distance,room=listenerInside?.42:.045
+  sound.weapon(clip,gain,rate,pan,cutoff*distance,room,0,true)
   if(inside){
-    // Early wall reflections and a diffuse, longer room return.
-    sound.sound('noise',gain*.43,cutoff*.46,190,length*1.75,-pan*.6,.032,room*1.16,.003,.006,true)
-    sound.sound('noise',gain*.25,2300,105,length*2.1,pan*.4,.083,room*.86,.007,0,true)
+    sound.weapon(clip,gain*.31,rate*.97,-pan*.6,cutoff*.39*distance,room,.032,true)
+    sound.weapon(clip,gain*.16,rate*.93,pan*.4,cutoff*.19*distance,room,.083,true)
   }else{
-    // A quieter, distant reflection leaves the outdoor report dry.
-    sound.sound('noise',gain*.14,2600,180,length,-pan*.4,.17,.045,.007,0,true)
+    sound.weapon(clip,gain*.085,rate*.95,-pan*.4,cutoff*.22*distance,.04,.17,true)
+  }
+}
+
+// Cross cue points on the simulation clock. Pauses, interrupted reloads
+// and individual shell feeds therefore need no timers or queued sounds.
+export function reloadSounds(sound,id,total,remaining,dt,empty,range=0,pan=0) {
+  if(range>=16)return
+  function cue(at,key,level,rate=1){
+    const timeLeft=total*(1-at)
+    if(remaining<=timeLeft||remaining-dt>timeLeft)return
+    sound.weapon(key,level*(1-range/16),rate*(.98+Math.random()*.04),pan,14500/(1+range*.11),.1)
+  }
+  switch(id){
+    case 'benelli':
+      cue(.46,empty?'shell2':'shell',.8)
+      break
+    case 'm1897':
+      cue(.12,'shell',.72)
+      cue(.41,'shell2',.72)
+      cue(.73,'slide',.68,.92)
+      break
+    case 'revolver':
+      cue(.07,'open',.86)
+      cue(.41,'brass',.83)
+      cue(.81,'close',.79)
+      break
+    case 'ar15': case 'ak74': case 'akm': case 'm4a1': case 'aug': case 'scar': case 'xm8':
+      cue(.1,'rifleOut',.64)
+      cue(.56,'rifleIn',.82)
+      if(empty)cue(.82,'bolt',.85,.92)
+      break
+    default:
+      cue(.07,'magOut',.75)
+      cue(.63,'magIn',.78)
+      if(empty)cue(.78,'slide',.8,1.2)
   }
 }
 
@@ -170,11 +249,14 @@ function incidentMix(sound) {
 export function patchAudio(source) {
   const {replace,block,finish}=edit(source)
   const clips=JSON.parse(readFileSync(new URL('dialogue.json',import.meta.url)))
+  const weapons=readFileSync(new URL('weapons.wav',import.meta.url),'base64')
+  const weaponClips=JSON.parse(readFileSync(new URL('weapons.json',import.meta.url)))
   const mp3=readFileSync(new URL('dialogue.mp3',import.meta.url),'base64')
   replace('class j0{constructor()', [
-    incidentPan, shotIndoors, shotBus, gunshot, incomingSound, incidentFootfall, incidentStride, incidentStep, incidentVoice, incidentMix,
+    incidentPan, shotIndoors, shotBus, weaponSample, gunshot, reloadSounds, incomingSound, incidentFootfall, incidentStride, incidentStep, incidentVoice, incidentMix,
+    'const weaponClips = '+JSON.stringify(weaponClips)+';',
     'const incidentLines = '+JSON.stringify(clips)+';',
-    'class j0{say(key,pan){incidentVoice.call(this,key,pan)}constructor()'
+    'class j0{weapon(...args){weaponSample(this,...args)}say(key,pan){incidentVoice.call(this,key,pan)}constructor()'
   ].join('\n'))
   replace('this.master.connect(e.destination),this.echo=e.createConvolver();',
     `this.master.connect(e.destination);
@@ -185,6 +267,10 @@ export function patchAudio(source) {
     'this.shots=shotBus(e,t,this.buses.effectLevel),this.voiceRoom.buffer=t,this.voiceRoom.connect(this.buses.voiceLevel),this.echo.buffer=t,this.echo.connect(this.buses.effectLevel)')
   replace('i.connect(s).connect(r).connect(this.master)','i.connect(s).connect(r).connect(this.buses.ambientLevel)')
   replace('async decode(){await Promise.all(Object.entries(uh)',`async decode(){
+    try {
+      const data=Uint8Array.from(atob("${weapons}"), c=>c.charCodeAt(0))
+      this.weapons=await this.ctx.decodeAudioData(data.buffer)
+    } catch { /* weaponSample falls back to filtered noise. */ }
     try {
       const bytes=Uint8Array.from(atob("${mp3}"), c=>c.charCodeAt(0))
       this.dialogue=await this.ctx.decodeAudioData(bytes.buffer)
@@ -201,6 +287,10 @@ export function patchAudio(source) {
   replace('h=e==="noise",f=this.buffers[e]','h=e==="noise"||e==="whiz",f=this.buffers[e]')
   replace('p.type="lowpass",d.connect(p)', 'p.type=e==="whiz"?"bandpass":"lowpass",d.connect(p)')
   replace('g.gain.linearRampToValueAtTime(t,c+.007),','g.gain.linearRampToValueAtTime(t,c+attack),hold&&g.gain.setValueAtTime(t,c+attack+hold),')
+  replace('n.loading=Math.max(0,n.loading-e)',
+    'reloadSounds(this.sound,playerKit.gun.id,playerKit.reload,n.loading,e,!n.mag),n.loading=Math.max(0,n.loading-e)')
+  replace('t.reloadTime=Math.max(0,t.reloadTime-e)',
+    't.reloadTime>0&&reloadSounds(this.sound,t.gunId,sa[t.gunId].reload,t.reloadTime,e,true,s,incidentPan(n,t)),t.reloadTime=Math.max(0,t.reloadTime-e)')
   // Keep the camera and movement unchanged. Trigger audio after collisions.
   replace('m=this.p.step;for(let E=0;E<g;E++)this.space.move', 'stepX=n.x,stepZ=n.z;for(let E=0;E<g;E++)this.space.move')
   replace('Math.floor(m/Math.PI)!==Math.floor(n.step/Math.PI)&&this.sound.step',

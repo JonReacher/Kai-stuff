@@ -219,7 +219,7 @@ export function patchBallistics(source) {
   replace('Cc(t,r,e);return','return')
   replace('const c=Cc(t,l||!a?r:bs(t,a),e);', 'const c=trackSuspect(t,a,l?n:null,e);')
   replace('if(this.sound.shot(s,Math.sin(f)),',
-    'this.sound.shot(s,Math.sin(f),shotIndoors(this,t),undefined,shotIndoors(this,n)),')
+    'this.sound.shot(s,Math.sin(f),shotIndoors(this,t),undefined,shotIndoors(this,n),t.gunId),')
   replace('this.eject(t),!l){if(t.burst||',`this.eject(t);
     const hits=suspectVolley(this,a,l,h,sa[t.gunId].damage)
     if(!l){if(t.burst||`)

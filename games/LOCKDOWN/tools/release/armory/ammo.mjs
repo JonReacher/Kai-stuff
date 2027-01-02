@@ -4,8 +4,6 @@ export function startPlayerReload(session,kit) {
   const p=session.p
   if(p.loading||p.mag>=kit.mag||!p.reserve)return
   p.loading=kit.reload
-  if(kit.gun.shellTime)session.sound.click(.46)
-  else for(const t of [.1,.94,1.48])session.sound.click(t)
 }
 
 export function feedPlayerAmmo(session,kit) {

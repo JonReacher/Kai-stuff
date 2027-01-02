@@ -2,7 +2,9 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **88,601,052 bytes**. Its SHA-256 is `8e1cba6f55dcb2969d9d861aca9132d2ccebb3e52c73f13346b7f099903081c7`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **100,291,267 bytes**. Its SHA-256 is `6e209869e599743dd1e7484a7676fb7c5423ae5b0b88aabaf16f45d97ce84dc7`.
+
+The [weapon audio](tools/release/incident/audio.mjs) uses original effects generated with OpenAI Sound. The [sample bank](tools/release/incident/weapons.wav) contains four gunshot families and eleven reload cues, edited and mixed as mono 48 kHz PCM. The [clip map](tools/release/incident/weapons.json) stores each start time and duration in seconds. Both are embedded at build time. Reload sounds follow the player and suspect timers. A shot or first aid can cancel the remaining cues. Use **Settings → Sound → Effects** to adjust both firing and reloading.
 
 The **Colt 1911** is available in the Armory and Sandbox. It uses the supplied `colt_1911.glb` with a separate slide, trigger and magazine. The [importer](tools/release/armory/sidearms.py) aligns the sights and identifies parts by connected geometry. To regenerate only this pistol, run `python3 tools/release/armory/models.py /path/to/weapon-files m1911` followed by `ONLY=m1911 python3 tools/release/armory/thumbnails.py`.
 

@@ -16,7 +16,7 @@ export function firstAid() {
 function incapacitate(s,enemy,direction) {
   enemy.downed=enemy.hp>0
   if(!enemy.hp)enemy.bleed=0
-  if(s.barricade?.house)return s.barricade.stop(s,enemy,direction)
+  if(s.barricade?.stop)return s.barricade.stop(s,enemy,direction)
   if(!s.ending&&!s.post&&enemy.state!=='safe'&&enemy.state!=='down'){
     s.resolve(false,direction)
     return

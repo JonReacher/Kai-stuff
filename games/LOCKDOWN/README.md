@@ -1,6 +1,6 @@
 # LOCKDOWN
 
-Choose a location under **Deploy**. Stop the armed suspect and protect 37 civilians at Westbridge Mall, or locate one barricaded suspect in the evacuated McDonald’s.
+Choose a location under **Deploy**. Clear Westbridge Gym, rescue a hostage at Maple Lantern House, protect civilians at Westbridge Mall or locate a barricaded suspect at McDonald’s.
 
 ## Play
 
@@ -37,7 +37,7 @@ For a standard browser gamepad, press a button to let the browser detect it. Use
 | Reload | R | X when no interaction is available |
 | Bandage | Hold B for 2.2 s | Hold LB for 2.2 s |
 | Tourniquet | Hold T for 0.4 s | Hold RB for 0.4 s |
-| Open doors, direct civilians or complete a handoff task | F | X |
+| Open doors, report a casualty, direct civilians or complete a handoff task | F | X |
 | Request surrender within 15 m | Hold F | Hold X |
 | Hand over after containing the scene | Hold F for 1.2 s | Hold X for 1.2 s |
 | Tactical map | M | View |
@@ -94,7 +94,7 @@ Choose **Try at range** to test the displayed build for free. Equip the gun to b
 | Sight | Dot sight ($299), SCAR reflex ($189), Micro dot ($219), Bridge dot ($249) | Adds an illuminated point when aiming. |
 | Laser | Laser ($100) | Projects a red beam from the rail to the point of aim. It fades during sprints and switches off while reloading or treating a wound. |
 | Flashlight | Spot light ($99), Flood light ($139) | A narrow or wide beam follows the sights. It fades while sprinting and switches off during a reload. |
-| Barrel | Compensator ($109), Short ($269), Long ($379) or Rail suppressor ($449) | The compensator reduces muzzle rise by 20%. Suppressors reduce flash, sound and recoil at the cost of aim speed. |
+| Barrel | Compensator ($109), Short ($269), Long ($379) or Rail suppressor ($449) | The compensator reduces muzzle rise by 20%. Suppressors shorten and quiet the report. On the Benelli they also tighten the pellet pattern by 5%. Flash, recoil, aim speed, damage and suspect awareness stay the same. |
 
 **Armory → Career & saves** shows your record, the payout table and save controls. Your balance, purchases, loadouts, completed mission count and best grade save automatically in this browser profile at this address. Closing the tab ends the current mission. Anyone sharing that browser profile and address shares the same career. Use **Export save** to make a backup before moving the file, switching devices or clearing browser data. Use **Import save** to restore it. Private browsing can erase saves on exit. Export before leaving if the game indicates storage is temporary.
 
@@ -106,7 +106,7 @@ Open **Sandbox mode → Interactive tutorial** for six practical lessons. Enter 
 
 **Sandbox mode → McDonald’s** opens the supplied restaurant as a free exploration map. Approach the doors and press **F**, **X** or **USE** to open or close them. The glazed windows block movement and allow sight and shots through. Use **M** for the floor plan. Sandbox exercises and replays award no money.
 
-**Settings → Sound** has separate controls for voices and radio, effects and ambience. **Start with Effects low if you use headphones.** Try the same gun with and without a suppressor in the Sandbox firing range. You should still hear a sharp crack and the action cycling. The boom is shorter, with less echo. Reflections linger longer in the mall than in the house or restaurant. You can hear nearby suspects reload. Listen for the magazine seating, the slide or bolt closing on an empty reload, the revolver cylinder snapping shut or each shotgun shell clicking into place.
+**Settings → Sound** has separate controls for voices and radio, effects and ambience. **Start with Effects low if you use headphones.** Try the same gun with and without a suppressor in the Sandbox firing range. You should still hear a sharp crack and the action cycling. The boom is shorter, with less echo. Reflections linger on the main court and in the mall. The smaller gym rooms, house and restaurant have shorter echoes. You can hear nearby suspects reload. Listen for the magazine seating, the slide or bolt closing on an empty reload, the revolver cylinder snapping shut or each shotgun shell clicking into place.
 
 A one-frame muzzle flash lights the hands and sights. The weapon kicks back and rises, with less backward travel when aiming down sights. The Desert Eagle and .38 Special rise much farther and take longer to settle between shots.
 
@@ -114,11 +114,22 @@ Listen for the change from pavement to tile as you enter the restaurant. Boots s
 
 ## Mission
 
+### Westbridge Gym
+
+Select **Deploy → Location → Westbridge Gym**. Start in reception. The whole sports centre is on one level. Each deployment places 36–107 suspects across 34 areas, with up to four in each. Their positions, weapons and armor vary. You carry extra reserve ammunition for the sweep.
+
+- Press **F** on a keyboard or **X** on a controller to open or close a door. Green rooms on the tactical map are clear.
+- Look for the red vest on the main court. A hit anywhere on the wearer detonates it. He can also rush you and detonate at close range. Keep your distance. Solid cover blocks the blast.
+- Find the **five deceased civilians** marked in amber on the map. Approach each one and tap **F** or **X** to report the death to dispatch. These casualties predate your arrival and do not count against civilian safety.
+- Stop every threat and file every report. Move clear of the doors and hold **F** or **X** for 1.2 seconds to hand over. The gym awards full time points through eight minutes. **Redeploy** rolls a fresh encounter.
+
+### McDonald’s
+
 Select **Deploy → Location → McDonald’s** to search the evacuated restaurant. One armed suspect patrols one of four rooms. Listen for footsteps. The suspect watches the door when you force it and moves between firing positions and cover. Boards block sight, shots and surrender orders through both drive-through windows. Use **F**, **X** or **USE** to open doors. At the barricade, force the door and release the button. Aim at the suspect within 15 m and hold it again to order surrender. Use the same button for handoff. The next deployment picks a different room.
 
 ### Bleeding and first aid
 
-On both missions, gunshot wounds drain health until you stop the bleeding or finish the handoff. Get behind cover and hold the indicated control, or press and hold the treatment on the touchscreen. You lower your weapon during treatment. Releasing early cancels it without using supplies.
+On missions, gunshot wounds drain health until you stop the bleeding or finish the handoff. Get behind cover and hold the indicated control, or press and hold the treatment on the touchscreen. You lower your weapon during treatment. Releasing early cancels it without using supplies.
 
 - **Two bandages** stop bleeding in 2.2 seconds each.
 - **One tourniquet** stops bleeding in 0.4 seconds. For the rest of the mission you move at 28% speed and cannot sprint.
@@ -127,15 +138,15 @@ On both missions, gunshot wounds drain health until you stop the bleeding or fin
 
 ### Damage and downed suspects
 
-Suspects start at **100 HP**. At **1–27 HP** they fall, drop their weapon and stay down until handoff. Secure the weapon and request medical assistance. This counts as containment.
+Unarmored suspects start at **100 HP**. Gym suspects wearing body armor start at **120 HP**. At **1–27 HP** they fall, drop their weapon and stay down until handoff. In the gym, each incapacitated suspect counts toward the sweep. In single-suspect missions, secure the weapon and request medical assistance.
 
-A single body hit from the Desert Eagle leaves 10 HP, and a .38 Special hit leaves 25 HP. Lighter weapons can wound a suspect who continues to fight until blood loss brings them down. Bleeding continues after surrender or collapse, including during handoff. At zero HP the suspect dies. Try **Sandbox mode → Hit reactions** to see how much health remains after a hit.
+Against an unarmored suspect, a single body hit from the Desert Eagle leaves 10 HP, and a .38 Special hit leaves 25 HP. Lighter weapons can wound a suspect who continues to fight until blood loss brings them down. Bleeding continues after surrender or collapse, including during handoff. At zero HP the suspect dies. Try **Sandbox mode → Hit reactions** to see how much health remains after a hit.
 
 Blood spray follows the shot from the wound to the nearest surface within 10 m. Angled hits leave longer streaks and wall drips run downward. In open space the spray falls forward. A wound can leave a smear as the body slides, then a pool spreads beneath it.
 
 In **Settings → Gameplay → Blood**, choose **Full** (default), **Half** (half the spray and half the puddle area) or **None**. This only changes the visuals. Damage, bleeding and first aid stay the same.
 
-The [Armory table](#armory-and-saves) lists damage for each weapon. A pistol or rifle hit to the head or neck deals 100 damage. Both shotguns fire eight pellets in a pattern about 30 cm across at 10 m. Only pellets that connect count. The Benelli deals 20 damage per body hit and 40 per head or neck hit. Each M1897 pellet deals 7 damage on Tactical. Assisted difficulty reduces incoming damage. Reloads use the reserve you deploy with. There are no refills.
+The [Armory table](#armory-and-saves) lists damage for each weapon. A head or neck shot is instantly lethal to a suspect, even with armor or a single shotgun pellet. Both shotguns fire eight pellets in a pattern about 30 cm across at 10 m. Only pellets that connect count. The Benelli deals 20 damage per body hit. With a suppressor its pattern measures about 28.5 cm across at 10 m. Each M1897 pellet deals 7 damage on Tactical. Assisted difficulty reduces incoming damage. Reloads use the reserve you deploy with. There are no refills.
 
 ### Westbridge Mall
 
@@ -153,11 +164,11 @@ A civilian hit by the player, three civilian casualties, or losing all your heal
 
 ### Handoff and score
 
-You can still fire and reload after containment until you finish the handoff. Release the interaction button after containment. Approach the suspect and tap **F**, **X** or **CALL** when prompted to confirm custody or secure the weapon. Tap again to report all clear or request medical assistance. You can also request medical assistance before approaching. Hold the same button for 1.2 seconds to hand over at any time. The evacuation team takes responsibility for civilians still inside.
+For the gym, follow the [sweep and dispatch objectives](#westbridge-gym) above. In the other missions, you can still fire and reload after containment until you finish the handoff. Release the interaction button after containment. Approach the suspect and tap **F**, **X** or **CALL** when prompted to confirm custody or secure the weapon. Tap again to report all clear or request medical assistance. You can also request medical assistance before approaching. Hold the same button for 1.2 seconds to hand over at any time. The evacuation team takes responsibility for civilians still inside.
 
 Containment earns 20 points. Civilian safety is worth up to 40, with 15 deducted per casualty. A confirmed surrender or stopping a suspect who raised their weapon in a false surrender earns 10 restraint points. Shooting a suspect after a genuine surrender forfeits those points. Earlier wounds do not. The two handoff tasks add 5 each.
 
-The debrief shows response time from mall entry or restaurant deployment to containment. Parking, pauses and handoff time are excluded. You keep all 20 response points through 00:30. At 00:31 you lose one point, then one more every three seconds until the time bonus reaches zero at 01:28. Each successful mission pays once at debrief.
+For the mall and restaurant, the debrief shows response time from entry or deployment to containment. Parking, pauses and handoff time are excluded. You keep all 20 response points through 00:30. At 00:31 you lose one point, then one more every three seconds until the time bonus reaches zero at 01:28. Each successful mission pays once at debrief.
 
 S pays $300. For each grade below S, divide by 1.3 and round the final payout to the nearest dollar. Failed missions pay nothing.
 
@@ -224,13 +235,15 @@ The CPU fallback uses filtered textures, precomputed static lighting and a small
 
 WebGL filters skylight shadows, adds a view-dependent sheen to the tiles, and shades the glass in a single pass. Both paths reuse lighting computed from the mall layout and a sky texture generated on arrival. The crowd shares a skinned mesh and a texture array. The renderer reuses the index buffer as people enter and leave the view.
 
-Textures load in pairs for the active scene. The game releases decoded source images after upload and keeps compressed data for restarts. Only the current suspect weapon and its ammunition enter graphics memory alongside the player's equipment. On replay, the parking lot has its own scene and buffers. A short transition at the doors lets the browser release exterior resources before uploading indoor textures.
+Textures load in pairs for the active scene. The game releases decoded source images after upload and keeps compressed data for restarts. The gym loads the suspect weapons used in the sweep. Single-suspect missions load only the current suspect weapon and its ammunition alongside the player's equipment. On replay, the parking lot has its own scene and buffers. A short transition at the doors lets the browser release exterior resources before uploading indoor textures.
 
 The 2048 × 3072 skylight depth map is stored at full precision in twelve bands in **public/mall.bin**. Changing static architecture requires updating this baked lighting to match. When enabled, WebGL floor reflections use a 400 × 225 render target on Fast or 640 × 360 on Original and reuse their last projection for up to 85 ms when the view is close. The latest 128 impact marks and eight suspect casings use fixed-size pools.
 
 A temporary WebGL context loss pauses the game. If the browser restores the context, the game reloads the graphics from the embedded assets and displays Resume. A browser tab that closes completely loses its in-memory mission state.
 
 ## Assets and credits
+
+Westbridge Gym uses the supplied **16RA Gym.glb** from **gym-with-boxing-ring.zip**. The game rebuilds the walls on the source layout, retains the basketball court artwork and adds ceilings, working doors, lighting and furnishings. The ring and stair meshes are omitted.
 
 The supplied **AI_Game Assets.zip** provided the 31 non-police character models from Characters_psx_1.2, GGBot's cars 01, 02, 03, 04, 07 and 08, fixtures and surfaces from Gas_station, a 9 mm box texture from Bullets and Boxes, and 19 recordings from the Stone, Stairs, Metal and Wood footstep sets.
 

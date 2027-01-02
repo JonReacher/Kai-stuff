@@ -122,19 +122,19 @@ export function boardedWindows(T={BoxGeometry:Fn,BufferAttribute:Yt,MeshBasicMat
 }
 
 async function restaurantScene(cpu,room) {
-  const house=room?.house
-  const {metadata,textures,data,colors}=await restaurantAssets(house?'house':'restaurant')
+  const gym=room?.gym,house=gym||room?.house
+  const {metadata,textures,data,colors}=await restaurantAssets(gym?'gym':house?'house':'restaurant')
   const scene=new Ma()
   const sun=new Js(0xffe2ba,2.55)
   sun.position.set(-28,21,9)
   scene.add(sun,new Ia(0xe0f2ff,0xc6b3a9,2.25))
-  scene.fog=new er(0xf2d1ac,.009)
+  scene.fog=gym?new er(0x536679,.007):new er(0xf2d1ac,.009)
   const sky=new pt(new Ar(119,40,24),new Mt({
-    side:Vt,depthWrite:false,fog:false,map:cpu?null:parkingSkyMap()
+    side:Vt,depthWrite:false,fog:false,map:cpu||gym?null:parkingSkyMap()
   }))
   sky.userData.sky=sky.userData.parkingSky=true
   sky.renderOrder=900
-  scene.add(sky)
+  if(!gym)scene.add(sky)
 
   const doors=(metadata.doors||metadata.pivots).map(xyz=>{
     const hinge=new In()
@@ -145,7 +145,8 @@ async function restaurantScene(cpu,room) {
   const ground=[3,4,5,16,22],emissive=[7,52,66,73,76]
   const swing=new Map(),floors=[]
   let materials
-  if(house)materials=buildHouse(scene,doors,metadata,textures,data)
+  if(gym)materials=buildGym(scene,doors,metadata,textures)
+  else if(house)materials=buildHouse(scene,doors,metadata,textures,data)
   else materials=metadata.materials.map((id,materialId)=>{
     if(materialId===26)return restaurantGlass()
     const options={map:textures.get(id).texture,side:Ft}
@@ -232,7 +233,7 @@ async function restaurantScene(cpu,room) {
     const queue=[]
     for(const [id,item] of textures){
       if(!house&&(renderer.cpu?id==='ground'||id===metadata.materials[22]:id==='tiles'))continue
-      queue.push(item)
+      if(item.blob)queue.push(item)
     }
     async function upload() {
       while(queue.length&&!disposed){
@@ -260,6 +261,7 @@ async function restaurantScene(cpu,room) {
   function dispose() {
     if(disposed)return
     disposed=true
+    if(gym)room.dispose()
     scene.traverse(o=>o.geometry?.dispose())
     for(const m of materials)m.dispose()
     for(const m of swing.values())m.dispose()
@@ -272,7 +274,7 @@ async function restaurantScene(cpu,room) {
   }
   try{
     await reupload(et)
-    return {scene,doors,dispose,reupload}
+    return {scene,doors,dispose,reupload,plan:metadata.plan}
   }catch(error){
     dispose()
     throw error

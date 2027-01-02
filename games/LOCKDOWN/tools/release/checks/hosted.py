@@ -94,6 +94,22 @@ def check(page):
     assert seen == {'restaurant','benelli','ar15','gear','custom9'}, seen
     assert not errors, errors
     print('The restaurant mission loaded all five slots on a rifle using the shared accessory pack')
+    page.keyboard.press('m')
+    page.wait_for_selector('#floorplan', state='hidden')
+    page.keyboard.press('Backquote')
+    page.click('[data-item=quit]:visible')
+    page.click('#deploy')
+    page.select_option('#missionMap', 'gym')
+    page.click('#startMission')
+    page.wait_for_selector('#hud')
+    page.wait_for_function('document.querySelector("#gymStatus").textContent.includes("THREATS")')
+    assert 'AR-15' in page.text_content('#weaponName')
+    assert seen == {'restaurant','benelli','ar15','gear','custom9','gym'}, seen
+    page.keyboard.press('m')
+    page.wait_for_selector('#floorplan')
+    assert 'Westbridge Gym' in page.text_content('#content')
+    assert not errors, errors
+    print('Gym deployment loaded only its map pack and kept the equipped rifle')
 
 
 assert Path('dist/index.html').exists(), 'Run npm run build first'

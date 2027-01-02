@@ -48,12 +48,12 @@ export function gunshot(sound,range=0,pan=0,inside=true,barrel,listenerInside=in
   const rate=pitch*(.982+audioRandom()*.036)
   // Suppressed takes retain the crack and moving parts. Reduce the muzzle
   // report and reflected energy without burying either under the reload.
-  let level=1.68,cutoff=17500
+  let level=2.16,cutoff=17500
   switch(barrel){
     case 'comp': level*=1.08;cutoff=20000;break
-    case 'shortcan': level*=.79;cutoff=14900;break
-    case 'longcan': level*=.63;cutoff=10800;break
-    case 'shroud': level*=.71;cutoff=12700;break
+    case 'shortcan': level=1.31;cutoff=14900;break
+    case 'longcan': level=1.05;cutoff=10800;break
+    case 'shroud': level=1.17;cutoff=12700;break
   }
   const suppressed=barrel==='shortcan'||barrel==='longcan'||barrel==='shroud'
   const clip=suppressed?nextTake(sound,family+'Can',2):nextTake(sound,family,3)
@@ -124,6 +124,10 @@ export function incomingSound(session,pass,hit) {
 }
 
 export function footSurface(s,actor,upper=5.6) {
+  if(s.barricade?.gym){
+    const {l,r,t,b}=s.space.rooms[0]
+    return actor.x>l&&actor.x<r&&actor.z>t&&actor.z<b?'wood':'tile'
+  }
   if(s.barricade?.house)return actor.y<-.5?'pavement':'wood'
   if(s.lot)return shotIndoors(s,actor)?'tile':'pavement'
   if(actor.y>0&&actor.y<upper)return 'metal'
@@ -152,7 +156,8 @@ export function incidentStride(p,x,z,sprint,slow=false) {
 
 function playerSteps(s,x,z,sprint,slow) {
   const {sound,p}=s
-  sound.environment(shotIndoors(s,p),!!s.lot?.restaurant)
+  const court=s.barricade?.gym&&footSurface(s,p)==='wood'
+  sound.environment(shotIndoors(s,p),!!s.lot?.restaurant&&!court)
   if(p.downed||!incidentStride(p,x,z,sprint,slow))return
   p.leftFoot=!p.leftFoot
   incidentFootfall(sound,p,footSurface(s,p,Oe),slow?.117:sprint?.405:.259,p.leftFoot?-.09:.09,sprint)

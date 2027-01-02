@@ -5,7 +5,7 @@ import {wound} from './wounds.mjs'
 // Scatter in a plane perpendicular to the barrel, including when aiming
 // up or sideways. Rotate and jitter the pattern for every shell. One pellet
 // in each equal-area ring, within a 30 cm pattern at 10 m.
-export function shotPattern(aim,shotgun,random=Math.random) {
+export function shotPattern(aim,shotgun,random=Math.random,suppressed=false) {
   if(!shotgun)return [aim]
   const right=aim.clone().set(-aim.z,0,aim.x)
   if(right.lengthSq()<1e-8)right.set(1,0,0)
@@ -13,7 +13,7 @@ export function shotPattern(aim,shotgun,random=Math.random) {
   const up=right.clone().cross(aim)
   const phase=random()*2*Math.PI
   return Array.from({length:8},(_,i)=>{
-    const radius=.015*Math.sqrt((i+random())/8)
+    const radius=.015*(suppressed?.95:1)*Math.sqrt((i+random())/8)
     const angle=phase+i*2.39996+(random()-.5)*.7
     return aim.clone().addScaledVector(right,radius*Math.cos(angle))
       .addScaledVector(up,radius*Math.sin(angle)).normalize()
@@ -25,7 +25,7 @@ export function shotPattern(aim,shotgun,random=Math.random) {
 // entire shell has been traced against the same world pose.
 export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
   const shotgun=kit.gun.id==='benelli'
-  const rays=shotPattern(aim,shotgun)
+  const rays=shotPattern(aim,shotgun,Math.random,kit.suppressed)
   const caster=s.raycaster
   const center=origin.clone(),posed=shotgun?new Set():null
   let head=false,targetHit=false,nearest=Infinity,impact
@@ -43,7 +43,11 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
         actor.root.updateMatrixWorld(true)
         posed?.add(actor)
       }
-      const hit=caster.intersectObject(actor.model,false)[0]
+      // Equipment extends slightly past the skinned torso. Retain bone
+      // classification for a head or neck hit, including a single pellet.
+      const body=caster.intersectObject(actor.model,false)[0]
+      const gear=actor.gear?.visible?caster.intersectObjects(actor.gear.children,false)[0]:null
+      const hit=gear&&(!body||gear.distance<body.distance)?gear:body
       if(hit&&hit.distance<range){
         victim=actor
         contact=hit
@@ -55,11 +59,12 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
         casualties.set(victim,{point:contact.point,dir})
         continue
       }
-      const skull=headHit(victim,contact)
+      const armor=!!victim.gear&&contact.object?.parent===victim.gear
+      const skull=!armor&&headHit(victim,contact)
       head||=skull
-      const critical=skull||neckHit(victim,contact)
+      const critical=skull||!armor&&neckHit(victim,contact)
       const hit=hits.get(victim)||{damage:0,point:contact.point,dir}
-      hit.damage+=critical ? (shotgun ? kit.gun.damage*2 : 100) : kit.gun.damage
+      hit.damage=critical?victim.hp:hit.damage+kit.gun.damage
       hits.set(victim,hit)
     }else if(range<130){
       // Eight pellets can leave eight marks, but the ear hears one strike.
@@ -103,12 +108,21 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
     s.hit=.22
     s.firedAtHead=head
     for(const [actor,hit] of hits){
-      wound(s,actor,hit.damage,hit.point,hit.dir)
+      if(actor.vest)s.barricade.detonate(s,actor)
+      else wound(s,actor,hit.damage,hit.point,hit.dir)
       if(actor.hp&&!actor.downed)actor.cool=Math.max(actor.cool,.15)
     }
-    if(enemy.downed||!enemy.hp)return
+    if(s.finished)return
+    if(!s.barricade?.gym&&(enemy.downed||!enemy.hp))return
   }
   if(s.ending||s.post)return
+  if(s.barricade?.gym){
+    for(const a of s.barricade.threats)if(!a.ragdoll&&(hits.has(a)||Math.hypot(s.p.x-a.x,s.p.z-a.z)<27)){
+      a.alert=5
+      a.alarmed=true
+    }
+    return
+  }
   enemy.alert=5
   if(hits.size||Math.hypot(s.p.x-enemy.x,s.p.z-enemy.z)<26)enemy.alarmed=true
 }

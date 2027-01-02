@@ -53,6 +53,6 @@ export function sandboxLoadout(root,tr) {
 
 export function deploymentKit(catalog,state,sandbox,scene,trial) {
   if(scene==='range'&&trial)return trial
-  if(!scene||scene==='barricade'||!sandbox.selected)return loadout(catalog,state)
+  if(!scene||scene==='gym'||scene==='barricade'||!sandbox.selected)return loadout(catalog,state)
   return loadout(catalog,state,sandbox.selected,sandbox.builds.get(sandbox.selected))
 }

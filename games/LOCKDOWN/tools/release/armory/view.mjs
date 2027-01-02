@@ -593,9 +593,9 @@ function q0(){
     pose(grip,k,reach)
     laser?.(emitter,De,offset)
     // Temper the apparent diameter through the narrower aiming lens.
-    const size=(long?1.18:.68)*(1-.14*a)*(playerKit.suppressed?.23:gun.userData.comp?.8:1)
-    muzzlePulse(flare,flash,dt,size,playerKit.suppressed?.14:26,p.shot*2.4,camera.position)
-    muzzleBloom(bloom,flare,playerKit.suppressed)
+    const size=(long?1.18:.68)*(1-.14*a)*(gun.userData.comp?.8:1)
+    muzzlePulse(flare,flash,dt,size,26,p.shot*2.4,camera.position)
+    muzzleBloom(bloom,flare,false)
     shell.visible=!cylinder&&dt>=0&&dt<.38
     if(shell.visible){
       shell.position.set(.018+dt*1.4,bore+.004+dt*.82-3.7*dt*dt,(long?-.133:-.035)+dt*.53)

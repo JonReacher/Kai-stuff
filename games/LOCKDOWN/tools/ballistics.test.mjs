@@ -43,15 +43,15 @@ test('Only shotguns spread, with eight unit rays around the actual aim at any he
   }
 })
 
-test('Pellets deal partial damage even on a critical hit, without duplicate hits or resolutions',()=>{
-  function fire(id,contacts,critical){
-    const enemy={hp:100,x:0,y:0,z:0,height:1.83,root:{visible:true,updateMatrixWorld(){}},cool:0}
+test('One head or neck hit is lethal, including single pellets and armored targets',()=>{
+  function fire(id,contacts,critical,health=100,neck=false){
+    const enemy={hp:health,x:0,y:0,z:0,height:1.83,root:{visible:true,updateMatrixWorld(){}},cool:0}
     let casts=0,resolutions=0
     const s={p:{x:0,z:6,hits:0},actors:[enemy],enemy,
       space:{ray:()=>160},
       raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>++casts<=contacts?[{distance:6}]:[]},
       resolve(){resolutions++}}
-    playerVolley(s,{gun:catalog.guns.find(g=>g.id===id)},new Vector3(0,1.3,6),new Vector3(0,0,-1),()=>critical,()=>false)
+    playerVolley(s,{gun:catalog.guns.find(g=>g.id===id)},new Vector3(0,1.3,6),new Vector3(0,0,-1),()=>critical,()=>neck)
     return [casts,enemy.hp,s.p.hits,resolutions]
   }
   for(const [gun,hp] of Object.entries({g17:60,g19:65,fn509:56,custom9:62,ar15:43,ak74:37,m1911:40,deagle:10,revolver:25})){
@@ -59,10 +59,15 @@ test('Pellets deal partial damage even on a critical hit, without duplicate hits
     assert.deepEqual(fire(gun,1,true),[1,0,1,1],gun)
   }
   assert.deepEqual(fire('benelli',1,false),[8,80,1,0])
-  assert.deepEqual(fire('benelli',1,true),[8,60,1,0])
+  assert.deepEqual(fire('benelli',1,true),[8,0,1,1])
   assert.deepEqual(fire('benelli',3,false),[8,40,1,0])
   assert.deepEqual(fire('benelli',4,false),[8,20,1,1])
-  assert.deepEqual(fire('benelli',2,true),[8,20,1,1])
+  assert.deepEqual(fire('benelli',2,true),[8,0,1,1])
+  for(const id of ['g17','ar15','benelli']){
+    assert.deepEqual(fire(id,1,true,120),[id==='benelli'?8:1,0,1,1])
+    assert.deepEqual(fire(id,1,false,120,true),[id==='benelli'?8:1,0,1,1])
+  }
+  assert.deepEqual(fire('g17',1,false,120),[1,80,1,0])
   assert.deepEqual(fire('benelli',8,false),[8,0,1,1])
 })
 
@@ -297,4 +302,15 @@ test('Shooting a civilian during handoff fails the mission and cannot count them
     raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>[{distance:4}]}}
   for(let i=0;i<2;i++)playerVolley(s,{gun:catalog.guns[0]},new Vector3(),new Vector3(0,0,-1),()=>false,()=>false)
   assert.deepEqual([s.post,s.losses,s.result],[null,1,'Friendly fire'])
+})
+
+test('Suppressors shrink only the shotgun pattern by 5% at the same range',()=>{
+  const aim=new Vector3(0,0,-1)
+  const stock=shotPattern(aim,true,seeded())
+  const quiet=shotPattern(aim,true,seeded(),true)
+  for(let i=0;i<stock.length;i++){
+    const radius=dir=>Math.hypot(dir.x,dir.y)/-dir.z
+    assert.ok(Math.abs(radius(quiet[i])/radius(stock[i])-.95)<1e-10)
+  }
+  assert.deepEqual(shotPattern(aim,false,seeded(),true),[aim])
 })

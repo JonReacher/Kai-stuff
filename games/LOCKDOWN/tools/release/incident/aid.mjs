@@ -1,4 +1,4 @@
-// Draw only when there is a wound or a lasting movement penalty. Touch
+// Draw only when treatment is possible, bleeding or slowed. Touch
 // uses the same hold state and pointer capture as the other HUD buttons.
 function medicalHUD() {
   const panel=document.createElement('div')
@@ -31,7 +31,8 @@ function medicalHUD() {
         #aidPanel.touch button:enabled{min-height:38px;margin-top:.18em}}
     </style>
     <header><span><svg viewBox="0 0 12 16"><path d="M6 0C5 4 0 7 0 10a6 6 0 0 0 12 0C12 7 7 4 6 0Z"/></svg><b id="injury">Bleeding</b></span><small id="aidHint"></small></header>`+
-    row('bandage','Bandage')+row('tourniquet','Tourniquet')+'<footer id="aidCost"></footer>'
+    row('bandage','Bandage')+row('tourniquet','Tourniquet')+row('medkit','Medkit')+
+    '<footer id="aidCost"></footer>'
   jn.append(panel)
   const header=panel.querySelector('header')
   const rows=Array.from(panel.querySelectorAll('button'),button=>({
@@ -39,17 +40,19 @@ function medicalHUD() {
   }))
   return function update(p) {
     const {aid,bleed}=p
-    const hidden=!p.hp||!bleed&&!!aid.tourniquet
+    const canHeal=aid.medkit>0&&p.hp<100
+    const hidden=!p.hp||!bleed&&!canHeal&&!!aid.tourniquet
     if(panel.hidden!==hidden)panel.hidden=hidden
     if(hidden)return
     panel.classList.toggle('touch',dA&&!$e.using)
-    panel.classList.toggle('bound',!bleed)
-    header.hidden=!bleed
-    fn('injury',p.downed?'Downed':'Bleeding')
-    fn('aidHint',aid.active?Math.floor(aid.progress*100+1e-7)+'%':aid.bandage||aid.tourniquet?'Hold to treat':'No supplies')
-    fn('aidCost',p.downed?'Crawl to cover · Treat to get up':aid.tourniquet?'Tourniquet slows movement':'Tourniquet on · Movement slowed')
+    panel.classList.toggle('bound',!bleed&&!canHeal)
+    header.hidden=!bleed&&!canHeal
+    fn('injury',p.downed?'Downed':bleed?'Bleeding':'Wounded')
+    fn('aidHint',aid.active?Math.floor(aid.progress*100+1e-7)+'%':aid.bandage||aid.tourniquet||canHeal?'Hold to treat':'No supplies')
+    fn('aidCost',p.downed?'Crawl to cover · Treat to get up':!aid.tourniquet?'Tourniquet on · Speed −15%':
+      bleed?'Tourniquet · Speed −15%':'Medkit · +'+armoryCatalog.medkit.heal+' HP')
     for(const {button,key,code,count} of rows){
-      button.hidden=!bleed
+      button.hidden=key==='medkit'?!canHeal:!bleed
       button.disabled=!aid[key]
       const label=Zt.name(key,$e.using)
       if(code.textContent!==label)code.textContent=label
@@ -60,13 +63,13 @@ function medicalHUD() {
 }
 
 export function bindAid({replace}) {
-  replace('map:"KeyM",pause:"Backquote"', 'bandage:"KeyB",tourniquet:"KeyT",map:"KeyM",pause:"Backquote"')
-  replace('leanRight:"R5",map:8,pause:9', 'leanRight:"R5",bandage:4,tourniquet:5,map:8,pause:9')
+  replace('map:"KeyM",pause:"Backquote"', 'bandage:"KeyB",tourniquet:"KeyT",medkit:"KeyH",map:"KeyM",pause:"Backquote"')
+  replace('leanRight:"R5",map:8,pause:9', 'leanRight:"R5",bandage:4,tourniquet:5,medkit:12,map:8,pause:9')
   replace('map:["Tactical map","Mapa táctico"]',
-    'bandage:["Hold to bandage","Mantener para vendar"],tourniquet:["Hold for tourniquet","Mantener para aplicar torniquete"],map:["Tactical map","Mapa táctico"]')
-  replace('aim:"aim",use:"KeyF"', 'aim:"aim",use:"KeyF",bandage:"bandage",tourniquet:"tourniquet"')
+    'bandage:["Hold to bandage","Mantener para vendar"],tourniquet:["Hold for tourniquet","Mantener para aplicar torniquete"],medkit:["Hold to use medkit","Mantener para usar botiquín"],map:["Tactical map","Mapa táctico"]')
+  replace('aim:"aim",use:"KeyF"', 'aim:"aim",use:"KeyF",bandage:"bandage",tourniquet:"tourniquet",medkit:"medkit"')
   replace('KeyF:this.interacting,KeyQ:this.lean',
-    'bandage:this.held("bandage"),tourniquet:this.held("tourniquet"),KeyF:this.interacting,KeyQ:this.lean')
+    'bandage:this.held("bandage"),tourniquet:this.held("tourniquet"),medkit:this.held("medkit"),KeyF:this.interacting,KeyQ:this.lean')
   replace('for(let A of document.querySelectorAll("#touch>*"))',
     medicalHUD+'\nconst updateAid=medicalHUD();for(let A of document.querySelectorAll("#touch>*,#aidPanel button"))')
   replace('Ye("hurt").style.opacity=A.damage',

@@ -2,7 +2,9 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **104,701,372 bytes**. Its SHA-256 is `15caf827118b342c50ed0878d3de0b90c35424fe7bb3cd1988f697426dbe81d5`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **104,705,839 bytes**. Its SHA-256 is `4dc5cc6de1a66602692ce03fd8d9c4699131a9a6f9b0b275c83ca95feb297f83`.
+
+The [first aid update](README.md#bleeding-and-first-aid) lets players sprint after using a tourniquet and reduces movement speed by 15%. The [Armory catalog](tools/release/armory/catalog.mjs) defines the medkit price, healing and hold time. The [career save](tools/release/armory/career.mjs) treats a missing `medkits` count as zero. A completed treatment consumes one kit immediately, so restarting a mission preserves only the unused kits.
 
 Choose **Deploy → Location → Westbridge Gym**. The [gym pack](tools/release/gym/gym.bin) holds the source wall coordinates, court footprint and floor texture. [Layout](tools/release/gym/layout.mjs) supplies geometry and collision from the same plan. [Space](tools/release/gym/space.mjs) handles doors, the map and spawn selection. [Mission](tools/release/gym/mission.mjs) manages the sweep, casualty reports, armor, vest and handoff. See the [player guide](README.md#westbridge-gym).
 
@@ -165,6 +167,7 @@ sha256sum Lockdown.html
 | Weapon audio | 100,291,267 | `6e209869e599743dd1e7484a7676fb7c5423ae5b0b88aabaf16f45d97ce84dc7` |
 | Sound mix | 104,323,837 | `9a48fdfab6e1924874753b895a307faca3d00425c4e591eadd744191a000b440` |
 | Westbridge Gym | 104,701,372 | `15caf827118b342c50ed0878d3de0b90c35424fe7bb3cd1988f697426dbe81d5` |
+| Medkits and tourniquet movement | 104,705,839 | `4dc5cc6de1a66602692ce03fd8d9c4699131a9a6f9b0b275c83ca95feb297f83` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

@@ -139,7 +139,7 @@ function debrief(s) {
     s.barricade?.house ? (s.losses?'The hostage did not survive.':'The hostage rescue was not completed.') :
     s.result==='Friendly fire' ? 'A civilian was hit by your shot.' :
     s.result==='Civilians lost' ? 'Three civilians were lost.' :
-    !p.hp&&p.bleed ? (p.aid.bandage||p.aid.tourniquet ?
+    !p.hp&&p.bleed ? (p.aid.bandage||p.aid.tourniquet||p.aid.medkit ?
       'You bled out. Get behind cover and stop the bleeding.' : 'You bled out with no medical supplies left.') :
     'Use cover to break sightlines. Hold <span id="surrenderButton">'+Zt.name('use',$e.using)+'</span> within 15 m to request surrender.'
   const part=(label,value,max)=>'<div>'+label+'<b>'+value+' / '+max+'</b></div>'

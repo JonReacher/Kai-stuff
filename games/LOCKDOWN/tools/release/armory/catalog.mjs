@@ -1,5 +1,6 @@
 // Whole USD in the game economy. The officer's issued sidearm is free.
 export const catalog={
+  medkit:{price:50,heal:50,seconds:3},
   guns:[
     {id:'g17',name:'Glock 17 Gen 5',caliber:'9×19 mm',price:0,mag:17,damage:40,kick:1,ads:1,
       type:['Duty','Servicio'],note:['The issued full-size sidearm. Balanced handling and recoil.','Arma reglamentaria de tamaño completo. Manejo y retroceso equilibrados.']},

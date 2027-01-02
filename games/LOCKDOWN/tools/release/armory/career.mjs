@@ -7,7 +7,7 @@ export function createCareer(catalog, storage) {
   const part=id=>catalog.attachments.find(item=>item.id===id)
   const compatible=(weapon,id)=>!weapon.compatible || weapon.compatible.includes(id)
   const fresh=()=>({
-    version:3, balance:0, completed:0, bestGrade:null,
+    version:3, balance:0, medkits:0, completed:0, bestGrade:null,
     guns:[starter], attachments:{[starter]:[]}, equipped:starter, builds:{[starter]:[]}
   })
 
@@ -18,12 +18,12 @@ export function createCareer(catalog, storage) {
     let data
     try{data=JSON.parse(text)}catch{return null}
     if(![1,2,3].includes(data?.version))return null
-    const {version,balance,completed,bestGrade,guns,equipped,builds}=data
+    const {version,balance,medkits=0,completed,bestGrade,guns,equipped,builds}=data
     const count=n=>Number.isSafeInteger(n) && n>=0
     const unique=ids=>Array.isArray(ids) && new Set(ids).size===ids.length
     const perGun=items=>items && typeof items==='object' && !Array.isArray(items) &&
       Object.keys(items).length===guns.length && guns.every(id=>Array.isArray(items[id]))
-    if(!count(balance) || !count(completed) || (completed ? !grades.includes(bestGrade) : bestGrade!==null) ||
+    if(!count(balance) || !count(medkits) || !count(completed) || (completed ? !grades.includes(bestGrade) : bestGrade!==null) ||
        !unique(guns) || !guns.every(gun) || !guns.includes(starter) || !guns.includes(equipped) ||
        !perGun(builds))return null
     let attachments=data.attachments
@@ -56,7 +56,7 @@ export function createCareer(catalog, storage) {
       if(!unique(owned) || !owned.every(a=>part(a)&&compatible(gun(id),a)) ||
          !fitted.every(a=>owned.includes(a)) || !unique(fitted.map(a=>part(a).slot)))return null
     }
-    return {version:3,balance,completed,bestGrade,guns,attachments,equipped,builds}
+    return {version:3,balance,medkits,completed,bestGrade,guns,attachments,equipped,builds}
   }
 
   let state=fresh(), saved=true, previous=null
@@ -118,6 +118,19 @@ export function createCareer(catalog, storage) {
         commit()
       }
       return state.balance
+    },
+    buyMedkit(){
+      refresh()
+      if(state.balance<catalog.medkit.price || state.medkits===Number.MAX_SAFE_INTEGER)return false
+      state.balance-=catalog.medkit.price
+      state.medkits++
+      return commit()
+    },
+    useMedkit(){
+      refresh()
+      if(!state.medkits)return false
+      state.medkits--
+      return commit()
     },
     buyGun(id){
       refresh()

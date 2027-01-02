@@ -37,6 +37,7 @@ For a standard browser gamepad, press a button to let the browser detect it. Use
 | Reload | R | X when no interaction is available |
 | Bandage | Hold B for 2.2 s | Hold LB for 2.2 s |
 | Tourniquet | Hold T for 0.4 s | Hold RB for 0.4 s |
+| Medkit | Hold H for 3 s | Hold D-pad up for 3 s |
 | Open doors, report a casualty, direct civilians or complete a handoff task | F | X |
 | Request surrender within 15 m | Hold F | Hold X |
 | Hand over after containing the scene | Hold F for 1.2 s | Hold X for 1.2 s |
@@ -68,6 +69,8 @@ Adjust **Mouse**, **Right stick** and **Touch** independently. **Aim down sights
 ## Armory and saves
 
 The free **Glock 17 Gen 5** is your starting sidearm. Open **Armory** to inspect equipment, spend mission pay and change your loadout. Prices are estimates in game USD. Every new gun starts with iron sights. A purchase equips the gun or fits the part shown in the preview. Switch between guns to recall their individual setups. **Each attachment purchase belongs to the equipped gun.** You can remove and refit that part for free on the same gun.
+
+Under **Armory → Supplies**, select **Medkit** and choose **Buy medkit**. Each kit costs **$50**. You carry all purchased kits into missions, and unused kits stay in your career save. [First aid](#bleeding-and-first-aid) explains when to use them.
 
 Older saves keep every compatible part already fitted. A loose part goes to the equipped gun or, if it cannot take that part, to the first compatible gun you own. The old sight and laser bundle still includes both pieces.
 
@@ -132,9 +135,10 @@ Select **Deploy → Location → McDonald’s** to search the evacuated restaura
 On missions, gunshot wounds drain health until you stop the bleeding or finish the handoff. Get behind cover and hold the indicated control, or press and hold the treatment on the touchscreen. You lower your weapon during treatment. Releasing early cancels it without using supplies.
 
 - **Two bandages** stop bleeding in 2.2 seconds each.
-- **One tourniquet** stops bleeding in 0.4 seconds. For the rest of the mission you move at 28% speed and cannot sprint.
+- **One tourniquet** stops bleeding in 0.4 seconds. You can still sprint. Movement speed drops by **15%** for the rest of the mission.
+- **Medkits** from the Armory stop bleeding and restore up to **50 HP** in 3 seconds, capped at 100 HP. You can also use one after bleeding stops. Hold **H** or **D-pad up** while injured.
 
-**If you’re bleeding at 27 HP or below, you go down.** You can crawl to cover and fire, but you can’t sprint or lean. Finish either treatment to get back up. Neither treatment restores health. You can go down again after another hit. At zero HP the mission ends. Sandbox keeps its automatic player health recovery.
+**If you’re bleeding at 27 HP or below, you go down.** You can crawl to cover and fire, but you can’t sprint or lean. Finish any treatment to get back up. Only medkits restore health. You can go down again after another hit. At zero HP the mission ends. Sandbox keeps its automatic player health recovery and leaves your medkits untouched.
 
 ### Damage and downed suspects
 

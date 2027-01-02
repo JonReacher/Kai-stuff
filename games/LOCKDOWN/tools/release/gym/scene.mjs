@@ -65,6 +65,59 @@ function gymSigns(signs){
   return {atlas,labels}
 }
 
+// Both faces share a baked maple veneer, wired privacy glass and kick plate.
+// The glass is frosted so an intact door continues to conceal the room.
+function gymDoorFinish(){
+  return FA(512,1024,(ctx,w,h)=>{
+    let seed=147
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+    function rect(x,y,width,height,color){
+      ctx.fillStyle=color
+      ctx.fillRect(x,y,width,height)
+    }
+    function gradient(x,y,dx,dy,...colors){
+      const g=ctx.createLinearGradient(x,y,x+dx,y+dy)
+      colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color))
+      return g
+    }
+    const metal=gradient(0,0,w,0,'#626c73','#c4c9ca','#818d92','#a4adb1','#d5d8d7','#69737a')
+    rect(0,0,w,h,gradient(0,0,0,h,'#614331','#c28b5a','#b17849','#935c36','#442a1e'))
+    for(let plank=0;plank<8;plank++){
+      const x=plank*64
+      rect(x,0,64,h,plank%2?'#ebbb7a10':'#62361712')
+      for(let i=0;i<155;i++){
+        const u=x+rand()*64,y=rand()*h
+        ctx.strokeStyle=rand()<.5?'#4f291713':'#ffda9814'
+        ctx.lineWidth=.3+rand()*2
+        ctx.beginPath()
+        ctx.moveTo(u,y-340)
+        ctx.bezierCurveTo(u+5,y-70,u-8,y+50,u,y+310)
+        ctx.stroke()
+      }
+    }
+    rect(0,0,w,h,gradient(0,0,w,0,'#21120788','#0000','#0000','#0000','#21120788'))
+    rect(0,0,10,h,'#202327')
+    rect(w-10,0,10,h,'#202327')
+    rect(14,881,484,139,'#312d29')
+    rect(15,883,482,134,metal)
+    for(let i=0;i<350;i++)rect(16,885+rand()*130,480,1,rand()<.5?'#ffffff12':'#1c283012')
+    // Glazing bead, rubber seal, wire grid and fluorescent reflections.
+    rect(147,119,222,357,'#39291e99')
+    rect(146,112,220,357,metal)
+    rect(149,114,214,3,'#ecf1ef')
+    rect(160,126,192,329,'#1a242b')
+    rect(166,132,180,317,gradient(166,132,86,317,'#33434b','#91a7ac','#58717c','#344953'))
+    for(let i=0;i<180;i+=12)rect(166+i,132,1,317,'#1a343a66')
+    for(let i=0;i<317;i+=12)rect(166,132+i,180,1,'#1a343a66')
+    rect(172,166,168,10,'#f8ffff66')
+    rect(172,181,168,4,'#f8ffff4d')
+    for(const x of [28,484,256])for(const y of [894,1005]){
+      rect(x-3,y-2,6,6,'#dee2dd')
+      rect(x-3,y-3,6,5,'#475158')
+    }
+  })
+}
+
 // Bake the light falloff into vertices. Chunk below the software renderer's
 // 8,192 vertex limit. Static meshes stay in world space for blood projection.
 export function buildGym(scene,doors,metadata,textures){
@@ -155,23 +208,33 @@ export function buildGym(scene,doors,metadata,textures){
   for(const key of batches.keys())flush(key)
   palette.dispose()
   for(const geo of cubes.values())geo.dispose()
-  const finish=[0x965e37,0xb47e4c,0x313d42,0xe2b65e].map(color=>new Jn({color}))
-  for(const {x,z,width,across} of plan.doors){
+  const veneer=gymDoorFinish()
+  textures.set('door',{texture:veneer})
+  const finish=[new Mt({map:veneer}),new Mt({color:0x36424a}),new Mt({color:0xc0cace})]
+  // Keep all negative-side leaves first so replay can read one progress
+  // value per opening. Both leaves carry their own hardware and decals.
+  for(const side of [-1,1])for(const {x,z,width,across} of plan.doors){
     const group=new In()
     group.position.set(x,0,z)
+    group.position[across?'x':'z']+=side*width/4
+    if(!across)group.rotation.y=-Math.PI/2
     function part(u,y,w,h,depth,index){
-      const mesh=new pt(new Fn(across?w:depth,h,across?depth:w),finish[index])
-      mesh.position.set(across?u:0,y,across?0:u)
+      const mesh=new pt(new Fn(w,h,depth),finish[index])
+      mesh.position.set(u,y,0)
       group.add(mesh)
     }
-    part(0,1.19,width,2.38,.09,0)
-    part(0,1.25,width-.18,2.01,.099,1)
-    part(width/2-.24,1.17,.12,.68,.125,2)
-    part(width/2-.24,1.17,.047,.48,.213,3)
-    part(0,.16,width,.24,.12,2)
+    const span=width/2
+    part(0,1.19,span,2.35,.09,0)
+    const pull=-side*(span/2-.13)
+    part(pull,1.04,.088,.41,.097,1)
+    for(const y of [.9,1.18])part(pull,y,.044,.04,.185,2)
+    for(const face of [-1,1]){
+      part(pull,1.04,.032,.32,.033,2)
+      group.children.at(-1).position.z=face*.092
+    }
     doors.push(group)
     scene.add(group)
   }
   return [...materials.values(),...finish]
 }
-export {gymFinish,gymSigns}
+export {gymFinish,gymSigns,gymDoorFinish}

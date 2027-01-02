@@ -35,6 +35,7 @@ function incapacitate(s,enemy,direction) {
 // Called once per connected shot, after combining all pellets. Keep the
 // sandbox's automatic recovery and its count of incoming hits intact.
 export function wound(s,actor,damage,point,direction) {
+  if(actor.hp<=0)return
   actor.hp=Math.max(0,actor.hp-damage)
   s.blood?.hit(actor,point,direction)
   if(actor===s.p){

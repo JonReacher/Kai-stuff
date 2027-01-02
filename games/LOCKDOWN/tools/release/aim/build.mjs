@@ -24,11 +24,13 @@ function aimMarkers(p) {
 export function patchAim(source) {
   const {replace,block,finish}=edit(source)
   const style=readFileSync(new URL('menu.css',import.meta.url),'utf8').replaceAll('\r\n','\n')
+  const chart=readFileSync(new URL('../incident/damage-map.svg',import.meta.url),'utf8').trim()
   const init='const resolution=(function resolutionControl()'
   replace(init,[
     aimSettings,newAim,recoverRecoil,constrainAim,lookInput,aimDirection,projectAim,laserTrace,railLaser,placeReticle,aimMarkers,aimFields,bindAim,
+    'const damageMap='+JSON.stringify(chart)+',bloodLevels=[0,.5,1,2];',
     'aimSettings(It);',
-    'if(![0,1,2].includes(It.bloodLevel))It.bloodLevel=2;',
+    'if(!bloodLevels.includes(It.bloodLevel))It.bloodLevel=2;',
     'document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(style)+';',
     init
   ].join('\n'))
@@ -37,6 +39,11 @@ export function patchAim(source) {
   replace('h.hidden=!1,o("done").onclick=Je=>se(!Je.detail)',
     'h.hidden=!1,B==="gameplay"&&bindAim(h,e,C,t,$e),o("done").onclick=Je=>se(!Je.detail)')
   replace('Me.valueAsNumber+=Je;', 'Me.valueAsNumber+=Je*(Number(Me.step)||1);')
+  replace('Array.from(h.querySelectorAll("input,select,a,button"))',
+    'Array.from(h.querySelectorAll("input,select,a,button,summary"))')
+  // Keep the old saved values 0/1/2 while exposing four evenly spaced stops.
+  replace('j.type==="range"?Number(j.value):j.value',
+    'fe==="bloodLevel"?bloodLevels[j.valueAsNumber]:j.type==="range"?Number(j.value):j.value')
   // Native range events can run the field's refresh before bubbling up
   // here. Let bindAim own the text of labelled outputs.
   replace('j.type==="range"&&(j.nextElementSibling.textContent=j.value)',

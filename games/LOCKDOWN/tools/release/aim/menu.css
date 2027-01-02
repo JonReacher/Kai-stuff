@@ -24,3 +24,9 @@
   #details .fields:has(#aimTrial) input[type=range]{width:min(32vw,160px)}
   #details .fields:has(#aimTrial) h3{margin:1em 0 .35em}
 }
+
+#details .damageMap{grid-column:1/-1;border-bottom:1px solid #ffffff26}
+#details .damageMap summary{cursor:pointer;color:var(--aim-blue);padding:.5em 0}
+#details .damageMap summary:hover{color:white}
+#details .damageMap svg{display:block;width:100%;max-width:clamp(320px,46vh,440px);height:auto;stroke:none;margin:auto}
+#details .damageMap p{text-align:center}

@@ -1,6 +1,7 @@
 import {edit} from '../laptop/edit.mjs'
 import {incomingSound,incidentPan} from './audio.mjs'
-import {wound} from './wounds.mjs'
+import {damageBands,zoneDamage,meshZone,bodyZone} from './damage.mjs'
+import {wound,downHP} from './wounds.mjs'
 
 // Scatter in a plane perpendicular to the barrel, including when aiming
 // up or sideways. Rotate and jitter the pattern for every shell. One pellet
@@ -23,13 +24,13 @@ export function shotPattern(aim,shotgun,random=Math.random,suppressed=false) {
 // Every pellet stops at the first solid surface or skinned character.
 // Count hits, trigger ragdolls and settle the incident only after the
 // entire shell has been traced against the same world pose.
-export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
+export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE,random=Math.random) {
   const shotgun=kit.gun.id==='benelli'
-  const rays=shotPattern(aim,shotgun,Math.random,kit.suppressed)
+  const rays=shotPattern(aim,shotgun,random,kit.suppressed)
   const caster=s.raycaster
   const center=origin.clone(),posed=shotgun?new Set():null
   let head=false,targetHit=false,nearest=Infinity,impact
-  const casualties=new Map(),hits=new Map()
+  const hits=new Map()
   for(const dir of rays){
     caster.set(origin,dir)
     let range=s.space.ray(origin.x,origin.y,origin.z,dir.x,dir.y,dir.z,160,true)
@@ -55,16 +56,12 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
       }
     }
     if(victim){
-      if(victim!==s.enemy&&!s.barricade?.threats?.includes(victim)){
-        casualties.set(victim,{point:contact.point,dir})
-        continue
-      }
-      const armor=!!victim.gear&&contact.object?.parent===victim.gear
-      const skull=!armor&&headHit(victim,contact)
-      head||=skull
-      const critical=skull||!armor&&neckHit(victim,contact)
+      // A body still blocks the shot after death.
+      if(victim.hp===0||victim.state==='down'&&!victim.hp)continue
+      const zone=meshZone(victim,contact,headHit,neckHit)
       const hit=hits.get(victim)||{damage:0,point:contact.point,dir}
-      hit.damage=critical?victim.hp:hit.damage+kit.gun.damage
+      hit.damage+=zoneDamage(zone,kit.gun.damage,random)
+      head||=zone==='head'
       hits.set(victim,hit)
     }else if(range<130){
       // Eight pellets can leave eight marks, but the ear hears one strike.
@@ -87,10 +84,13 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
   if(impact)s.sound.impact(nearest,incidentPan(s.p,impact))
   if(targetHit){s.sandbox.hits++;s.hit=.16}
   let losses=0
-  for(const [actor,{point,dir}] of casualties){
-    s.blood?.hit(actor,point,dir)
+  for(const [actor,hit] of hits){
+    if(actor===s.enemy||s.barricade?.threats?.includes(actor))continue
+    hits.delete(actor)
     if(actor.state==='down')continue
-    actor.fall(s.space,dir)
+    civilianHit(s,actor,hit.damage,hit.point,hit.dir)
+    if(actor.friendlyHit)continue
+    actor.friendlyHit=true
     losses++
   }
   if(losses){
@@ -109,7 +109,7 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
     s.firedAtHead=head
     for(const [actor,hit] of hits){
       if(actor.vest)s.barricade.detonate(s,actor)
-      else wound(s,actor,hit.damage,hit.point,hit.dir)
+      else wound(s,actor,Math.min(actor.hp,Math.round(hit.damage)),hit.point,hit.dir)
       if(actor.hp&&!actor.downed)actor.cool=Math.max(actor.cool,.15)
     }
     if(s.finished)return
@@ -147,17 +147,13 @@ export function trackSuspect(actor,target,player,dt) {
   return Math.abs(yaw-turn)<.075&&Math.abs(pitch-actor.aimAngle)<.06
 }
 
-// The officer has no third-person mesh. Test against a vertical body at
-// the current crouch/lean position, clipped by the first level surface.
-export function bodyHit(origin,dir,limit,x,z,bottom,top) {
-  const flat=dir.x*dir.x+dir.z*dir.z
-  if(flat<1e-8)return false
-  const along=((x-origin.x)*dir.x+(z-origin.z)*dir.z)/flat
-  if(along<0||along>limit)return false
-  const y=origin.y+dir.y*along
-  if(y<bottom||y>top)return false
-  const radius=y>top-.25 ? .15 : .245
-  return (origin.x+dir.x*along-x)**2+(origin.z+dir.z*along-z)**2<radius*radius
+// Civilian injuries use the same HP scale. Friendly fire still ends
+// the mission immediately, even if the civilian remains on their feet.
+function civilianHit(s,target,damage,point,dir){
+  target.hp=Math.max(0,(target.hp??100)-Math.round(damage))
+  s.blood?.hit(target,point,dir)
+  if(target.hp>downHP)return
+  target.fall(s.space,dir)
 }
 
 export function nearPass(origin,dir,limit,ear,yaw) {
@@ -184,12 +180,16 @@ export function suspectVolley(s,target,engaged,burst,damage,random=Math.random) 
   const c=Math.cos(pitch)
   const aim=eye.clone().set(Math.sin(yaw)*c,-Math.sin(pitch),Math.cos(yaw)*c)
   const rays=shotPattern(aim,enemy.gunId==='m1897',random)
-  let hits=0,closest=null,impact
+  let hits=0,total=0,closest=null,impact
   for(const dir of rays){
     const limit=s.space.ray(origin.x,origin.y,origin.z,dir.x,dir.y,dir.z,160,true)
-    const hit=engaged?bodyHit(origin,dir,limit,eye.x,eye.z,p.y,eye.y+.14):
-      bodyHit(origin,dir,limit,target.x,target.z,target.y,target.y+target.height*(1-.32*target.low))
-    if(hit){hits++;impact??=dir}
+    const hit=engaged?bodyZone(origin,dir,limit,eye.x,eye.z,p.y,eye.y+.14):
+      bodyZone(origin,dir,limit,target.x,target.z,target.y,target.y+target.height*(1-.32*target.low))
+    if(hit){
+      hits++
+      impact??=dir
+      total+=zoneDamage(hit,damage/rays.length,random)
+    }
     if(hit&&engaged)continue
     const end=hit?Math.min(limit,Math.hypot(target.x-origin.x,target.y+1-origin.y,target.z-origin.z)):limit
     const pass=nearPass(origin,dir,end,eye,p.yaw)
@@ -201,13 +201,15 @@ export function suspectVolley(s,target,engaged,burst,damage,random=Math.random) 
   const center=engaged?eye:target
   const along=((center.x-origin.x)*impact.x+(center.z-origin.z)*impact.z)/(impact.x**2+impact.z**2)
   const point=origin.clone().addScaledVector(impact,Math.max(0,along-.15))
-  if(!engaged&&s.timer>=enemy.danger)s.blood?.hit(target,point,impact)
+  if(!engaged&&s.timer>=enemy.danger){
+    civilianHit(s,target,total,point,impact)
+  }
   if(engaged){
     const scale=s.settings.difficulty==='Tactical'?1:.6
-    wound(s,p,Math.round(damage*scale*hits/rays.length),point,impact)
+    wound(s,p,Math.min(p.hp,Math.round(total*scale)),point,impact)
     p.damage=1
     p.pitch+=.032
-    if(!p.hp)s.end('Officer down')
+    if(!p.hp&&!s.sandbox)s.end('Officer down')
   }
   return hits
 }
@@ -215,7 +217,8 @@ export function suspectVolley(s,target,engaged,burst,damage,random=Math.random) 
 export function patchBallistics(source) {
   const {block,replace,finish}=edit(source)
   const session='class lE{constructor('
-  replace(session,[shotPattern,playerVolley,trackSuspect,bodyHit,nearPass,suspectVolley,session].join('\n'))
+  replace(session,['const damageBands='+JSON.stringify(damageBands)+';',zoneDamage,meshZone,bodyZone,
+    shotPattern,civilianHit,playerVolley,trackSuspect,nearPass,suspectVolley,session].join('\n'))
 
   // The report closes the simulation. Containment alone does not.
   replace('shoot(){if(this.finished||this.ending||this.transition)return;', 'shoot(){if(this.finished)return;')
@@ -244,7 +247,8 @@ export function patchBallistics(source) {
   replace('this.eject(t),!l){if(t.burst||',`this.eject(t);
     const hits=suspectVolley(this,a,l,h,sa[t.gunId].damage)
     if(!l){if(t.burst||`)
-  replace('this.timer<t.danger)return;a.fall','this.timer<t.danger||!hits)return;a.fall')
+  block('this.timer<t.danger)return;a.fall','this.losses++,this.radio("Dispatch","Civilian down.',
+    'this.timer<t.danger||!hits||a.state!=="down")return;')
   block('const d=dt(.86-s*.014-', 'eject(e){let t;', '}')
   return finish()
 }

@@ -12,7 +12,7 @@ function load(){
   const files=unzipSync(readFileSync(new URL('./release/gym/gym.bin',import.meta.url)))
   assert.deepEqual(Object.keys(files),['scene.json','0.webp'])
   const plan=gymLayout(JSON.parse(new TextDecoder().decode(files['scene.json'])))
-  const s=gymSpace(plan,plan.doors.map(()=>new Group()),Space)
+  const s=gymSpace(plan,Array.from({length:plan.doors.length*2},()=>new Group()),Space)
   s.onDoor=()=>{}
   return s
 }
@@ -85,4 +85,25 @@ test('Doors protect against shots and blasts and prevent reports through walls',
   assert.equal(gymReportTarget(s,p),undefined)
   s.update(p,.55,true,[])
   assert.equal(s.clear(p,body),false)
+})
+
+test('Both gym door leaves slide at full size and block only the covered edges',()=>{
+  for(const across of [true,false]){
+    const groups=[new Group(),new Group()]
+    const door={x:0,z:0,width:2,across}
+    const s=gymSpace({solids:[],doors:[door],bounds:{minX:-5,maxX:5,minZ:-5,maxZ:5}},groups,Space)
+    s.onDoor=()=>{}
+    const point=u=>({x:across?u:1,z:across?1:u,y:0})
+    const clear=u=>s.clear(point(u),{x:across?u:-1,z:across?-1:u,y:0})
+    s.update(point(0),.2,true,[])
+    assert.ok(clear(0)&&!clear(-.7)&&!clear(.7))
+    for(const [i,g] of groups.entries()){
+      assert.ok(g.position[across?'x':'z']*(i?1:-1)>.9)
+      assert.deepEqual(g.scale.toArray(),[1,1,1])
+    }
+    s.update(point(0),1,false,[])
+    assert.ok(clear(-.7)&&clear(.7))
+    s.update(point(0),1,true,[])
+    assert.ok(!clear(0))
+  }
 })

@@ -116,7 +116,7 @@ def check(browser, mode):
           s.shoot()
           s.tick(.02,{aim:true})
           draw()
-          return [e.hp<10&&e.hp>9&&e.bleed>0,e.state,e.downed,s.post?.needsAid,s.post?.downed,s.result,
+          return [e.hp<=15&&e.hp>4&&e.bleed>0,e.state,e.downed,s.post?.needsAid,s.post?.downed,s.result,
             gun.position.z-before>.08,!!e.ragdoll,!e.gun.visible,
             s.effects.some(group=>group.children.some(m=>m.name==='mist'&&m.visible))]
         }""")
@@ -128,8 +128,8 @@ def check(browser, mode):
           s.move(.01,{})
           s.shoot()
           for(let i=0;i<2;i++){s.tick(.05,{KeyF:true});s.tick(.05,{})}
-          const live=s.p.mag===mag-1&&s.enemy.hp<6&&s.enemy.hp>0&&s.enemy.bleed>0
-          for(let i=0;i<40;i++)s.tick(.05,{})
+          const live=s.p.mag===mag-1&&s.enemy.hp<11&&s.enemy.hp>0&&s.enemy.bleed>0
+          for(let i=0;i<75;i++)s.tick(.05,{})
           draw()
           const stable=live&&s.post===post&&!post.downed&&!s.enemy.hp&&!s.enemy.bleed
           for(let i=0;i<26&&!s.finished;i++)s.tick(.05,{KeyF:true})

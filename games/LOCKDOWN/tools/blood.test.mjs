@@ -104,7 +104,7 @@ test('A mark on a door stays on its leaf and is retired together with its drips'
     near(m.position,v(-.996,1,0))
     near(m.getWorldDirection(v()),v(1,0,0))
   }
-  for(let i=0;i<60;i++)s.blood.hit(s.enemy,v(0,1,0),v(0,-1,0))
+  for(let i=0;i<60;i++)s.blood.hit({...s.enemy},v(0,1,0),v(0,-1,0))
   assert.equal(s.marks('spray').length,24)
   assert.equal(s.marks('run').length,0)
 })
@@ -169,6 +169,12 @@ test('Half reduces the spray and puddle area, preserving opacity, aim and growth
     assert.equal(pool.material.opacity,1)
     assert.equal(spray.material.opacity,opacity)
     near(spray.position,point)
+    const halfMap=spray.material.map
+    s.settings.bloodLevel=.5
+    s.blood.update()
+    assert.ok(Math.abs(area(pool)/fullArea-.25)<1e-8)
+    assert.notEqual(spray.material.map,halfMap)
+    assert.equal(pool.material.opacity,1)
     s.settings.bloodLevel=0
     s.blood.update()
     assert.equal(group.visible,false)
@@ -178,9 +184,9 @@ test('Half reduces the spray and puddle area, preserving opacity, aim and growth
     assert.equal(spray.material.map,fullMap)
     assert.equal(area(pool),fullArea)
   }
-  s.settings.bloodLevel=1
   fire()
-  assert.equal(s.marks('mist').length,1)
+  assert.equal(s.marks('mist').length,0)
+  assert.equal(s.marks('pool').length,1)
 })
 
 test('None suppresses new impacts and Half halves the ongoing drip rate',()=>{
@@ -198,4 +204,44 @@ test('None suppresses new impacts and Half halves the ongoing drip rate',()=>{
   s.blood.update()
   assert.equal(s.marks('trail').length,2)
   assert.equal(s.enemy.bleed,2)
+})
+
+test('Each character has a finite supply of spray, trails and a single pool',()=>{
+  const s=setup(wall(-2),floor(0)),dir=v(0,0,-1)
+  const fire=actor=>s.blood.hit(actor,v(0,1,0),dir)
+  s.enemy.bleed=1
+  for(let i=0;i<100;i++)fire(s.enemy)
+  assert.equal(s.marks('spray').length,4)
+  assert.equal(s.marks('trail').length,1)
+  for(let i=0;i<12;i++){
+    s.timer+=4
+    s.blood.update()
+  }
+  assert.equal(s.effects[0].children.filter(m=>m.name==='trail').length,9)
+  s.enemy.ragdoll={time:2,points:{Hips:{p:v(0,.15,0)}}}
+  for(let i=0;i<30;i++){
+    fire(s.enemy)
+    s.timer++
+    s.blood.update()
+  }
+  assert.equal(s.marks('pool').length,1)
+  assert.equal(s.marks('spray').length,4)
+  fire({x:0,y:0,z:0})
+  assert.equal(s.marks('spray').length,5)
+})
+
+test('Quarter has half the mist area and drip rate of Half',()=>{
+  for(const level of [2,1,.5]){
+    const s=setup(wall(-2),floor(0))
+    s.settings={bloodLevel:level}
+    s.enemy.bleed=1
+    s.blood.hit(s.enemy,v(0,1,0),v(0,0,-1))
+    for(const m of s.marks('mist'))assert.ok(Math.abs(m.scale.x*m.scale.y/(.23*.23*.81)-level/2)<1e-8)
+    s.timer=6.8/level-.01
+    s.blood.update()
+    assert.equal(s.marks('trail').length,1)
+    s.timer+=.02
+    s.blood.update()
+    assert.equal(s.marks('trail').length,2)
+  }
 })

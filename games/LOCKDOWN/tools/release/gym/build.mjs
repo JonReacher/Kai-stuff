@@ -1,7 +1,7 @@
 import {edit} from '../laptop/edit.mjs'
 import {gymLayout} from './layout.mjs'
 import {gymSpace,gymRoster} from './space.mjs'
-import {gymFinish,gymSigns,buildGym} from './scene.mjs'
+import {gymFinish,gymSigns,gymDoorFinish,buildGym} from './scene.mjs'
 import {gymMission,gymBlastDamage,gymReportTarget,gymVest} from './mission.mjs'
 
 function gymBrief(tr,use){
@@ -17,7 +17,7 @@ function gymBrief(tr,use){
 export function patchGym(source){
   const {replace,finish}=edit(source)
   const start='function houseBrief('
-  replace(start,[gymBrief,gymLayout,gymSpace,gymRoster,gymFinish,gymSigns,buildGym,gymVest,
+  replace(start,[gymBrief,gymLayout,gymSpace,gymRoster,gymFinish,gymSigns,gymDoorFinish,buildGym,gymVest,
     gymBlastDamage,gymReportTarget,gymMission,start].join('\n'))
   replace('Maple Lantern House</option></select>',`Maple Lantern House</option><option value="gym" '+
       (missionMap==="gym"?"selected":"")+'>Westbridge Gym</option></select>`)

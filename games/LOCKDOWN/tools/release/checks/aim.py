@@ -71,14 +71,23 @@ def check(browser, mode, url):
     try:
         page.goto(url)
         gameplay('actions')
-        assert page.input_value('#bloodLevel') == '2'
+        assert page.input_value('#bloodLevel') == '3'
         assert page.text_content('[for=bloodLevel] output') == 'Full'
+        page.focus('#bloodLevel')
+        page.evaluate("()=>{aimTest().navigate('down');aimTest().navigate('select')}")
+        assert page.locator('.damageMap svg').bounding_box()['width'] >= 319
+        assert '1.65–1.85×' in page.text_content('.damageMap')
+        page.click('.damageMap summary')
         page.focus('#bloodLevel')
         page.evaluate("aimTest().navigate('left')")
         assert page.get_attribute('#bloodLevel', 'aria-valuetext') == 'Half'
         assert page.text_content('[for=bloodLevel] output') == 'Half'
         page.keyboard.press('ArrowLeft')
+        assert page.text_content('[for=bloodLevel] output') == '1/4'
+        assert page.evaluate('JSON.parse(localStorage.lockdownSettings).bloodLevel') == .5
+        page.keyboard.press('ArrowLeft')
         assert page.text_content('[for=bloodLevel] output') == 'None'
+        page.keyboard.press('ArrowRight')
         page.keyboard.press('ArrowRight')
         assert page.text_content('[for=bloodLevel] output') == 'Half'
         assert page.input_value('#touchSensitivity') == '108'
@@ -106,7 +115,7 @@ def check(browser, mode, url):
         back()
         page.reload()
         gameplay('actions')
-        assert page.input_value('#bloodLevel') == '1'
+        assert page.input_value('#bloodLevel') == '2'
         assert page.is_checked('#tinyDot')
         assert [page.input_value('#'+key) for key in ['sensitivity', 'padSensitivity', 'touchSensitivity',
                 'adsSensitivity', 'verticalSensitivity', 'stickDeadzone', 'deadzoneRadius', 'deadzoneAim']] == [
@@ -166,14 +175,14 @@ def check(browser, mode, url):
         }""")
         page.click('#armory')
         page.click('[data-pick=custom9]')
-        assert page.locator('[data-pick]:visible').count() == 21
+        assert page.locator('[data-pick]:visible').count() == 23
         page.click('[data-pick=compact]')
         assert page.is_disabled('#buy')
         for item in ['custom9','micro','longcan','compact','bridge','shroud','flood','laser','mag']:
             page.click('[data-pick='+item+']')
             page.click('#buy')
         assert page.locator('.specs b').all_text_contents() == [
-            '9×19 mm', '22 / 68', '38', '400 rpm', '1.85 s', '267 ms', '2.02°']
+            '9×19 mm', '22 / 68', '38', '400 rpm', '1.85 s', '227 ms', '2.52°']
         assert page.locator('.gunArt img').count() == 6
         # Use a different point to avoid the menu's double-tap filter.
         page.click('#buy', position={'x': 20, 'y': 14})
@@ -185,7 +194,7 @@ def check(browser, mode, url):
         assert save['builds']['custom9'] == ['bridge','shroud','flood','laser','mag']
         page.keyboard.press('Escape')
         page.click('#sandbox')
-        assert page.locator('#sandboxWeapon option').count() == 9
+        assert page.locator('#sandboxWeapon option').count() == 10
         assert page.input_value('#sandboxWeapon') == 'custom9'
         fields = page.evaluate("""()=>{
           const {navigate}=aimTest(),seen=[]

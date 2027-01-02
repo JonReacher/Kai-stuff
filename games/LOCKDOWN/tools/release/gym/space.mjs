@@ -6,9 +6,10 @@ export function gymSpace(plan,groups,Space=ya){
   for(const {x,y,z,w,h,d,kind} of solids)space.add(x,y,z,w,h,d,kind)
   space.finalize()
   const panels=new Space(()=>0)
-  for(const door of doors){
+  for(const side of [-1,1])for(const door of doors){
     const {x,z,across,width}=door
-    panels.add(x,1.2,z,across?width:.09,2.4,across?.09:width,'door')
+    const offset=side*width/4
+    panels.add(x+(across?offset:0),1.2,z+(across?0:offset),across?width/2:.09,2.4,across?.09:width/2,'door')
     door.progress=0
     door.open=false
   }
@@ -62,19 +63,18 @@ export function gymSpace(plan,groups,Space=ya){
       }
       const amount=door.progress=Math.max(0,Math.min(1,door.progress+dt*(door.open?2.25:-2.25)))
       if(!amount)space.onDoor('shut')
-      const panel=panels.blocks[i],group=groups[i]
-      const offset=amount*(width-.055)/2
-      if(across){
-        group.position.x=x-offset
-        group.scale.x=1-2*offset/width
-        panel.r=x+width/2-2*offset
-      }else{
-        group.position.z=z-offset
-        group.scale.z=1-2*offset/width
-        panel.f=z+width/2-2*offset
+      // Each leaf stays full size as it travels into its wall pocket.
+      // Only the exposed section participates in collision and ray casts.
+      const travel=amount*(width/2-.055)
+      for(const side of [-1,1]){
+        const index=i+(side>0?doors.length:0)
+        const panel=panels.blocks[index],group=groups[index]
+        if(across)panel[side<0?'r':'l']=x+side*travel
+        else panel[side<0?'f':'t']=z+side*travel
+        group.position[across?'x':'z']=(across?x:z)+side*(width/4+travel)
+        group.userData.progress=amount
+        group.updateMatrixWorld(true)
       }
-      group.userData.progress=amount
-      group.updateMatrixWorld(true)
     }
     return selected?'[F]  '+(selected.open?'Close':'Open')+' door':''
   }
@@ -92,9 +92,10 @@ export function gymSpace(plan,groups,Space=ya){
       ctx.fillRect(b.l,b.t,b.w,b.d)
     }
     for(const [i,{x,z,width,across,progress:q}] of doors.entries()){
-      const length=width*(1-(progress?.[i]??q))
+      const length=width/2-(width/2-.055)*(progress?.[i]??q)
       ctx.fillStyle='#70ddbc'
-      ctx.fillRect(x-(across?width/2:.12),z-(across?.12:width/2),across?length:.24,across?.24:length)
+      for(const u of [-width/2,width/2-length])
+        ctx.fillRect(x+(across?u:-.12),z+(across?-.12:u),across?length:.24,across?.24:length)
     }
     ctx.textAlign='center'
     ctx.textBaseline='middle'

@@ -5,8 +5,8 @@ import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified medkit build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'4dc5cc6de1a66602692ce03fd8d9c4699131a9a6f9b0b275c83ca95feb297f83')
+test('The offline release matches the verified injury map build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'8c49a6873059953df96b232ccdd2725eef1a4a8ace15e100182a4301a0d3cb92')
 })
 test('The embedded effects bank has distinct, audible, non-overlapping PCM clips',()=>{
  const bank=fs.readFileSync(new URL('./release/incident/weapons.wav',import.meta.url))

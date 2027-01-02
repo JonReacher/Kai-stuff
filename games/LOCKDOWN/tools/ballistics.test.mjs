@@ -68,9 +68,9 @@ test('Pellets deal partial damage even on a critical hit, without duplicate hits
 
 test('A shell traces each impact against cover and credits one hit on paper',()=>{
   let casts=0,poses=0
-  const marks=[]
+  const marks=[],impacts=[]
   const enemy={hp:100,x:0,y:0,z:-6,height:1.8,root:{visible:true,updateMatrixWorld(){poses++}},cool:0}
-  const s={p:{x:0,z:0,hits:0},actors:[enemy],enemy,
+  const s={p:{x:0,z:0,hits:0,yaw:0},actors:[enemy],enemy,sound:{impact:(...args)=>impacts.push(args)},
     space:{ray(){casts++;return 5}},
     raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>[{distance:6}]},
     impacts:{count:0,instanceMatrix:{count:12},setMatrixAt(i,xyz){marks[i]=xyz}},
@@ -78,6 +78,9 @@ test('A shell traces each impact against cover and credits one hit on paper',()=
     sandbox:{targets:{positions:[[0,-5]]},hits:0}}
   playerVolley(s,{gun:catalog.guns.find(g=>g.id==='benelli')},new Vector3(0,1.48,0),new Vector3(0,0,-1),()=>false,()=>false)
   assert.deepEqual([casts,poses,enemy.hp,s.p.hits,s.sandbox.hits],[8,1,100,0,1])
+  assert.equal(impacts.length,1)
+  assert.equal(impacts[0][0],5)
+  assert.ok(Math.abs(impacts[0][1])<.016)
   assert.equal(marks.length,8)
   assert.equal(new Set(marks.map(xyz=>xyz.join(','))).size,8)
 })
@@ -88,7 +91,7 @@ function encounter(metres,gunId='usp'){
   const p={x:0,y:0,z:metres,head:1.63,run:0,hp:100,yaw:0,pitch:0}
   for(let i=0;i<30;i++)trackSuspect(enemy,eye,p,.04)
   return {camera:{position:eye},p,enemy,heard,timer:1,settings:{difficulty:'Tactical'},
-    sound:{sound:(...args)=>heard.push(args)},space:{ray:()=>160}}
+    sound:{weapon:(...args)=>heard.push(args),ring:()=>heard.push(['ring'])},space:{ray:()=>160}}
 }
 
 test('Actual dispersed shots can miss, including first shots, and cover stops damage and close-pass audio',()=>{
@@ -197,7 +200,7 @@ test('Warm spill stays centred on the lifted muzzle and disappears with suppress
   assert.ok(!bloom.visible)
 })
 
-test('The closest pass determines stereo direction and rapid fire rings softly without stacking',()=>{
+test('The closest pass determines stereo direction and rapid fire rings without stacking',()=>{
   const s=encounter(8)
   const origin=new Vector3(.5,1.6,0),dir=new Vector3(0,0,1),ear=s.camera.position
   const pass=nearPass(origin,dir,10,ear,0)
@@ -205,16 +208,15 @@ test('The closest pass determines stereo direction and rapid fire rings softly w
   assert.equal(nearPass(origin,dir,10,ear,Math.PI).pan,-1)
   assert.equal(nearPass(origin,dir,7,ear,0),null)
   assert.equal(nearPass(new Vector3(3,1.6,0),dir,10,ear,0),null)
-  const rings=()=>s.heard.filter(([type,,freq])=>type==='sine'&&freq>3000)
+  const rings=()=>s.heard.filter(([type])=>type==='ring')
   incomingSound(s,pass,false)
   assert.equal(rings().length,0)
-  assert.ok(s.heard.some(([type,,,,,pan])=>type==='whiz'&&pan===1))
+  assert.ok(s.heard.some(([type,,,pan])=>type.startsWith('pass')&&pan===1))
   s.timer+=1
   incomingSound(s,pass,false)
   assert.equal(rings().length,0)
   for(let i=0;i<7;i++){s.timer+=.12;incomingSound(s,pass,false)}
   assert.equal(rings().length,1)
-  assert.ok(rings()[0][1]<.03)
 })
 
 test('Gunfire changes for all four barrels and for indoor and outdoor sources',()=>{
@@ -227,17 +229,17 @@ test('Gunfire changes for all four barrels and for indoor and outdoor sources',(
   for(const barrel of [undefined,'comp','shortcan','longcan','shroud']){
     for(const inside of [true,false]){
       const events=[]
-      gunshot({weapon:(...args)=>events.push(args)},0,.6,inside,barrel)
+      gunshot({casing(){},weapon:(...args)=>events.push(args)},0,.6,inside,barrel)
       const [clip,gain,rate,pan,cutoff,send,delay]=events[0]
-      assert.equal(clip,'pistol')
+      const suppressed=barrel&&barrel!=='comp'
+      assert.match(clip,suppressed?/^pistolCan2?$/:/^pistol[23]?$/)
       assert.equal(pan,.6)
-      assert.equal(send>.3,inside)
+      assert.equal(send>.2,inside)
       assert.equal(delay,0)
       assert.ok(rate>.97&&rate<1.03)
-      assert.ok(events.every(event=>event[7]===true))
       assert.ok(events.slice(1).every(e=>e[0]===clip&&e[1]<gain&&e[6]>0))
-      if(!barrel||barrel==='comp')assert.ok(gain>3&&cutoff>14000)
-      else assert.ok(gain<.6&&cutoff<5000)
+      if(!suppressed)assert.ok(gain>1.6&&cutoff>16000)
+      else assert.ok(gain>1&&gain<1.4&&cutoff>=10000)
       variants.add([gain,cutoff,send].join('/'))
     }
   }
@@ -248,8 +250,9 @@ test('Across a window, early reflections follow the gun and reverb follows the l
   for(const inside of [false,true]){
     for(const listener of [false,true]){
       const events=[]
-      gunshot({weapon:(...args)=>events.push(args)},8,.5,inside,undefined,listener)
+      gunshot({casing(){},weapon:(...args)=>events.push(args)},8,.5,inside,undefined,listener)
       assert.equal(events.length,inside?3:2)
+      assert.equal(events[0][6],8/343)
       assert.equal(events[0][5]>.3,listener)
     }
   }
@@ -265,11 +268,11 @@ test('Player and suspect shots use their weapon family and lose level and treble
     for(const id of ids){
       const first=range=>{
         const events=[]
-        gunshot({weapon:(...args)=>events.push(args)},range,0,true,undefined,true,id)
+        gunshot({casing(){},weapon:(...args)=>events.push(args)},range,0,true,undefined,true,id)
         return events[0]
       }
       const near=first(0),far=first(25)
-      assert.equal(near[0],clip,id)
+      assert.equal(near[0].replace(/[23]$/,''),clip,id)
       assert.ok(far[1]<near[1]/2&&far[4]<near[4]/2)
     }
   }

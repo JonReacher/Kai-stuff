@@ -138,9 +138,7 @@ export function houseMission(){
     const {space,p}=s
     space.up=p.y>=2.8
     const use=!!input.KeyF
-    const pressed=use&&!space.lastUse
     const prompt=space.update(p,dt,use,s.actors)
-    if(prompt&&pressed)s.sound.click()
     if(s.post){
       handoffTick(s,dt,prompt?{}:input)
       if(prompt)s.prompt=prompt

@@ -16,6 +16,7 @@ async function visitRestaurant(session,renderer,epoch) {
   session.lot=lot
   lot.restaurant=true
   lot.space=restaurantSpace(lot,Su,room)
+  lot.space.onDoor=key=>session.sound.door(key)
   lot.scene.add(session.impacts)
   Object.assign(session.p,lot.space.spawn)
   session.move(.01,{})
@@ -26,7 +27,6 @@ function restaurantTick(session,dt,input) {
   session.move(dt,input)
   const space=session.lot.space,p=session.p
   const action=space.update(p,dt,!!input.KeyF)
-  if(input.KeyF&&!space.lastUse&&space.near(p))session.sound.click()
   space.lastUse=!!input.KeyF
   session.prompt=action || (p.loading?'Reloading':p.mag?'':p.reserve?'[R]  Reload':'Out of ammunition')
 }

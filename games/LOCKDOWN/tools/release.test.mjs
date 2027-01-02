@@ -5,18 +5,24 @@ import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified weapon audio build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'6e209869e599743dd1e7484a7676fb7c5423ae5b0b88aabaf16f45d97ce84dc7')
+test('The offline release matches the verified sound mix build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'de677ba9e3d8b010e4a6649d1455bd5c2b8799b7cdddd698c60b635fc6c7f082')
 })
-test('The embedded weapon bank has distinct, audible, non-overlapping PCM clips',()=>{
+test('The embedded effects bank has distinct, audible, non-overlapping PCM clips',()=>{
  const bank=fs.readFileSync(new URL('./release/incident/weapons.wav',import.meta.url))
  const clips=JSON.parse(fs.readFileSync(new URL('./release/incident/weapons.json',import.meta.url)))
  assert.ok(html.includes(bank.toString('base64')))
  assert.ok(html.includes('const weaponClips = '+JSON.stringify(clips)))
  assert.equal(bank.toString('ascii',0,4),'RIFF')
+ assert.equal(bank.toString('ascii',8,16),'WAVEfmt ')
+ assert.equal(bank.readUInt32LE(16),16)
+ assert.equal(bank.readUInt16LE(20),1)
  assert.equal(bank.readUInt16LE(22),1)
+ assert.equal(bank.toString('ascii',36,40),'data')
+ assert.equal(bank.readUInt32LE(40),bank.length-44)
  assert.equal(bank.readUInt16LE(34),16)
  const rate=bank.readUInt32LE(24)
+ assert.equal(rate,44100)
  let end=0
  for(const [key,[offset,length]] of Object.entries(clips)){
    const start=Math.round(offset*rate)
@@ -26,6 +32,24 @@ test('The embedded weapon bank has distinct, audible, non-overlapping PCM clips'
    let peak=0
    for(let i=start;i<end;i++)peak=Math.max(peak,Math.abs(bank.readInt16LE(44+2*i)))
    assert.ok(peak>10000&&peak<32767,key)
+ }
+})
+test('Suppressed reports keep a strong attack with less energy in the tail',()=>{
+ const bank=fs.readFileSync(new URL('./release/incident/weapons.wav',import.meta.url))
+ const clips=JSON.parse(fs.readFileSync(new URL('./release/incident/weapons.json',import.meta.url)))
+ const rate=bank.readUInt32LE(24)
+ function rms(key,time,duration){
+   const start=Math.round((clips[key][0]+time)*rate),frames=Math.round(duration*rate)
+   let sum=0
+   for(let i=start;i<start+frames;i++)sum+=(bank.readInt16LE(44+i*2)/32768)**2
+   return Math.sqrt(sum/frames)
+ }
+ for(const family of ['pistol','heavy','rifle','shotgun']){
+   for(const suffix of ['','2']){
+     const stock=family+suffix,can=family+'Can'+suffix
+     assert.ok(rms(can,0,.09)>.72*rms(stock,0,.09),family)
+     assert.ok(rms(can,.11,.18)<rms(stock,.11,.18)*.65,family)
+   }
  }
 })
 test('The HUD has no compass, location strip, stance indicator or crosshair, and the tiny dot starts hidden',()=>{

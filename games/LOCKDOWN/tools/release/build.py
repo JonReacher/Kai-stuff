@@ -67,7 +67,7 @@ def main():
     run('node', here / 'incident/build.mjs')
     result = minimal_hud((work / 'incident.html').read_bytes())
     (work / 'incident.html').write_bytes(result)
-    checked(result, '6e209869e599743dd1e7484a7676fb7c5423ae5b0b88aabaf16f45d97ce84dc7', 'Weapon audio release')
+    checked(result, 'de677ba9e3d8b010e4a6649d1455bd5c2b8799b7cdddd698c60b635fc6c7f082', 'Sound mix release')
     # The hosted entry uses the same program and a separate mall.bin.
     script = result.split(opening, 1)[1].split(closing, 1)[0]
     entry, = (dist / 'assets').glob('*.js')

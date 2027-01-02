@@ -2,9 +2,11 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **100,291,267 bytes**. Its SHA-256 is `6e209869e599743dd1e7484a7676fb7c5423ae5b0b88aabaf16f45d97ce84dc7`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **104,323,671 bytes**. Its SHA-256 is `de677ba9e3d8b010e4a6649d1455bd5c2b8799b7cdddd698c60b635fc6c7f082`.
 
-The [weapon audio](tools/release/incident/audio.mjs) uses original effects generated with OpenAI Sound. The [sample bank](tools/release/incident/weapons.wav) contains four gunshot families and eleven reload cues, edited and mixed as mono 48 kHz PCM. The [clip map](tools/release/incident/weapons.json) stores each start time and duration in seconds. Both are embedded at build time. Reload sounds follow the player and suspect timers. A shot or first aid can cancel the remaining cues. Use **Settings → Sound → Effects** to adjust both firing and reloading.
+The [sound mixer](tools/release/incident/audio.mjs) uses 70 edited clips generated with OpenAI Sound, including layers from the earlier weapon bank. The [bank](tools/release/incident/weapons.wav) uses a 44-byte WAV header and mono 44.1 kHz PCM16 samples. The [clip map](tools/release/incident/weapons.json) stores offsets and durations in seconds. Keep the WAV header format and clip keys when editing the bank. The mixer reads PCM directly, so remove extra metadata chunks before replacing the file.
+
+Each weapon family has three stock reports and two suppressed reports. The short, long and rail suppressors retain 79%, 63% and 71% of the direct gain respectively, with different frequency cutoffs. The room adds short reflections and a diffuse tail. Reloads follow the simulation clock, so firing and first aid can interrupt later cues. The three Sound sliders feed a shared output limiter. Footsteps use distance after collision resolution, with per-actor sample variation and a separate running layer. Indoor and outdoor ambience crossfade at the listener.
 
 The **Colt 1911** is available in the Armory and Sandbox. It uses the supplied `colt_1911.glb` with a separate slide, trigger and magazine. The [importer](tools/release/armory/sidearms.py) aligns the sights and identifies parts by connected geometry. To regenerate only this pistol, run `python3 tools/release/armory/models.py /path/to/weapon-files m1911` followed by `ONLY=m1911 python3 tools/release/armory/thumbnails.py`.
 
@@ -28,6 +30,7 @@ The Node tests cover stock and fully fitted weapons in both detail levels, contr
 
 ```sh
 ALL_LOADOUTS=1 node --test tools/view.test.mjs  # Optional full check of 2,725 builds at both detail levels
+python3 tools/release/checks/audio.py
 MODE="CPU Original" python3 tools/release/checks/combat.py
 MODE="CPU Original" python3 tools/release/checks/aim.py
 python3 tools/release/checks/armory.py
@@ -155,6 +158,8 @@ sha256sum Lockdown.html
 | Directional blood effects | 87,447,890 | `c3636e09ee48e1a1f1ba5eaa218c8da90ba14fe864e040ad6e27593258711a5e` |
 | Blood level slider | 87,449,522 | `69f92cb6db13dadb3e4d6664a8578521be347931dc133e9c15a58ab2760a509c` |
 | Colt 1911 | 88,601,052 | `8e1cba6f55dcb2969d9d861aca9132d2ccebb3e52c73f13346b7f099903081c7` |
+| Weapon audio | 100,291,267 | `6e209869e599743dd1e7484a7676fb7c5423ae5b0b88aabaf16f45d97ce84dc7` |
+| Sound mix | 104,323,671 | `de677ba9e3d8b010e4a6649d1455bd5c2b8799b7cdddd698c60b635fc6c7f082` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

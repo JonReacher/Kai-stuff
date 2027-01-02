@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {handoffTick,scoreMission,witnessReport} from './release/incident/mission.mjs'
-import {incidentPan,incidentFootfall,incidentStride} from './release/incident/audio.mjs'
+import {incidentPan,incidentFootfall,incidentStride,footSurface,peakCurve} from './release/incident/audio.mjs'
 import {incidentSetup} from './release/incident/replay.mjs'
 
 test('Only a revealed feint earns restraint credit for stopping an armed suspect',()=>{
@@ -34,25 +34,59 @@ test('Footsteps change sides with the camera, including quarter turns',()=>{
   assert.ok(Math.abs(incidentPan(p,p))<1e-8)
 })
 
-test('Footfalls use decoded clips only and avoid a repeat when possible',()=>{
-  const steps={Stone:['Stone1','Stone3','Stone4']}
-  const heard=[]
-  const s={steps,sound:name=>heard.push(name)}
-  for(let i=0;i<30;i++)incidentFootfall(s,'Stone',.4,0)
-  assert.equal(heard.length,30)
-  assert.ok(heard.every((name,i)=>steps.Stone.includes(name)&&name!==heard[i-1]))
+test('Indoor surfaces follow the map, including upstairs and both sides of the restaurant entrance',()=>{
+  const lot={restaurant:true},space={indoors:p=>p.z<0}
+  assert.equal(footSurface({lot:{}},{x:19,y:0}),'pavement')
+  assert.equal(footSurface({lot,space},{x:18,y:0,z:-1}),'tile')
+  assert.equal(footSurface({lot,space},{x:1,y:0,z:1}),'pavement')
+  assert.equal(footSurface({lot,barricade:{house:true}},{x:1,y:3.02}),'wood')
+  assert.equal(footSurface({},{x:12,y:5.6}),'tile')
+  assert.equal(footSurface({},{x:6,y:2.2}),'metal')
+  assert.equal(footSurface({},{x:19,y:0}),'wood')
 })
-test('Standing against a wall is silent and player cadence is independent of frame rate',()=>{
-  for(const fps of [15,30,60,120]){
-    const p={x:0,z:0,vx:3.44}
-    let steps=0
-    for(let i=0;i<fps;i++)assert.equal(incidentStride(p,0,0,false),false)
-    for(let i=0;i<fps;i++){
-      const start=p.x
-      p.x+=p.vx/fps
-      if(incidentStride(p,start,0,false))steps++
+
+test('Each walker varies their own footfalls. Cover dulls the sound and running adds a second layer',()=>{
+  const heard=[],p={},npc={}
+  const sound={inside:true,weapon:(...args)=>heard.push(args)}
+  const clips=JSON.parse(readFileSync(new URL('./release/incident/weapons.json',import.meta.url)))
+  for(const surface of ['wood','metal','tile','pavement']){
+    let prev
+    for(let i=0;i<20;i++){
+      incidentFootfall(sound,p,surface,.3,0,false)
+      const [key,,,,top]=heard.at(-1)
+      assert.ok(key!==prev&&key.startsWith(surface)&&clips[key])
+      prev=key
+      incidentFootfall(sound,npc,surface,.18,-.7,true,false)
+      const [step,run]=heard.slice(-2)
+      assert.ok(clips[step[0]]&&clips[run[0]]&&run[0].startsWith('run'))
+      assert.ok(step[4]<top&&step[3]===-.7&&run[3]===-.7)
     }
-    assert.equal(steps,4)
+  }
+})
+
+test('Blocked movement is silent and strides track distance across frame rates and gaits',()=>{
+  for(const fps of [15,30,60,120]){
+    for(const [speed,expected] of [[3.44,28],[5.65,34],[1.72,21]]){
+      const p={x:0,z:0}
+      let steps=0
+      for(let i=0;i<fps;i++)assert.equal(incidentStride(p,0,0,false),false)
+      for(let i=0;i<fps*10;i++){
+        const start=p.x
+        p.x+=speed/fps
+        if(incidentStride(p,start,0,speed>5,speed<2))steps++
+      }
+      assert.equal(steps,expected)
+    }
+  }
+})
+
+test('Peak protection preserves quiet sounds and bounds loud overlaps',()=>{
+  const curve=peakCurve()
+  assert.equal(curve[2048],0)
+  assert.equal(curve[2304],.5)
+  for(let i=1;i<curve.length;i++){
+    assert.ok(Math.abs(curve[i])<.94)
+    assert.ok(curve[i]>=curve[i-1])
   }
 })
 
@@ -184,6 +218,6 @@ test('Replay reuses the starting decisions but does not fix future gameplay',()=
 test('The shipped game has finite reserves, the tutorial, a 5× replay and embedded dialogue',()=>{
   const html=readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
   assert.doesNotMatch(html,/refill reserve|reserve replenished|reload and resupply|supply desk and press/i)
-  for(const hook of ['beginHandoff(this','startTutorial','incidentReplay.record(this)','Replay · 5×','incidentStep(this','incidentVoice.call(this'])assert.ok(html.includes(hook),hook)
+  for(const hook of ['beginHandoff(this','startTutorial','incidentReplay.record(this)','Replay · 5×','incidentStep(this','source.buffer=this.dialogue'])assert.ok(html.includes(hook),hook)
   assert.ok(html.includes(readFileSync(new URL('release/incident/dialogue.mp3',import.meta.url)).toString('base64')))
 })

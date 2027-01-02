@@ -1,5 +1,5 @@
 import {edit} from '../laptop/edit.mjs'
-import {incomingSound} from './audio.mjs'
+import {incomingSound,incidentPan} from './audio.mjs'
 import {wound} from './wounds.mjs'
 
 // Scatter in a plane perpendicular to the barrel, including when aiming
@@ -28,7 +28,7 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
   const rays=shotPattern(aim,shotgun)
   const caster=s.raycaster
   const center=origin.clone(),posed=shotgun?new Set():null
-  let head=false,targetHit=false
+  let head=false,targetHit=false,nearest=Infinity,impact
   const casualties=new Map(),hits=new Map()
   for(const dir of rays){
     caster.set(origin,dir)
@@ -61,7 +61,13 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
       const hit=hits.get(victim)||{damage:0,point:contact.point,dir}
       hit.damage+=critical ? (shotgun ? kit.gun.damage*2 : 100) : kit.gun.damage
       hits.set(victim,hit)
-    }else if(range<130&&!(s.lot?.restaurant&&s.space.hitDoor)){
+    }else if(range<130){
+      // Eight pellets can leave eight marks, but the ear hears one strike.
+      if(range<nearest){
+        nearest=range
+        impact=origin.clone().addScaledVector(dir,range)
+      }
+      if(s.lot?.restaurant&&s.space.hitDoor)continue
       const mark=origin.clone().addScaledVector(dir,range-.016)
       const pool=s.impacts
       pool.setMatrixAt(s.impactIndex,s.impactMatrix.makeTranslation(mark.x,mark.y,mark.z))
@@ -73,6 +79,7 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE) {
       }
     }
   }
+  if(impact)s.sound.impact(nearest,incidentPan(s.p,impact))
   if(targetHit){s.sandbox.hits++;s.hit=.16}
   let losses=0
   for(const [actor,{point,dir}] of casualties){

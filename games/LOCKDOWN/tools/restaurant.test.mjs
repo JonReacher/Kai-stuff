@@ -146,6 +146,8 @@ test('Patrol paths clear the door sweep, react to a breach and pause for orders 
 
 test('The restaurant spawn faces the double doors. A held key operates both leaves once.',()=>{
   const lot=loadRestaurant(),space=restaurantSpace(lot,T.Raycaster)
+  const sounds=[]
+  space.onDoor=key=>sounds.push(key)
   const p={...space.spawn}
   assert.equal(space.indoors(p),false)
   assert.equal(space.blocked(p.x,p.z,p.y),false)
@@ -154,6 +156,7 @@ test('The restaurant spawn faces the double doors. A held key operates both leav
   assert.equal(space.indoors(p),false)
   assert.equal(space.update(p,.01,false),'[F]  Open doors')
   for(let i=0;i<30;i++)space.update(p,.04,true)
+  assert.deepEqual(sounds,['latch'])
   assert.equal(lot.doors[0].rotation.y,Math.PI/2)
   assert.equal(lot.doors[1].rotation.y,-Math.PI/2)
   assert.equal(space.update(p,.01,false),'[F]  Close doors')
@@ -161,6 +164,7 @@ test('The restaurant spawn faces the double doors. A held key operates both leav
   interact(space,p)
   assert.equal(space.blocked(p.x,p.z,p.y),false)
   assert.equal(space.update(p,.01,false),'[F]  Close doors')
+  assert.deepEqual(sounds,['latch']) // no slam when a closing door yields
   space.move(p,2,0)
   assert.ok(p.x>-14)
   assert.equal(space.indoors(p),true)

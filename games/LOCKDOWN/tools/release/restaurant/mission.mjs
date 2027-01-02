@@ -108,7 +108,6 @@ function barricadeTick(s,dt,input) {
   if(!use)space.usingDoor=false
   else if(!space.lastUse){
     space.usingDoor=!focus&&space.near(p)&&(!post||!post.secured&&!s.visible(s.enemy))
-    if(space.usingDoor)s.sound.click()
   }
   const door=space.update(p,dt,!!space.usingDoor)
   space.lastUse=use

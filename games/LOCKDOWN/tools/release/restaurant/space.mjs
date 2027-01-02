@@ -110,6 +110,7 @@ export function restaurantSpace(lot,Raycaster=Su,room=null) {
     if(interact && !held && selected){
       if(!selected.progress)selected.side=(selected.alongX?p.z-selected.z:p.x-selected.x)>0?-1:1
       selected.open=!selected.open
+      if(selected.open)space.onDoor?.('latch')
     }
     held=interact
     for(const door of openings){
@@ -122,6 +123,7 @@ export function restaurantSpace(lot,Raycaster=Su,room=null) {
         continue
       }
       door.progress=progress
+      if(progress===0||progress===1&&door.barricaded)space.onDoor?.('shut')
       if(progress===1)door.barricaded=false
       for(const leaf of door.leaves){
         leaf.group.rotation.y=angle*leaf.sign

@@ -178,6 +178,7 @@ export function houseSpace(lot,Space=ya,Raycaster=Su){
         if(actors.some(obstructs)&&!obstructs(p))door.side*=-1
       }
       door.open=!door.open
+      if(door.open)space.onDoor?.('latch')
     }
     space.lastUse=use
     for(const d of openings){
@@ -190,6 +191,7 @@ export function houseSpace(lot,Space=ya,Raycaster=Su){
         continue
       }
       d.progress=next
+      if(next===0)space.onDoor?.('shut')
       for(const leaf of d.panels){
         leaf.group.rotation.y=angle(leaf)
         leaf.group.updateMatrixWorld(true)

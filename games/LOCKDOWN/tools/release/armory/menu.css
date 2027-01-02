@@ -67,7 +67,7 @@
 #bench .kitArt{position:absolute;inset:14% 10% 6%;width:80%;height:80%;filter:drop-shadow(0 12px 9px #0008)}
 #bench .specs.kitStats{grid-template-columns:repeat(3,1fr)}
 .rack button:has(img) img{transform:translateX(-13%) scale(1.28)}
-.rack :is([data-pick=ar15],[data-pick=ak74],[data-pick=benelli]) img{transform:none}
+.rack :is([data-pick=mp7],[data-pick=ar15],[data-pick=ak74],[data-pick=benelli]) img{transform:none}
 #bench .itemInfo{padding:clamp(12px,2.4vh,24px) var(--pad);border-top:1px solid var(--rule)}
 #bench h2{font:normal clamp(25px,4.1vh,46px)/1 Anton;color:white;text-transform:uppercase;margin:0}
 #bench .itemTitle span{font:clamp(15px,2.2vh,24px) Mono;color:var(--accent)}

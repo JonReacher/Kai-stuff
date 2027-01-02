@@ -155,6 +155,26 @@ with sync_playwright() as p:
     page.mouse.up(button='right')
     assert save() == equipped
     print('Stock purchase, per-gun builds, ADS, firing, reserve and sandbox OK', flush=True)
+
+    page.keyboard.press('Backquote')
+    page.click('[data-item=quit]:visible')
+    page.click('#armory')
+    page.click('[data-pick=mp7]')
+    assert page.locator('.specs b').all_text_contents()[1:4] == ['40 / 160', '21', '900 rpm']
+    page.click('#tryGear')
+    page.wait_for_selector('#hud')
+    assert 'AUTO' in page.text_content('#weaponName')
+    page.mouse.down()
+    page.wait_for_function('session.p.shot>=5')
+    page.mouse.up()
+    fired = page.evaluate('session.p.shot')
+    page.wait_for_function('session.p.delay===0')
+    assert page.evaluate('session.p.mag') == 40-fired
+    page.keyboard.press('r')
+    page.wait_for_function('session.p.mag===40')
+    assert page.evaluate('session.p.reserve') == 160-fired
+    assert save() == equipped
+    print('MP7 A1 trial, automatic fire, release and reload OK', flush=True)
     assert not errors, errors
     browser.close()
 web.shutdown()

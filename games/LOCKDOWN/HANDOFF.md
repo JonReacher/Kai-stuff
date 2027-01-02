@@ -2,7 +2,11 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **104,716,666 bytes**. Its SHA-256 is `8c49a6873059953df96b232ccdd2725eef1a4a8ace15e100182a4301a0d3cb92`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **104,095,688 bytes**. Its SHA-256 is `293af8a30459d61e79d45f886dcbbb90d19c889bc03e2591c1042ada7b197968`.
+
+Choose **Armory → MP7 A1 → Try at range**. Hold fire for 900 rpm. The [firing timer](tools/release/armory/ammo.mjs) carries the fractional interval into the next frame. [Ballistics](tools/release/incident/ballistics.mjs) rolls armor penetration separately for each armored torso hit. The [player guide](README.md#armory-and-saves) lists the damage rules.
+
+To reimport the supplied `hk_mp7_a1.glb`, run `python3 tools/release/armory/models.py /path/to/weapon-files mp7` and then `ONLY=mp7 python3 tools/release/armory/thumbnails.py`. To keep the standalone game under 100 MiB, the build stores the sound bank as compressed differences between samples. The [release test](tools/release.test.mjs) verifies byte-for-byte recovery of the original WAV.
 
 The [first aid update](README.md#bleeding-and-first-aid) lets players sprint after using a tourniquet and reduces movement speed by 15%. The [Armory catalog](tools/release/armory/catalog.mjs) defines the medkit price, healing and hold time. The [career save](tools/release/armory/career.mjs) treats a missing `medkits` count as zero. A completed treatment consumes one kit immediately, so restarting a mission preserves only the unused kits.
 
@@ -22,7 +26,7 @@ The [wound simulation](tools/release/incident/wounds.mjs) applies one wound per 
 
 [Aim and sensitivity](README.md#aim-and-sensitivity) covers the shared title and pause menu, separate input rates, stick filtering and optional weighted aim that returns to center. The [aim code](tools/release/aim/) uses one projected point for the sights, targeting ray and HUD. The [graphics pass](tools/release/graphics/) adds the fitted lights, CPU row culling and mall finishes. Fast and CPU use alternative triangle indices generated with meshoptimizer at build time. Original retains all of the packaged geometry.
 
-Choose **Armory → Custom Glock → Try at range** to test a displayed build for free. The [Sandbox picker](tools/release/armory/sandbox.mjs) allows all ten weapons and compatible parts without a purchase. The .38 Special takes only sights and barrels. Version 3 careers store ownership per gun. Existing compatible fits carry forward, and unmounted parts go to the equipped gun or the first compatible gun. The armory uses the active weapon configuration for its stats and layered preview. Version 1 careers keep both parts of the former sight and laser bundle. See [Armory and saves](README.md#armory-and-saves).
+Choose **Armory → Custom Glock → Try at range** to test a displayed build for free. The [Sandbox picker](tools/release/armory/sandbox.mjs) allows all eleven weapons and compatible parts without a purchase. The .38 Special takes only sights and barrels. Version 3 careers store ownership per gun. Existing compatible fits carry forward, and unmounted parts go to the equipped gun or the first compatible gun. The armory uses the active weapon configuration for its stats and layered preview. Version 1 careers keep both parts of the former sight and laser bundle. See [Armory and saves](README.md#armory-and-saves).
 
 Choose **Deploy → Location → McDonald’s** for the barricaded suspect mission. The suspect patrols one of four rooms, reacts to a breach and can move to cover. Both drive-through windows are boarded in missions. **Redeploy** picks a different room. Sandbox still has an empty restaurant for practice. See [Handoff and score](README.md#handoff-and-score) for the timing rules.
 
@@ -33,7 +37,7 @@ The production build uses [the armory](tools/release/armory/), [the restaurant](
 The Node tests cover stock and fully fitted weapons in both detail levels, controller settings, free aim, light rendering, grade boundaries, preservation of earlier earnings, save restoration, replay payouts, stock purchases, sight alignment, ammunition, all four barricade locations, restaurant collision and pack integrity. Gunplay checks cover suspect tracking, pellet impacts, near misses, suppression and the sound of gunfire indoors and outdoors. After the normal build and tests below, run these checks with Python Playwright and Chromium. They use temporary browser profiles and loopback servers.
 
 ```sh
-ALL_LOADOUTS=1 node --test tools/view.test.mjs  # Optional full check of 2,725 builds at both detail levels
+ALL_LOADOUTS=1 node --test tools/view.test.mjs  # Optional full check of 3,025 builds at both detail levels
 MODE="CPU Original" python3 tools/release/checks/gym.py
 python3 tools/release/checks/audio.py
 MODE="CPU Original" python3 tools/release/checks/combat.py
@@ -168,6 +172,7 @@ sha256sum Lockdown.html
 | Sound mix | 104,323,837 | `9a48fdfab6e1924874753b895a307faca3d00425c4e591eadd744191a000b440` |
 | Westbridge Gym | 104,701,372 | `15caf827118b342c50ed0878d3de0b90c35424fe7bb3cd1988f697426dbe81d5` |
 | Medkits and tourniquet movement | 104,716,666 | `8c49a6873059953df96b232ccdd2725eef1a4a8ace15e100182a4301a0d3cb92` |
+| MP7 A1 | 104,095,688 | `293af8a30459d61e79d45f886dcbbb90d19c889bc03e2591c1042ada7b197968` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

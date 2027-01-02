@@ -83,13 +83,16 @@ Older saves keep every compatible part already fitted. A loose part goes to the 
 | Custom Glock | $749 | 17 / 68 | 9×19 mm | 38 |
 | Colt 1911 | $899 | 7 / 28 | .45 ACP | 60 |
 | Desert Eagle | $1,899 | 7 / 28 | .50 AE | 90 |
+| MP7 A1 | $1,399 | 40 / 160 | 4.6×30 mm | 21 |
 | AR-15 SLR | $1,599 | 30 / 120 | 5.56×45 mm | 57 |
 | AK-74M | $1,799 | 30 / 120 | 5.45×39 mm | 63 |
 | Benelli M4 | $2,049 | 7 / 28 | 12 ga | 20 × 8 pellets |
 
+Hold fire with the **MP7 A1** to shoot automatically at **900 rounds per minute**. Each torso hit deals **21 HP**. Against body armor, each round has an independent **20% chance** to get through. Armor stops the other rounds without causing bleeding. Hits outside the torso use the usual damage multipliers.
+
 Select a gun to see its loadout. The preview shows capacity, reserve, damage, maximum firing rate, reload time, time to reach 95% aim and recoil per shot. The Benelli shows time per shell. With any gun, firing interrupts a reload if you still have a round loaded.
 
-Choose **Try at range** to test the displayed build for free. Equip the gun to buy or fit parts. The **.38 Special** takes only sights and barrel attachments. The other nine guns can use all five slots at once. Choosing a new part replaces only the part in that slot. **Remove** clears just that slot.
+Choose **Try at range** to test the displayed build for free. Equip the gun to buy or fit parts. The **.38 Special** takes only sights and barrel attachments. The other ten guns can use all five slots at once. Choosing a new part replaces only the part in that slot. **Remove** clears just that slot.
 
 | Slot | Options | In-game effect |
 | --- | --- | --- |
@@ -103,7 +106,7 @@ Choose **Try at range** to test the displayed build for free. Equip the gun to b
 
 ## Training and sound
 
-In **Sandbox mode**, choose **Your weapon** and any compatible attachments before picking a scene. All ten weapons are available for free. Your choices last until you refresh or close the tab. They leave your balance, inventory and mission loadout unchanged. On a controller, use up and down to move between fields and left and right to change a selection.
+In **Sandbox mode**, choose **Your weapon** and any compatible attachments before picking a scene. All eleven weapons are available for free. Your choices last until you refresh or close the tab. They leave your balance, inventory and mission loadout unchanged. On a controller, use up and down to move between fields and left and right to change a selection.
 
 Open **Sandbox mode → Interactive tutorial** for six practical lessons. Enter the mall, use cover, reach the upper gallery and check the map, hit a target through glass and reload, direct a group to an exit, then complete a peaceful surrender. Use **Lessons** to retry or move on. The individual Sandbox scenes are still available.
 
@@ -155,7 +158,7 @@ Open **Settings → Gameplay → Damage map** from the title or pause menu to se
 | Forearm or lower leg | 0.55–0.65× |
 | Hand or foot | 0.35–0.45× |
 
-The [Armory table](#armory-and-saves) lists base damage. Each hit rolls within its range. For example, a 40 HP shot to the torso deals 38–42 HP, while a hit to the hand deals 14–18 HP. Bleeding can bring a wounded suspect down later. Try **Sandbox mode → Hit reactions** to see how much health remains after a hit.
+The [Armory table](#armory-and-saves) lists base damage. Each hit rolls within its range, except for the fixed torso damage of the MP7 A1. For example, a 40 HP shot to the torso deals 38–42 HP, while a hit to the hand deals 14–18 HP. Bleeding can bring a wounded suspect down later. Try **Sandbox mode → Hit reactions** to see how much health remains after a hit.
 
 In **Settings → Gameplay → Blood**, choose **Full** (default), **Half**, **1/4** or **None**. The quarter setting gives 25% of Full and 50% of Half. Blood settings affect the visuals only. Each character can leave a limited number of sprays and drips and at most one spreading pool after falling. Shooting a body again cannot restart the pool.
 
@@ -265,6 +268,7 @@ The English officer, suspect, witness and PA voices and the effects bank were ge
 The view uses the gloved hands from **psx-first-person-arms-free-game-assets.zip**. The player rig has new sleeves, wrist and finger poses, recoil, sight alignment and reload animations. The supplied models were adapted for the game with stock configurations, moving parts, optimized geometry and textures. The restaurant gained clear glazing, swing doors, collision and a floor plan.
 
 - [Glock 17 Gen 5](https://sketchfab.com/3d-models/glock-17-gen-5-51edcfacee184a92a9a89674cdb33e18) by AisuruArmy, [Sketchfab Standard](https://sketchfab.com/licenses).
+- [H&K MP7 A1](https://sketchfab.com/3d-models/hk-mp7-a1-27cd4b48fb14451c86adad4c559082d6) by Steve Henry, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The game uses optimized geometry and textures, aligned sights, animated parts and interchangeable accessories.
 - [Colt 1911](https://sketchfab.com/3d-models/colt-1911-e9c4fa703b6f4b388d84068c417da642) by Hung Do, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The game uses optimized textures and separates the slide, trigger and magazine for animation.
 - [Pistol 9mm Custom](https://sketchfab.com/3d-models/pistol-9mm-custom-7bb44ec1d8e14925aeebbfa8374b87cf) by \~D-Try\~, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source assemblies were separated into a stock pistol and seven optional fittings, with new animation pivots, sight glass, lighting, optimized meshes and baked textures.
 - [.38 Special Revolver](https://sketchfab.com/3d-models/38-special-revolver-3246c31648204534a2c6d671fe38452e) by David Boese and [AR-15 SLR](https://sketchfab.com/3d-models/ar-15-slr-6f06a4c596094f5ea2e7edb7735005c8) by JaumWF, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

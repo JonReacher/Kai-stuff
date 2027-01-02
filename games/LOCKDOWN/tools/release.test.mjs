@@ -1,17 +1,21 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {unpackEffects} from './release/incident/audio.mjs'
 import {catalog} from './release/armory/catalog.mjs'
 import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
-test('The offline release matches the verified injury map build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'8c49a6873059953df96b232ccdd2725eef1a4a8ace15e100182a4301a0d3cb92')
+test('The offline release matches the verified MP7 A1 build',()=>{
+ assert.equal(createHash('sha256').update(html).digest('hex'),'293af8a30459d61e79d45f886dcbbb90d19c889bc03e2591c1042ada7b197968')
 })
 test('The embedded effects bank has distinct, audible, non-overlapping PCM clips',()=>{
  const bank=fs.readFileSync(new URL('./release/incident/weapons.wav',import.meta.url))
  const clips=JSON.parse(fs.readFileSync(new URL('./release/incident/weapons.json',import.meta.url)))
- assert.ok(html.includes(bank.toString('base64')))
+ assert.ok(html.includes(unpackEffects.toString()))
+ const packed=Buffer.from(html.match(/const effectData="([^"]+)"/)[1],'base64')
+ const pcm=unpackEffects(unzipSync(packed).delta)
+ assert.ok(bank.equals(Buffer.from(pcm.buffer,pcm.byteOffset,pcm.byteLength)))
  assert.ok(html.includes('const weaponClips = '+JSON.stringify(clips)))
  assert.equal(bank.toString('ascii',0,4),'RIFF')
  assert.equal(bank.toString('ascii',8,16),'WAVEfmt ')

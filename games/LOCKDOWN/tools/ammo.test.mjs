@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {reloadSounds} from './release/incident/audio.mjs'
 import {catalog,loadout} from './release/armory/catalog.mjs'
-import {startPlayerReload,feedPlayerAmmo,readyToFire} from './release/armory/ammo.mjs'
+import {startPlayerReload,feedPlayerAmmo,readyToFire,advanceFire} from './release/armory/ammo.mjs'
 
 const kit=(equipped,mods=[])=>loadout(catalog,{equipped,builds:{[equipped]:mods}})
 function scene(mag,reserve){
@@ -16,7 +16,7 @@ function finishOne(session,gun){
 
 test('Armory figures come from the firing, reload, aim and recoil settings on the selected build',()=>{
   const calibers={g17:'9×19 mm',g19:'9×19 mm',fn509:'9×19 mm',custom9:'9×19 mm',
-    revolver:'.38 SPL',m1911:'.45 ACP',deagle:'.50 AE',ar15:'5.56×45 mm',ak74:'5.45×39 mm',benelli:'12 ga'}
+    revolver:'.38 SPL',m1911:'.45 ACP',deagle:'.50 AE',mp7:'4.6×30 mm',ar15:'5.56×45 mm',ak74:'5.45×39 mm',benelli:'12 ga'}
   assert.equal(kit('custom9').gun.name,'Custom Glock')
   for(const gun of catalog.guns){
     const base=kit(gun.id),full=kit(gun.id,['mag','bridge','laser','flood','longcan'])
@@ -106,5 +106,30 @@ test('All suppressors preserve handling, rate of fire and damage',()=>{
     assert.ok(can.suppressed)
     assert.equal(can.gun.damage,stock.gun.damage)
     for(const key of ['kick','recoil','aimRate','ads','delay','reload'])assert.equal(can[key],stock[key])
+  }
+})
+
+test('Holding fire gives the MP7 A1 15 rounds per second across frame rates',()=>{
+  for(const fps of [10,24,30,60,144]){
+    const mp7=kit('mp7'),p={mag:40,delay:0,aid:{}}
+    const session={p,shoot(){
+      if(!p.mag||!readyToFire(p))return
+      p.mag--
+      p.delay=mp7.delay
+    }}
+    session.shoot()
+    for(let frame=1;frame<=2*fps;frame++)advanceFire(session,mp7,true,1/fps)
+    assert.equal(p.mag,9) // Initial shot plus 30 intervals.
+    advanceFire(session,mp7,false,.1)
+    advanceFire(session,kit('g17'),true,.1)
+    p.loading=1
+    advanceFire(session,mp7,true,.1)
+    p.loading=0
+    p.aid.active='medkit'
+    advanceFire(session,mp7,true,.1)
+    assert.equal(p.mag,9)
+    p.aid.active=''
+    for(let frame=0;frame<fps;frame++)advanceFire(session,mp7,true,1/fps)
+    assert.equal(p.mag,0)
   }
 })

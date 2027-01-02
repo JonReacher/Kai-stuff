@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {edit} from '../laptop/edit.mjs'
-import {startPlayerReload,feedPlayerAmmo,readyToFire} from './ammo.mjs'
+import {startPlayerReload,feedPlayerAmmo,readyToFire,advanceFire} from './ammo.mjs'
 import {createCareer} from './career.mjs'
 import {credits} from './credits.mjs'
 import {catalog,loadout,previewLayers} from './catalog.mjs'
@@ -18,7 +18,7 @@ export function patchArmory(source) {
     }
   }
   const start='const Ye=A=>document.getElementById(A)'
-  replace(start,[startPlayerReload,feedPlayerAmmo,readyToFire,createCareer,loadout,armoryMenu,armoryBrief,armoryCounter,
+  replace(start,[startPlayerReload,feedPlayerAmmo,readyToFire,advanceFire,createCareer,loadout,armoryMenu,armoryBrief,armoryCounter,
     sandboxLoadout,deploymentKit,'const sandboxGear={selected:null,builds:new Map()};',
     'const armoryCatalog='+JSON.stringify(catalog)+',armoryArt='+JSON.stringify(previews)+';',
     'const career=createCareer(armoryCatalog);let playerKit=loadout(armoryCatalog,career.state);',
@@ -57,7 +57,7 @@ export function patchArmory(source) {
   replace('async function Qh(A,e,lesson,plan){','async function Qh(A,e,lesson,plan,trial){')
   replace('We="loading",Xt.hidden=!0,an.show()', 'playerKit=deploymentKit(armoryCatalog,career.state,sandboxGear,A,trial);We="loading",Xt.hidden=!0,an.show()')
   replace('if(De.begin(n,plan),et.renderLists',`RA.reset(playerKit)
-    fn("weaponName",playerKit.gun.name+(playerKit.gun.id==="revolver"?"   /   DA":"   /   SEMI"))
+    fn("weaponName",playerKit.gun.name+(playerKit.gun.automatic?"   /   AUTO":playerKit.gun.id==="revolver"?"   /   DA":"   /   SEMI"))
     if(De.begin(n,plan),et.renderLists`)
   replace(',io=17,so=68;function oE(A,e)', ';function oE(A,e)')
   replace('mag:io,reserve:so,loading:0','mag:playerKit.mag,reserve:playerKit.reserve,loading:0')
@@ -69,5 +69,21 @@ export function patchArmory(source) {
   replace('this.sound.shot(),this.lot','this.sound.shot(0,0,shotIndoors(this,e),playerKit.barrel,undefined,playerKit.gun.id),this.lot')
   replace('n.pitch+n.kick*.034','n.pitch+n.kick*playerKit.recoil')
   replace('n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,i)', 'n.ads=Gt(n.ads,t.aim&&n.loading<=0?1:0,playerKit.ads===1?i:1-Math.exp(-e*playerKit.aimRate))')
+  // Preserve the click-to-fire / drag-to-look fallback without pointer lock.
+  // A stationary hold starts a burst, and release must not fire a second tap.
+  replace('Un={button:A.button,moved:0}', 'Un={button:A.button,moved:0,start:De.timer}')
+  replace('Un.moved<5&&We==="play"', '!Un.firing&&Un.moved<5&&We==="play"')
+  replace('const n=ot.tapF', `if(playerKit.gun.automatic&&Un&&!Un.firing&&Un.moved<5&&De.timer-Un.start>=.15){
+      Un.firing=true
+      ur("Mouse"+Un.button,true)
+    }
+    const n=ot.tapF`)
+  replace('aim:"aim",use:"KeyF"', 'fire:"fire",aim:"aim",use:"KeyF"')
+  replace('e==="fire"?De.shoot()', 'e==="fire"?(ot.fire=true,De.shoot())')
+  // Held input schedules automatic rounds. Don't also queue a pad tap
+  // during cooldown, which could fire after the trigger is released.
+  replace('this.fireBuffer=.22', 'this.fireBuffer=playerKit.gun.automatic&&e.p.delay>0?0:.22')
+  replace('sprint:this.running,KeyF:', 'sprint:this.running,fire:this.held("fire"),KeyF:')
+  replace('n.delay=Math.max(0,n.delay-e)', 'advanceFire(this,playerKit,t.fire,e)')
   return finish()
 }

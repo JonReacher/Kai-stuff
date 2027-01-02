@@ -2,7 +2,7 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **104,323,671 bytes**. Its SHA-256 is `de677ba9e3d8b010e4a6649d1455bd5c2b8799b7cdddd698c60b635fc6c7f082`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **104,323,837 bytes**. Its SHA-256 is `9a48fdfab6e1924874753b895a307faca3d00425c4e591eadd744191a000b440`.
 
 The [sound mixer](tools/release/incident/audio.mjs) uses 70 edited clips generated with OpenAI Sound, including layers from the earlier weapon bank. The [bank](tools/release/incident/weapons.wav) uses a 44-byte WAV header and mono 44.1 kHz PCM16 samples. The [clip map](tools/release/incident/weapons.json) stores offsets and durations in seconds. Keep the WAV header format and clip keys when editing the bank. The mixer reads PCM directly, so remove extra metadata chunks before replacing the file.
 
@@ -159,7 +159,7 @@ sha256sum Lockdown.html
 | Blood level slider | 87,449,522 | `69f92cb6db13dadb3e4d6664a8578521be347931dc133e9c15a58ab2760a509c` |
 | Colt 1911 | 88,601,052 | `8e1cba6f55dcb2969d9d861aca9132d2ccebb3e52c73f13346b7f099903081c7` |
 | Weapon audio | 100,291,267 | `6e209869e599743dd1e7484a7676fb7c5423ae5b0b88aabaf16f45d97ce84dc7` |
-| Sound mix | 104,323,671 | `de677ba9e3d8b010e4a6649d1455bd5c2b8799b7cdddd698c60b635fc6c7f082` |
+| Sound mix | 104,323,837 | `9a48fdfab6e1924874753b895a307faca3d00425c4e591eadd744191a000b440` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

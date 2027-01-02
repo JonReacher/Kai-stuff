@@ -80,6 +80,11 @@ test('Blocked movement is silent and strides track distance across frame rates a
   }
 })
 
+test('Sound variation leaves random draws for encounters and shot dispersion alone',()=>{
+  const mix=readFileSync(new URL('./release/incident/audio.mjs',import.meta.url),'utf8')
+  assert.doesNotMatch(mix,/Math\.random/)
+})
+
 test('Peak protection preserves quiet sounds and bounds loud overlaps',()=>{
   const curve=peakCurve()
   assert.equal(curve[2048],0)

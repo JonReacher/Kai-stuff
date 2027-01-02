@@ -12,11 +12,19 @@ export function shotIndoors(session,shooter) {
   return !!session.lot.restaurant&&session.space.indoors(shooter)
 }
 
+// Reverb generation and take selection must not consume the simulation's
+// random stream. Even a muted game can initialize the audio context.
+function audioRandom() {
+  const seed=audioRandom.seed??0x61c88647
+  audioRandom.seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  return audioRandom.seed/4294967296
+}
+
 export function nextTake(owner,key,count) {
   // Draw from the other takes. A different actor or surface shouldn't
   // change the order under the player's own feet.
   const last=owner.lastTake??={}
-  let i=Math.floor(Math.random()*(key in last?count-1:count))
+  let i=Math.floor(audioRandom()*(key in last?count-1:count))
   if(key in last&&i>=last[key])i++
   last[key]=i
   return i?key+(i+1):key
@@ -37,7 +45,7 @@ export function gunshot(sound,range=0,pan=0,inside=true,barrel,listenerInside=in
     case 'ar15': case 'm4a1': case 'aug': case 'xm8': family='rifle';break
     case 'benelli': case 'm1897': family='shotgun';pitch=.93;break
   }
-  const rate=pitch*(.982+Math.random()*.036)
+  const rate=pitch*(.982+audioRandom()*.036)
   // Suppressed takes retain the crack and moving parts. Reduce the muzzle
   // report and reflected energy without burying either under the reload.
   let level=1.68,cutoff=17500
@@ -63,7 +71,7 @@ export function gunshot(sound,range=0,pan=0,inside=true,barrel,listenerInside=in
   }else{
     sound.weapon(clip,gain*.043,rate,-pan*.34,top*.31,0,delay+.139)
   }
-  if(!range&&id!=='revolver')sound.casing(0,.48,id==='benelli',.51+Math.random()*.09)
+  if(!range&&id!=='revolver')sound.casing(0,.48,id==='benelli',.51+audioRandom()*.09)
 }
 
 // Cross cue points on the simulation clock. Pauses, interrupted reloads
@@ -73,7 +81,7 @@ export function reloadSounds(sound,id,total,remaining,dt,empty,range=0,pan=0) {
   function cue(at,key,level,rate=1){
     const timeLeft=total*(1-at)
     if(remaining<=timeLeft||remaining-dt>timeLeft)return
-    sound.weapon(key,level*.64*(1-range/16),rate*(.98+Math.random()*.04),pan,14500/(1+range*.11))
+    sound.weapon(key,level*.64*(1-range/16),rate*(.98+audioRandom()*.04),pan,14500/(1+range*.11))
   }
   switch(id){
     case 'benelli':
@@ -124,7 +132,7 @@ export function footSurface(s,actor,upper=5.6) {
 
 export function incidentFootfall(sound,actor,surface,level,pan,fast,clear=true) {
   const clip=nextTake(actor,surface,surface==='tile'?6:5)
-  const rate=(fast?1.065:1)*(.96+Math.random()*.08)
+  const rate=(fast?1.065:1)*(.96+audioRandom()*.08)
   const top=clear?12900:1550
   const send=sound.inside?(clear?.13:.24):.018
   sound.weapon(clip,level*(fast?.78:1),rate,pan,top,send)
@@ -177,7 +185,7 @@ function roomReturn(ctx,bus,seconds) {
     const data=impulse.getChannelData(ch)
     let wall=0,energy=0
     for(let i=Math.round(ctx.sampleRate*.018);i<data.length;i++){
-      wall+=.53*(Math.random()*2-1-wall)
+      wall+=.53*(audioRandom()*2-1-wall)
       data[i]=wall*Math.exp(-6*i/data.length)
       energy+=data[i]**2
     }
@@ -314,19 +322,19 @@ class IncidentAudio {
   }
 
   shot(...args){gunshot(this,...args)}
-  click(){this.weapon('click',.33,.94+Math.random()*.1)}
+  click(){this.weapon('click',.33,.94+audioRandom()*.1)}
   radio(){this.weapon('radio',.25,1,0,3800,0)}
-  door(key){this.weapon(key,key==='latch'?.38:.56,.92+Math.random()*.11)}
+  door(key){this.weapon(key,key==='latch'?.38:.56,.92+audioRandom()*.11)}
 
   casing(range,pan,shell,delay=0){
     if(range>10)return
     const level=(shell?.053:.078)/(1+range*.45)
-    this.weapon(nextTake(this,'case',3),level,(shell?.66:1)*(.93+Math.random()*.14),pan,shell?3200:9100,.07,delay)
+    this.weapon(nextTake(this,'case',3),level,(shell?.66:1)*(.93+audioRandom()*.14),pan,shell?3200:9100,.07,delay)
   }
 
   impact(range,pan){
     if(range>48)return
-    this.weapon(nextTake(this,'impact',2),.53/(1+range*.072),.89+Math.random()*.17,pan,
+    this.weapon(nextTake(this,'impact',2),.53/(1+range*.072),.89+audioRandom()*.17,pan,
       14900/(1+range*.044),this.inside?.17:.02,range/343+range/550)
   }
 
@@ -389,7 +397,7 @@ export function patchAudio(source) {
   const data=name=>readFileSync(new URL(name,import.meta.url),'base64')
   const json=name=>JSON.stringify(JSON.parse(readFileSync(new URL(name,import.meta.url))))
   block('class j0{constructor()', 'function $0(A,e,t)', [
-    incidentPan,shotIndoors,nextTake,gunshot,reloadSounds,incomingSound,footSurface,
+    incidentPan,shotIndoors,audioRandom,nextTake,gunshot,reloadSounds,incomingSound,footSurface,
     incidentFootfall,incidentStride,playerSteps,incidentStep,roomReturn,peakCurve,
     'const weaponClips = '+json('weapons.json')+';',
     'const incidentLines = '+json('dialogue.json')+';',

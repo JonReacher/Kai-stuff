@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 import {unzipSync} from 'fflate'
 const html=fs.readFileSync(new URL('../Lockdown.html',import.meta.url),'utf8')
 test('The offline release matches the verified sound mix build',()=>{
- assert.equal(createHash('sha256').update(html).digest('hex'),'de677ba9e3d8b010e4a6649d1455bd5c2b8799b7cdddd698c60b635fc6c7f082')
+ assert.equal(createHash('sha256').update(html).digest('hex'),'9a48fdfab6e1924874753b895a307faca3d00425c4e591eadd744191a000b440')
 })
 test('The embedded effects bank has distinct, audible, non-overlapping PCM clips',()=>{
  const bank=fs.readFileSync(new URL('./release/incident/weapons.wav',import.meta.url))

@@ -1,4 +1,4 @@
-"""Register the three supplied long-gun assets to the player view rig."""
+"""Register the supplied long-gun assets to the player view rig."""
 import numpy as np
 from scipy.sparse import coo_matrix, csgraph
 
@@ -60,6 +60,29 @@ def configure(id, parts):
         # The view rig seats the optional sight on a short riser.
         meta = dict(aim=.12115, bore=.06216, mount=[.100,-.113],
                     support=[0,.032,-.286])
+    elif id == 'mp7':
+        # Drop the display suppressor, wired light and EOTech. Keep the
+        # folded sights, side rails and vertical grip on the stock model.
+        parts = [p for p in parts if 2 <= p['mesh'] <= 17 or p['mesh'] >= 46]
+        for p in parts:
+            mesh = p['mesh']
+            p['pos'][:,2] -= .0976
+            if mesh == 54:
+                p['group'] = 'Slide'
+            elif mesh == 57:
+                p['group'] = 'Magazine'
+            elif mesh in (52,70):
+                p['group'] = 'Trigger'
+            if mesh in (64,87):
+                p['sight'] = True
+            if mesh == 87:
+                # Set the blade just below the shoulders of the rear notch.
+                y = p['pos'][:,1]
+                y[:] -= .55 * np.maximum(0, y-.815)
+        axes = np.array([[0,0,-1],[0,1,0],[1,0,0]])
+        scale, slope, height, grip = .35, 0, -.201, -.045
+        meta = dict(aim=.0868, bore=.0256, mount=[.0685,-.01],
+                    base=[-.177,-.016], support=[0,-.026,-.138])
     elif id == 'ak74':
         # The source includes 30 fully modelled rounds, chamber contents,
         # enclosed springs, internal parts and a cleaning kit inside the stock.

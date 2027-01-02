@@ -60,7 +60,11 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE,random=Math.
       if(victim.hp===0||victim.state==='down'&&!victim.hp)continue
       const zone=meshZone(victim,contact,headHit,neckHit)
       const hit=hits.get(victim)||{damage:0,point:contact.point,dir}
-      hit.damage+=zoneDamage(zone,kit.gun.damage,random)
+      // Only a covered torso rolls for penetration. Blocked rounds still
+      // register contact and alert the target without a wound or bleeding.
+      if(zone==='torso'&&kit.gun.armorPierce!=null){
+        if(!victim.armored||random()<kit.gun.armorPierce)hit.damage+=kit.gun.damage
+      }else hit.damage+=zoneDamage(zone,kit.gun.damage,random)
       head||=zone==='head'
       hits.set(victim,hit)
     }else if(range<130){
@@ -109,7 +113,7 @@ export function playerVolley(s,kit,origin,aim,headHit=oE,neckHit=aE,random=Math.
     s.firedAtHead=head
     for(const [actor,hit] of hits){
       if(actor.vest)s.barricade.detonate(s,actor)
-      else wound(s,actor,Math.min(actor.hp,Math.round(hit.damage)),hit.point,hit.dir)
+      else if(hit.damage)wound(s,actor,Math.min(actor.hp,Math.round(hit.damage)),hit.point,hit.dir)
       if(actor.hp&&!actor.downed)actor.cool=Math.max(actor.cool,.15)
     }
     if(s.finished)return

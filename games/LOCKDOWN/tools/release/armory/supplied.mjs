@@ -51,7 +51,7 @@ export async function suppliedGun(kit,T,cpu=false,fast=cpu,receiver=null) {
     if(name==='flood'||name==='compact'){
       // On long guns the clamp sits ahead of the support hand. On
       // sidearms a shroud or the native bridge changes the lower rail.
-      const rail=long?({ar15:.030,ak74:.026,benelli:.012})[id]:
+      const rail=long?({mp7:-.0046,ar15:.030,ak74:.026,benelli:.012})[id]:
         fitted.includes('shroud')?bore-.0595:
         id==='custom9'&&fitted.includes('bridge')?.0068:
         ({fn509:.010,m1911:.020,deagle:.017,revolver:.023})[id]??.0184

@@ -150,7 +150,7 @@ export function playerModel(kit,T,model,merge,gear){
       disc(graphite,0,32,-702,12,91)
       for(let i=0;i<4;i++)disc(black,0,32,-739+5*i,13.2,2.6)
     })
-    else if(meta.long){
+    else if(meta.long&&!meta.base){
       const ak=kit.gun.id==='ak74'
       ext.position.set(0,ak?-.148:-.134,ak?-.196:-.126)
       ext.rotation.x=ak?.52:.32
@@ -433,7 +433,8 @@ function playerGrip(id,target){
 // the weapon, and each gun and barrel keep their own recoil multiplier.
 export function kickback(kit,age,aim) {
   if(age<0||age>=.38)return 0
-  const t=age*27
+  // Keep the first frame visible, then settle before the next automatic shot.
+  const t=age*27+(kit.gun.automatic?Math.max(0,age-1/30)*40:0)
   // Limit travel toward the camera independently of angular rise.
   const travel=Math.min(kit.gun.long?.061:.07,.158/(kit.gun.kick*1.35))
   const stroke=travel*kit.kick*(1-aim*.23)

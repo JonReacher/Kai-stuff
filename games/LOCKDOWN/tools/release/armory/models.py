@@ -22,6 +22,7 @@ SOURCES = {
     'custom9': 'pistol_9mm_custom.glb',
     'm1911': 'colt_1911.glb',
     'deagle': 'desert-eagle.zip',
+    'mp7': 'hk_mp7_a1.glb',
     'ar15': 'ar-15_slr.glb',
     'ak74': 'ak-74m.zip',
     'benelli': 'shotgun_benelli_m4.glb'
@@ -41,6 +42,8 @@ def read(folder, key):
         raise ValueError('Check the custom pistol part indices and attachment transforms before reimporting')
     if key == 'm1911' and hashlib.sha256(content).hexdigest() != 'a46ef13ecdb57ab6c8a0075db0d348f3b91ac5d1312d6723c6cf387cbdf09398':
         raise ValueError('Check the Colt 1911 component groups before reimporting')
+    if key == 'mp7' and hashlib.sha256(content).hexdigest() != '726ad0c19c5a09c894bddaeabf826a2539a63a65e8240b3f41f7c797b7455419':
+        raise ValueError('Check the MP7 A1 mesh groups before reimporting')
     magic, version, size, length = struct.unpack_from('<4sIII', content)
     assert magic == b'glTF' and version == 2 and len(content) == size
     scene = json.loads(content[20:20+length])
@@ -151,6 +154,8 @@ def build(folder,key):
             size = 1024
         if key == 'ak74':
             size = 2048 if base and base['index'] in [1,4] else 1024
+        if key == 'mp7':
+            size = 1536 if index == 7 else 1024 if index in (1,8) else 512
         if key == 'ar15':
             size = 1024 if index in [0,3,4,5,6,11,12,13,14,15] else 512
         if key == 'custom9':

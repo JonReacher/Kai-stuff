@@ -165,11 +165,13 @@ test('Corrupt browser data starts cleanly. Invalid backup files never overwrite 
   assert.equal(store.getItem(key),original)
 })
 
-test('All ten weapons buy their own compatible parts and replace only the matching slot',async()=>{
+test('All weapons buy their own compatible parts and replace only the matching slot',async()=>{
   const {catalog,loadout}=await import('./release/armory/catalog.mjs')
   const store=storage()
   const c=createCareer(catalog,store)
-  for(let i=0;i<120;i++)c.settle({post:{}},S)
+  const parts=catalog.attachments.reduce((sum,a)=>sum+a.price,0)
+  const budget=catalog.guns.reduce((sum,g)=>sum+g.price+parts,0)
+  for(let i=0;i<budget;i+=S.payout)c.settle({post:{}},S)
   const slots=new Set(['magazine','sight','laser','flashlight','barrel'])
   assert.deepEqual(new Set(catalog.attachments.map(a=>a.slot)),slots)
   const complete=['mag','bridge','laser','flood','shroud']

@@ -1,3 +1,4 @@
+import {zipSync} from 'fflate'
 import {readFileSync} from 'node:fs'
 import {edit} from '../laptop/edit.mjs'
 
@@ -36,7 +37,7 @@ export function gunshot(sound,range=0,pan=0,inside=true,barrel,listenerInside=in
     case 'g19': pitch=1.06;break
     case 'fn509': pitch=.96;break
     case 'custom9': pitch=1.03;break
-    case 'mac10': pitch=1.09;break
+    case 'mp7': case 'mac10': pitch=1.09;break
     case 'usp': case 'usp_v2': pitch=.93;break
     case 'revolver': family='heavy';pitch=1.14;break
     case 'm1911': family='heavy';break
@@ -250,7 +251,7 @@ class IncidentAudio {
     const bytes=data=>Uint8Array.fromBase64?Uint8Array.fromBase64(data):Uint8Array.from(atob(data),c=>c.charCodeAt(0))
     // The release tests pin the bank to canonical mono PCM16 WAV. Copy at
     // its native rate so effects work even without a browser media decoder.
-    const pcm=new DataView(bytes(effectData).buffer)
+    const pcm=unpackEffects(_0(bytes(effectData)).delta)
     const bank=this.bank=this.ctx.createBuffer(1,(pcm.byteLength-44)/2,pcm.getUint32(24,true))
     const samples=bank.getChannelData(0)
     for(let i=0;i<samples.length;i++)samples[i]=pcm.getInt16(44+i*2,true)/32768
@@ -397,16 +398,32 @@ class IncidentAudio {
   }
 }
 
+// Delta-code consecutive PCM16 samples before deflating so the standalone
+// file fits under 100 MiB without resampling or dropping any game assets.
+function packEffects(wav){
+  const delta=Buffer.from(wav)
+  for(let i=wav.length-2;i>44;i-=2)
+    delta.writeUInt16LE((wav.readUInt16LE(i)-wav.readUInt16LE(i-2))&65535,i)
+  return Buffer.from(zipSync({delta},{mtime:new Date(2000,0,1)})).toString('base64')
+}
+
+export function unpackEffects(delta){
+  const pcm=new DataView(delta.buffer,delta.byteOffset,delta.byteLength)
+  for(let i=46;i<pcm.byteLength;i+=2)
+    pcm.setUint16(i,pcm.getUint16(i,true)+pcm.getUint16(i-2,true),true)
+  return pcm
+}
+
 export function patchAudio(source) {
   const {replace,block,finish}=edit(source)
   const data=name=>readFileSync(new URL(name,import.meta.url),'base64')
   const json=name=>JSON.stringify(JSON.parse(readFileSync(new URL(name,import.meta.url))))
   block('class j0{constructor()', 'function $0(A,e,t)', [
-    incidentPan,shotIndoors,audioRandom,nextTake,gunshot,reloadSounds,incomingSound,footSurface,
+    incidentPan,shotIndoors,unpackEffects,audioRandom,nextTake,gunshot,reloadSounds,incomingSound,footSurface,
     incidentFootfall,incidentStride,playerSteps,incidentStep,roomReturn,peakCurve,
     'const weaponClips = '+json('weapons.json')+';',
     'const incidentLines = '+json('dialogue.json')+';',
-    'const effectData="'+data('weapons.wav')+'";',
+    'const effectData="'+packEffects(readFileSync(new URL('weapons.wav',import.meta.url)))+'";',
     'const voiceData="'+data('dialogue.mp3')+'";',
     IncidentAudio
   ].join('\n')+'\n')

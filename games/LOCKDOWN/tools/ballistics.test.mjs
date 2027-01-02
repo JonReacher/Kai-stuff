@@ -54,7 +54,7 @@ test('A head hit is lethal and a neck hit scales damage, including single pellet
     playerVolley(s,{gun:catalog.guns.find(g=>g.id===id)},new Vector3(0,1.3,6),new Vector3(0,0,-1),()=>critical,()=>neck,()=>.5)
     return [casts,enemy.hp,s.p.hits,resolutions]
   }
-  for(const [gun,hp] of Object.entries({g17:60,g19:65,fn509:56,custom9:62,ar15:43,ak74:37,m1911:40,deagle:10,revolver:25})){
+  for(const [gun,hp] of Object.entries({g17:60,g19:65,fn509:56,custom9:62,mp7:79,ar15:43,ak74:37,m1911:40,deagle:10,revolver:25})){
     assert.deepEqual(fire(gun,1,false),[1,hp,1,+(hp<=27)],gun)
     assert.deepEqual(fire(gun,1,true),[1,0,1,1],gun)
   }
@@ -364,4 +364,27 @@ test('Shots stop on a dead NPC without creating a new injury or crediting anothe
   for(let i=0;i<12;i++)
     playerVolley(s,{gun:catalog.guns[0]},new Vector3(),new Vector3(0,0,-1),()=>false,()=>false)
   assert.deepEqual([marks,s.p.hits,body.hp,behind.hp],[0,0,0,100])
+})
+
+test('Each MP7 A1 torso hit rolls independently against armor and deals 21 HP on penetration',()=>{
+  const gun=catalog.guns.find(g=>g.id==='mp7')
+  const enemy={armored:true,hp:120,root:{visible:true,updateMatrixWorld(){}},cool:0}
+  const s={p:{hits:0},enemy,actors:[enemy],space:{ray:()=>160},
+    raycaster:{set(){},ray:{distanceSqToPoint:()=>0},intersectObject:()=>[{distance:6}]}}
+  const rolls=[.2,.19999,.85,0]
+  const fire=()=>playerVolley(s,{gun},new Vector3(),new Vector3(0,0,-1),
+    ()=>false,()=>false,()=>rolls.shift())
+  fire()
+  assert.equal(enemy.hp,120)
+  assert.equal(enemy.bleed,undefined)
+  fire()
+  assert.equal(enemy.hp,99)
+  fire()
+  assert.equal(enemy.hp,99)
+  fire()
+  assert.equal(enemy.hp,78)
+  assert.equal(rolls.length,0)
+  enemy.armored=false
+  fire()
+  assert.equal(enemy.hp,57)
 })

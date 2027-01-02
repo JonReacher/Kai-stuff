@@ -126,6 +126,8 @@ Suspects start at **100 HP**. At **1–27 HP** they fall, drop their weapon and 
 
 A single body hit from the Desert Eagle leaves 10 HP, and a .38 Special hit leaves 25 HP. Lighter weapons can wound a suspect who continues to fight until blood loss brings them down. Bleeding continues after surrender or collapse, including during handoff. At zero HP the suspect dies. Try **Sandbox mode → Hit reactions** to see how much health remains after a hit.
 
+Blood spray follows the shot from the wound to the nearest surface within 10 m. Angled hits leave longer streaks and wall drips run downward. In open space the spray falls forward. A wound can leave a smear as the body slides, then a pool spreads beneath it.
+
 The [Armory table](#armory-and-saves) lists damage for each weapon. A pistol or rifle hit to the head or neck deals 100 damage. Both shotguns fire eight pellets in a pattern about 30 cm across at 10 m. Only pellets that connect count. The Benelli deals 20 damage per body hit and 40 per head or neck hit. Each M1897 pellet deals 7 damage on Tactical. Assisted difficulty reduces incoming damage. Reloads use the reserve you deploy with. There are no refills.
 
 ### Westbridge Mall

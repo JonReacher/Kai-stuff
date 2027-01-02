@@ -127,6 +127,17 @@ test('A burst leaves one mist effect per actual civilian injury and none during 
   assert.ok(impacts[0][1].z<4&&impacts[0][1].z>3.8)
 })
 
+test('Incoming fire carries the connecting shot direction through the officer',()=>{
+  const s=encounter(4),contacts=[]
+  s.blood={hit:(...args)=>contacts.push(args)}
+  assert.equal(suspectVolley(s,s.camera.position,true,0,23,()=>.05),1)
+  const [[actor,point,dir]]=contacts
+  assert.equal(actor,s.p)
+  assert.ok(point.x>0&&point.z>3.8&&point.z<4)
+  const fromMuzzle=point.clone().sub(new Vector3(0,1.39,0)).normalize()
+  assert.ok(fromMuzzle.distanceTo(dir)<1e-8)
+})
+
 test('Incoming shotgun damage scales with pellet contacts, cover and difficulty',()=>{
   for(const [mode,loss] of [['Tactical',21],['Assisted',13]]){
     const s=encounter(2,'m1897')

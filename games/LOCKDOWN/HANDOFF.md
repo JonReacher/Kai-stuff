@@ -2,9 +2,11 @@
 
 ## Current release
 
-[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,436,780 bytes**. Its SHA-256 is `aad7baa3cb3657984070828d16262441bfca267a8a8bf1e0c2b72fe97f2dc742`.
+[Lockdown.html](Lockdown.html?raw=true) contains the playable offline game. It is **87,447,890 bytes**. Its SHA-256 is `c3636e09ee48e1a1f1ba5eaa218c8da90ba14fe864e040ad6e27593258711a5e`.
 
-The [wound simulation](tools/release/incident/wounds.mjs) applies one wound per shot after all pellet hits are counted. [Weapon damage](tools/release/armory/catalog.mjs) uses a 100 HP scale. The [downed state](README.md#damage-and-downed-suspects) starts at 27 HP for suspects and bleeding officers. The [first aid controls](README.md#bleeding-and-first-aid) work during combat and handoff. The [blood effects](tools/release/incident/blood.mjs) and [muzzle flashes](tools/release/incident/flash.mjs) use pooled mist and trail textures and a brief bloom on CPU and WebGL. The [laser](tools/release/aim/laser.mjs) joins the projected rail emitter to the sight ray. [Recoil](tools/release/armory/view.mjs) moves the gun and hands back together.
+The [blood effects](tools/release/incident/blood.mjs) trace up to 10 m from the hit along the connecting shot. The mall uses the original instance transforms before WebGL visibility culling. The restaurant uses the current door transforms. Spray follows the shot across the surface and drips run down the face. A falling character leaves smears and a slowly spreading pool at the wounded joint. Both renderers reuse the same generated artwork. The [projection tests](tools/blood.test.mjs) cover impact height, angle, cover, moving doors, floors and pool growth.
+
+The [wound simulation](tools/release/incident/wounds.mjs) applies one wound per shot after all pellet hits are counted. [Weapon damage](tools/release/armory/catalog.mjs) uses a 100 HP scale. The [downed state](README.md#damage-and-downed-suspects) starts at 27 HP for suspects and bleeding officers. The [first aid controls](README.md#bleeding-and-first-aid) work during combat and handoff. The [muzzle flashes](tools/release/incident/flash.mjs) use a brief bloom on CPU and WebGL. The [laser](tools/release/aim/laser.mjs) joins the projected rail emitter to the sight ray. [Recoil](tools/release/armory/view.mjs) moves the gun and hands back together.
 
 [Aim and sensitivity](README.md#aim-and-sensitivity) covers the shared title and pause menu, separate input rates, stick filtering and optional weighted aim that returns to center. The [aim code](tools/release/aim/) uses one projected point for the sights, targeting ray and HUD. The [graphics pass](tools/release/graphics/) adds the fitted lights, CPU row culling and mall finishes. Fast and CPU use alternative triangle indices generated with meshoptimizer at build time. Original retains all of the packaged geometry.
 
@@ -144,6 +146,7 @@ sha256sum Lockdown.html
 | Display collisions, blood and gunfire | 87,424,256 | `499f86da07ad3c37f9013dfa97b4c51a8735026417f1a9f148b5f969652379eb` |
 | Gunplay, containment and barricade | 87,435,840 | `413c94d6fba616c32702fbea811de126a7fae2d58c2f257b81d758bbbb858501` |
 | Handoff, bleeding and recoil | 87,436,780 | `aad7baa3cb3657984070828d16262441bfca267a8a8bf1e0c2b72fe97f2dc742` |
+| Directional blood effects | 87,447,890 | `c3636e09ee48e1a1f1ba5eaa218c8da90ba14fe864e040ad6e27593258711a5e` |
 
 The transformations depend on specific bundle identifiers and WebAssembly layouts. A digest failure signals a changed input or output. Inspect the differences before updating the transformations, release checksum and tests. Recompiling the older `src/fast.c` alone cannot reproduce the released renderer.
 

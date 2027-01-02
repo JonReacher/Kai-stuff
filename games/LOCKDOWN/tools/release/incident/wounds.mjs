@@ -1,5 +1,5 @@
 import {edit} from '../laptop/edit.mjs'
-import {bloodEffects,bloodTexture} from './blood.mjs'
+import {bloodEffects,bloodTexture,bloodCanvas,bloodSurfaces,fitBloodMark} from './blood.mjs'
 import {bindAid} from './aid.mjs'
 
 export const downHP=27
@@ -96,7 +96,11 @@ export function woundTick(s,dt,input) {
 export function patchWounds(source) {
   const {replace,finish}=edit(source)
   const session='class lE{constructor('
-  replace(session,['const downHP='+downHP+',aidTimes='+JSON.stringify(aidTimes)+';',firstAid,incapacitate,wound,woundTick,bloodTexture,bloodEffects,session].join('\n'))
+  replace(session,['const downHP='+downHP+',aidTimes='+JSON.stringify(aidTimes)+';',firstAid,incapacitate,wound,woundTick,
+    bloodSurfaces,fitBloodMark,bloodCanvas,bloodTexture,bloodEffects,session].join('\n'))
+  replace('e.cpu||Ch(A,Y),i.finalize()', 'i.bloodRay=bloodSurfaces(A.children),e.cpu||Ch(A,Y),i.finalize()')
+  replace('lot.space=restaurantSpace(lot,Su,room)', `lot.space=restaurantSpace(lot,Su,room)
+  lot.space.bloodRay=bloodSurfaces([...lot.scene.children,...lot.doors.flatMap(door=>door.children)])`)
   bindAid({replace})
   replace('hp:100,ads:0','hp:100,downed:false,bleed:0,bloodLoss:0,aid:firstAid(),ads:0')
   replace('this.release(),this.sandbox=e,','this.release(),this.blood=bloodEffects(this),this.sandbox=e,')

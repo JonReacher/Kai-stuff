@@ -173,13 +173,15 @@ export function suspectVolley(s,target,engaged,burst,damage,random=Math.random) 
     if(pass&&(!closest||pass.distance<closest.distance))closest=pass
   }
   incomingSound(s,closest,engaged&&hits>0)
-  if(!engaged&&impact&&s.timer>=enemy.danger){
-    const distance=Math.hypot(target.x-origin.x,target.z-origin.z)/Math.hypot(impact.x,impact.z)
-    s.blood?.hit(target,origin.clone().addScaledVector(impact,distance-.15),impact)
-  }
-  if(engaged&&hits){
+  if(!impact)return 0
+  // Keep the actual dispersed ray for both the civilian and officer.
+  const center=engaged?eye:target
+  const along=((center.x-origin.x)*impact.x+(center.z-origin.z)*impact.z)/(impact.x**2+impact.z**2)
+  const point=origin.clone().addScaledVector(impact,Math.max(0,along-.15))
+  if(!engaged&&s.timer>=enemy.danger)s.blood?.hit(target,point,impact)
+  if(engaged){
     const scale=s.settings.difficulty==='Tactical'?1:.6
-    wound(s,p,Math.round(damage*scale*hits/rays.length))
+    wound(s,p,Math.round(damage*scale*hits/rays.length),point,impact)
     p.damage=1
     p.pitch+=.032
     if(!p.hp)s.end('Officer down')
